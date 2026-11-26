@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+web/node_modules/
+
+# Build outputs
+dist/
+web/dist/
+*.tsbuildinfo
+
+# Android build & local config
+android/local.properties
+android/app/src/main/assets/www/
+android/build/
+android/app/build/
+android/.gradle/
+.gradle/
+
+# Test & coverage outputs
+coverage/
+web/coverage/
+playwright-report/
+web/playwright-report/
+test-results/
+web/test-results/
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
+pnpm-debug.log*

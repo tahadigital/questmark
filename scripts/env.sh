@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+export QM_ROOT="/Users/tahay/Documents/projelerim/Questmark"
+export NODE_HOME="/Users/tahay/.cache/codex-runtimes/codex-primary-runtime/dependencies/node"
+export PATH="$NODE_HOME/bin:$QM_ROOT/scripts/bin:$PATH"
+export JAVA_HOME="${JAVA_HOME:-/Users/tahay/Documents/projelerim/LinkmyMac/.tools/jdk/Contents/Home}"
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/Users/tahay/Documents/projelerim/LinkmyMac/.tools/android-sdk}"
+export ANDROID_HOME="$ANDROID_SDK_ROOT"
+export PATH="$JAVA_HOME/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+export MACOS_SDK="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+export POPPLER="/Users/tahay/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/poppler"
+export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1

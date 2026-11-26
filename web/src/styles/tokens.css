@@ -1,0 +1,123 @@
+/* Questmark Design Tokens — ARCHITECTURE.md §11.1 */
+
+:root {
+  /* Light — warm paper, eye-friendly */
+  --bg: #F6F5F1;
+  --surface: #FFFFFF;
+  --surface-2: #EFEDE7;
+  --surface-3: #E6E3DB;
+  --border: #DEDAD0;
+  --text: #1E2227;
+  --text-2: #4E5561;
+  --text-3: #7C838E;
+  --primary: #2F7A6B;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #DCEDE8;
+  --accent: #C98A1E;
+  --accent-soft: #F6EAD2;
+  --success: #3A9468;
+  --success-soft: #DEF2E8;
+  --danger: #CC5546;
+  --danger-soft: #F9E3DF;
+  --info: #4F74CF;
+  --info-soft: #E3EBFA;
+  --muted: #8A8F98;
+  --violet: #9A5EB8;
+  --violet-soft: #EFE3F5;
+
+  /* Semantic */
+  --swipe-right: var(--success);
+  --swipe-left: var(--danger);
+  --swipe-up: var(--info);
+  --swipe-down: var(--muted);
+  --u-tam: #3A9468;
+  --u-kismen: #C98A1E;
+  --u-ezber: #9A5EB8;
+  --err-kavram: #CC5546;
+  --err-islem: #D9822B;
+  --err-dikkat: #4F74CF;
+  --err-yorum: #9A5EB8;
+  --err-kalip: #B8654B;
+  --err-sure: #2C9AA8;
+  --err-diger: #8A8F98;
+
+  /* Elevation & shape */
+  --shadow-1: 0 1px 2px rgb(30 34 39 / 0.06), 0 1px 3px rgb(30 34 39 / 0.08);
+  --shadow-2: 0 6px 24px rgb(30 34 39 / 0.1);
+  --radius-s: 8px;
+  --radius-m: 14px;
+  --radius-l: 22px;
+  --radius-pill: 999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Typography */
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --fs-xs: 12px;
+  --fs-s: 14px;
+  --fs-m: 16px;
+  --fs-l: 20px;
+  --fs-xl: 26px;
+  --fs-2xl: 34px;
+
+  /* Motion */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  /* Layout metrics */
+  --tap: 48px;
+  --nav-h: 64px;
+  --rail-w: 220px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+[data-theme="dark"] {
+  /* Dark — low-glare graphite, not pure black */
+  --bg: #111315;
+  --surface: #181B1E;
+  --surface-2: #202428;
+  --surface-3: #2A2F34;
+  --border: #30363C;
+  --text: #E7E5DF;
+  --text-2: #B4B9C0;
+  --text-3: #858C95;
+  --primary: #5DB5A1;
+  --primary-ink: #0D1F1B;
+  --primary-soft: #1D332E;
+  --accent: #E0A63F;
+  --accent-soft: #3A2F1C;
+  --success: #5DB585;
+  --success-soft: #1C3427;
+  --danger: #E2766A;
+  --danger-soft: #3A2120;
+  --info: #7C9BE6;
+  --info-soft: #1E283D;
+  --muted: #8E949C;
+  --violet: #B98AD3;
+  --violet-soft: #2E2138;
+  --u-tam: #5DB585;
+  --u-kismen: #E0A63F;
+  --u-ezber: #B98AD3;
+  --err-kavram: #E2766A;
+  --err-islem: #E89B4C;
+  --err-dikkat: #7C9BE6;
+  --err-yorum: #B98AD3;
+  --err-kalip: #D8846A;
+  --err-sure: #53BDC9;
+  --err-diger: #8E949C;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 28px rgb(0 0 0 / 0.45);
+}

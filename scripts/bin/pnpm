@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+NODE_BIN="${NODE_HOME:-/Users/tahay/.cache/codex-runtimes/codex-primary-runtime/dependencies/node}"
+exec "$NODE_BIN/bin/node" "$NODE_BIN/node_modules/pnpm/bin/pnpm.cjs" "$@"

@@ -1,0 +1,365 @@
+// ============================================================================
+// Questmark Frozen Code Contracts (ARCHITECTURE.md §4, §9.1, §10.1, §14)
+// Changes only via @architect -> foundation.
+// ============================================================================
+
+// ===== Enums (string unions; Turkish labels live in core/taxonomy/labels.ts) =====
+export type Exam = 'TYT' | 'AYT' | 'YDT';
+
+export type Intent = 'yanlis' | 'guzel_cozum' | 'kalip_tuzak' | 'sevdim';
+// labels: Yanlış | Güzel Çözüm | Kalıp/Tuzak | Sadece Sevdim
+
+export type ErrorType = 'kavram' | 'islem' | 'dikkat' | 'yorum' | 'kalip' | 'sure' | 'diger';
+// labels: Kavram Eksiği | İşlem Hatası | Soru Kökü/Dikkat | Eksik Yorum | Kalıp/Yeni Tip | Zaman/Stres | Diğer
+
+export type Understanding = 'tam' | 'kismen' | 'ezber';
+// labels: Tam Kavradım | Kısmen / İpucuyla | Ezber / Net Değil
+
+export type SwipeDir = 'right' | 'left' | 'up' | 'down';
+export type Stage1Outcome = 'solved' | 'stuck' | 'bookmark' | 'skip'; // right|left|up|down
+export type Priority = 'acil' | 'yuksek' | 'normal' | 'dusuk';
+export type Choice = 'A' | 'B' | 'C' | 'D' | 'E';
+export type Flag = 0 | 1; // IndexedDB cannot index booleans
+export type FsrsRating = 1 | 2 | 3 | 4; // Again | Hard | Good | Easy
+
+export interface SrsState {
+  due: number; // epoch ms
+  stability: number; // days
+  difficulty: number; // 1..10
+  elapsedDays: number;
+  scheduledDays: number;
+  reps: number;
+  lapses: number;
+  state: 0 | 1 | 2 | 3; // New | Learning | Review | Relearning (ts-fsrs State)
+  lastReview: number | null;
+}
+
+export interface Mastery {
+  lastUnderstanding: Understanding | null;
+  lastOutcome: Stage1Outcome | null;
+  tamStreak: number; // consecutive 'tam'
+  lastTamAt: number | null;
+  blindSpotDueAt: number | null; // when eligible for Kör Nokta check
+  blindSpotChecks: number;
+  blindSpotCatches: number; // times a "tam" card was failed in a Kör Nokta check
+  avgDurationMs: number | null;
+}
+
+export interface Question {
+  id: string; // crypto.randomUUID()
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null; // tombstone for merge
+  exam: Exam;
+  subjectId: string; // e.g. 'tyt-mat' (core/taxonomy/subjects.ts)
+  topicId: string | null; // e.g. 'tyt-mat-problemler' or 'custom:<uuid>'
+  intent: Intent;
+  denemeId: string | null;
+  questionNo: number | null; // number in the deneme booklet
+  source: string | null; // publisher / book name (free text, presets in publishers.ts)
+  imageIds: string[]; // question image blob ids (>= 1)
+  solutionImageIds: string[]; // teacher/answer-key solution photo(s) + scratchpad exports
+  audioNoteId: string | null; // hook for Tier-2 voice memo (blob kind 'audio'); UI not in v1
+  correctAnswer: Choice | null;
+  userAnswer: Choice | null;
+  note: string; // free note (markdown-lite)
+  aiNote: string; // appended by Socratic flow ("Neden takıldım?" + summary)
+  tags: string[];
+  errorTypes: ErrorType[]; // union of all logged error types (most recent first)
+  difficulty: 1 | 2 | 3 | 4 | 5 | null; // user-perceived
+  bookmarked: Flag; // "Kitap seçkisi" (swipe up)
+  stuckCount: number; // # of stage-1 'stuck' outcomes ever (drives leech detection)
+  favorite: Flag;
+  archived: Flag;
+  srs: SrsState;
+  mastery: Mastery;
+}
+
+export type NewQuestionInput = Pick<Question, 'exam' | 'subjectId' | 'intent' | 'imageIds'> &
+  Partial<Omit<Question, 'id' | 'createdAt' | 'updatedAt' | 'srs' | 'mastery'>>;
+
+export interface ReviewLog {
+  id: string;
+  questionId: string;
+  sessionId: string;
+  at: number;
+  outcome: Stage1Outcome;
+  understanding: Understanding | null;
+  rating: FsrsRating | 0; // 0 = no SRS effect (skip/bookmark)
+  durationMs: number;
+  hintLevel: 0 | 1 | 2 | 3; // 0 none, 1 micro hint, 2 strategy, 3 full steps
+  isBlindSpot: Flag;
+  errorType: ErrorType | null;
+  prevSrs: SrsState; // enables Undo
+  prevMastery: Mastery;
+}
+
+export interface Deneme {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  name: string; // "3D TYT Deneme 5"
+  publisher: string | null;
+  date: string; // 'YYYY-MM-DD'
+  exam: Exam;
+  nets: Record<string, { d: number; y: number; b: number }> | null; // per subjectId (optional)
+  note: string;
+}
+
+export type BlobKind =
+  | 'question'
+  | 'solution'
+  | 'scan_page'
+  | 'scan_raw'
+  | 'thumb'
+  | 'book_pdf'
+  | 'scan_pdf'
+  | 'audio';
+
+export interface StoredBlob {
+  id: string;
+  kind: BlobKind;
+  mime: string;
+  width: number | null;
+  height: number | null;
+  size: number;
+  sha256: string;
+  createdAt: number;
+  data: Blob;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+export type Quad = [Point, Point, Point, Point]; // TL, TR, BR, BL
+export type CleanMode = 'original' | 'enhanced' | 'gray' | 'bw';
+
+export interface ScanPage {
+  rawBlobId: string; // original photo
+  corners: Quad | null; // in raw image pixel coords
+  rotation: 0 | 90 | 180 | 270;
+  filter: CleanMode;
+  outBlobId: string | null; // processed page
+}
+
+export interface ScanDoc {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  title: string;
+  pages: ScanPage[];
+}
+
+export interface ErrorLogEntry {
+  id: string;
+  questionId: string;
+  at: number;
+  errorType: ErrorType;
+  note: string;
+  source: 'ai' | 'offline' | 'manual';
+  deletedAt: number | null;
+}
+
+export type AiProviderId = 'gemini' | 'openai' | 'anthropic' | 'openrouter' | 'custom' | 'offline';
+
+export interface AiHintPack {
+  id: string; // `${questionId}:${providerId}:${model}`
+  questionId: string;
+  providerId: AiProviderId;
+  model: string;
+  createdAt: number;
+  microHint: string;
+  strategy: string;
+  steps: { title: string; body: string }[];
+  finalAnswer: string | null;
+  distractorNote: string | null; // "Çeldirici analizi": why the most tempting wrong option fails
+  takeaway: string | null; // "Altın Kural" 1-line reusable note (1-tap append to question.note)
+  likelyErrorTypes: ErrorType[];
+  concepts: string[];
+}
+
+export interface SessionStats {
+  total: number;
+  solved: number;
+  stuck: number;
+  bookmarked: number;
+  skipped: number;
+  tam: number;
+  kismen: number;
+  ezber: number;
+  blindSpotChecks: number;
+  blindSpotCatches: number;
+}
+
+export interface Session {
+  id: string;
+  startedAt: number;
+  endedAt: number | null;
+  filter: DeckFilter;
+  mode: DeckMode;
+  stats: SessionStats;
+}
+
+// ===== Filtering (shared by Review setup, Vault, Books picker) =====
+export type DeckMode = 'standard' | 'due' | 'blindspot' | 'last48' | 'deneme' | 'cram' | 'leech';
+// leech = Kronik Hatalar (lapses >= 4 or >= 3 stuck outcomes)
+
+export interface DeckFilter {
+  exams?: Exam[];
+  subjectIds?: string[];
+  topicIds?: string[];
+  intents?: Intent[];
+  errorTypes?: ErrorType[];
+  priorities?: Priority[];
+  understandings?: Understanding[];
+  denemeIds?: string[];
+  bookmarkedOnly?: boolean;
+  favoritesOnly?: boolean;
+  addedWithinDays?: number;
+  minLapses?: number; // 'Kronik Hata' filter (default preset 3)
+  topicIdsExcl?: string[];
+  text?: string; // search: note, aiNote, tags, source, topic name
+  includeArchived?: boolean;
+}
+
+export interface DeckOptions {
+  mode: DeckMode;
+  filter: DeckFilter;
+  limit: number; // default 30
+  shuffle: boolean;
+  blindSpotInjection: boolean; // default true (standard/due modes)
+  timer: 'off' | 'stopwatch' | 'pressure';
+}
+
+// ===== Settings (kv store, key 'settings') =====
+export interface AiProviderEntry {
+  apiKey: string;
+  model: string;
+  baseUrl?: string;
+  enabled: boolean;
+}
+
+export interface AiSettings {
+  activeProvider: AiProviderId; // default 'offline'
+  providers: Record<Exclude<AiProviderId, 'offline'>, AiProviderEntry>;
+  sendImages: boolean; // default true
+  temperature: number; // default 0.3
+  includeKeysInBackup: boolean; // default false
+}
+
+export interface Settings {
+  theme: 'system' | 'light' | 'dark';
+  examDate: string; // 'YYYY-MM-DD' YKS (TYT) date. Default placeholder '2027-06-19'; user-confirmed in onboarding
+  dailyGoal: number; // review cards/day for the progress ring, default 20
+  desiredRetention: number; // 0.80..0.95, default 0.90
+  dailyNewLimit: number; // default 40
+  blindSpotRatio: number; // 0..0.3, default 0.12
+  blindSpotMinGapDays: number; // default 7
+  swipeUpContinues: boolean; // default false
+  haptics: boolean;
+  reduceMotion: boolean | 'system';
+  pressureSecondsPerQuestion: Record<Exam, number>; // default TYT 75, AYT 90, YDT 60
+  ai: AiSettings;
+  lastBackupAt: number | null;
+  backupReminderDays: number; // default 7
+  deviceName: string;
+}
+
+// ===== Books (§9.1 + §14 A14) =====
+export interface BookConfig {
+  title: string;
+  subtitle: string;
+  author: string; // default settings.deviceName
+  cover: 'minimal' | 'band' | 'osym' | 'grid' | 'none';
+  accent: string; // hex, from palette
+  ordering: 'subject_topic' | 'intent_difficulty' | 'deneme' | 'manual';
+  mode: 'calisma' | 'inceleme'; // Çalışma: blank solution space; İnceleme: solutions/notes
+  columns: 1 | 2; // 2 = ÖSYM-like dense layout (Çalışma only)
+  solutionSpace: 'small' | 'medium' | 'large' | 'half_page'; // 18% | 30% | 45% | half page
+  solutionGuide: 'blank' | 'lines' | 'grid' | 'dots';
+  answerKey: 'none' | 'section_end' | 'book_end' | 'page_footer_rotated';
+  solutions: 'inline' | 'book_end' | 'none'; // İnceleme: inline default; Çalışma: book_end or none
+  includeNotes: boolean;
+  includeAiNotes: boolean;
+  includeErrorTags: boolean;
+  includeMeta: boolean; // meta line: ders · konu · deneme · soru no
+  toc: boolean;
+  pageNumbers: boolean;
+  header: boolean;
+  paper: 'A4' | 'A5';
+}
+
+export interface Book {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  title: string;
+  config: BookConfig;
+  questionIds: string[];
+  pdfBlobId: string | null;
+  pageCount: number | null;
+}
+
+// ===== Archive (§10.1) =====
+export interface QmarkManifest {
+  format: 'questmark-archive';
+  formatVersion: 1;
+  schemaVersion: number; // Dexie version
+  appVersion: string;
+  createdAt: string; // ISO
+  deviceId: string;
+  deviceName: string;
+  platform: 'web' | 'android' | 'desktop';
+  counts: Record<
+    'questions' | 'denemeler' | 'reviewLogs' | 'errorLog' | 'books' | 'scanDocs' | 'sessions' | 'aiCache' | 'blobs',
+    number
+  >;
+  blobs: {
+    id: string;
+    sha256: string;
+    kind: BlobKind;
+    mime: string;
+    width: number | null;
+    height: number | null;
+    size: number;
+    path: string;
+  }[];
+  includes: {
+    reviewLogs: boolean;
+    bookPdfs: boolean;
+    scanRaw: boolean;
+    aiCache: boolean;
+    apiKeys: boolean;
+  };
+  checksums: Record<string, string>; // sha256 of each data/*.json
+}
+
+// ===== Taxonomy (§4.5) =====
+export interface Subject {
+  id: string;
+  exam: Exam;
+  name: string;
+  short: string;
+  color: string;
+  order: number;
+  questionCount?: number;
+  note?: string;
+}
+
+export interface Topic {
+  id: string;
+  subjectId: string;
+  name: string;
+  order: number;
+  aliases?: string[];
+}
+
+// ===== KV Store =====
+export interface KvEntry<T = unknown> {
+  key: string;
+  value: T;
+}
