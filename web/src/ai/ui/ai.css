@@ -1,0 +1,331 @@
+/* AI Socratic Guide & AI Settings styles */
+
+.qm-soc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-soc-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.qm-soc-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-soc-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+
+.qm-soc-dot.active {
+  background: var(--primary);
+  transform: scale(1.15);
+}
+
+.qm-soc-dot.done {
+  background: var(--success);
+}
+
+.qm-soc-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-soc-banner.warning {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.qm-soc-bubbles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-soc-bubble {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  animation: qm-soc-fade var(--dur-2) var(--ease);
+}
+
+.qm-soc-bubble.primary {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+
+.qm-soc-bubble.accent {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.qm-soc-bubble.success {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 40%, var(--border));
+}
+
+.qm-soc-bubble-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+
+.qm-soc-bubble.primary .qm-soc-bubble-label {
+  color: var(--primary);
+}
+
+.qm-soc-bubble.success .qm-soc-bubble-label {
+  color: var(--success);
+}
+
+.qm-soc-bubble p {
+  margin: 0;
+  font-size: var(--fs-s);
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.qm-soc-step {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  animation: qm-soc-fade var(--dur-2) var(--ease);
+}
+
+.qm-soc-step-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+
+.qm-soc-step-body {
+  font-size: var(--fs-s);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.qm-soc-takeaway {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.qm-soc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.qm-soc-error-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.qm-soc-error-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  text-align: left;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.qm-soc-error-btn:hover {
+  background: var(--surface-2);
+}
+
+.qm-soc-error-btn.suggested {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.qm-soc-error-btn.selected {
+  border-style: solid;
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.qm-soc-error-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.qm-soc-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+@keyframes qm-soc-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* AI Settings Section */
+.qm-ai-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-ai-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--space-2);
+}
+
+.qm-ai-provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.qm-ai-provider-card:hover {
+  background: var(--surface-2);
+}
+
+.qm-ai-provider-card.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.qm-ai-provider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 700;
+  font-size: var(--fs-s);
+}
+
+.qm-ai-provider-desc {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.35;
+}
+
+.qm-ai-config-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.qm-ai-input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.qm-ai-input-row > :first-child {
+  flex: 1;
+}
+
+.qm-ai-test-result {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.qm-ai-test-result.ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.qm-ai-test-result.fail {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.qm-ai-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.qm-ai-slider-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qm-ai-slider-row input[type='range'] {
+  flex: 1;
+  accent-color: var(--primary);
+}

@@ -1,0 +1,34 @@
+{
+  "sampleQuestion": {
+    "width": 800,
+    "height": 520
+  },
+  "shadowedPage": {
+    "width": 800,
+    "height": 1040,
+    "questionCount": 6
+  },
+  "skewedExamPage": {
+    "width": 900,
+    "height": 1200,
+    "corners": [
+      {
+        "x": 185,
+        "y": 110
+      },
+      {
+        "x": 765,
+        "y": 185
+      },
+      {
+        "x": 715,
+        "y": 1095
+      },
+      {
+        "x": 95,
+        "y": 1005
+      }
+    ],
+    "questionCount": 6
+  }
+}

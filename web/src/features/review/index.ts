@@ -1,59 +1,15 @@
-// Phase 0 compiling stub — owner: `review` worker (Phase 1)
-import { createElement } from 'react';
-import { navigate } from '../../app/router';
-import { Button, Card, EmptyState } from '../../ui';
+export { AnswerStrip, type AnswerStripProps } from './AnswerStrip';
+export { HomeHeader, type HomeHeaderProps } from './HomeHeader';
+export { computeSmartPresets, type SmartPresetItem } from './presets';
+export { PressureTimer, type PressureTimerProps } from './PressureTimer';
+export { ReviewSession, type ReviewSessionProps } from './ReviewSession';
+export { ReviewSetupScreen } from './ReviewSetupScreen';
+export { Scratchpad, type ScratchpadProps } from './Scratchpad';
+export { SessionSummary, type SessionSummaryProps } from './SessionSummary';
+export { useSessionStore, type ReviewSessionState, type ReviewStage } from './sessionStore';
+export { Stage2Sheet, type Stage2SheetProps } from './Stage2Sheet';
+export { computeActivitySummary, StreakHeatmap, type ActivitySummary } from './StreakHeatmap';
+export { SwipeCard, type SwipeCardProps } from './SwipeCard';
+export { useSwipe, type UseSwipeOptions } from './useSwipe';
 
-export function ReviewSetupScreen() {
-  return createElement(
-    'div',
-    { className: 'qm-page' },
-    createElement(
-      'header',
-      { className: 'qm-page-header' },
-      createElement(
-        'div',
-        null,
-        createElement('h1', { className: 'qm-page-title' }, 'Tekrar Stüdyosu'),
-        createElement('p', { className: 'qm-page-subtitle' }, 'FSRS + Kör Nokta aktif tekrar desteleri'),
-      ),
-    ),
-    createElement(
-      Card,
-      null,
-      createElement(EmptyState, {
-        icon: 'repeat',
-        title: 'Tekrar Stüdyosu Hazırlanıyor',
-        description:
-          "Modül 1 (review) geliştirme aşamasında. Ayarlar'dan örnek YKS verilerini yükleyebilir veya diğer sekmelere geçebilirsin.",
-        action: createElement(
-          Button,
-          { variant: 'primary', icon: 'settings', onClick: () => navigate('#/settings') },
-          'Ayarları Aç',
-        ),
-      }),
-    ),
-  );
-}
-
-export function ReviewSession(_props: { encodedOptions?: string }) {
-  return createElement(
-    'div',
-    { className: 'qm-page' },
-    createElement(
-      Card,
-      null,
-      createElement(EmptyState, {
-        icon: 'play',
-        title: 'Tekrar Oturumu',
-        description: 'Swipe tekrar oturumu Modül 1 (review) tarafından sağlanır.',
-        action: createElement(
-          Button,
-          { variant: 'secondary', onClick: () => navigate('#/review') },
-          'Tekrar Kurulumuna Dön',
-        ),
-      }),
-    ),
-  );
-}
-
-export default ReviewSetupScreen;
+export { ReviewSetupScreen as default } from './ReviewSetupScreen';

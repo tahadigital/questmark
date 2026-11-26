@@ -1,9 +1,21 @@
-// Phase 0 compiling stub — owner: `capture` worker (Phase 1)
-import { useState } from 'react';
-import { EXAM_LIST, INTENT_LABELS, INTENT_LIST } from '../../core/taxonomy/labels';
-import { subjectsByExam } from '../../core/taxonomy/subjects';
-import type { Choice, Exam, Intent, Question } from '../../core/types';
-import { SegmentedControl, Select, TextArea } from '../../ui';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { norm } from '../../core/db/query';
+import { toast } from '../../core/events';
+import {
+  CHOICE_LIST,
+  ERROR_TYPE_LABELS,
+  ERROR_TYPE_ORDER,
+  EXAM_LIST,
+  INTENT_LABELS,
+  INTENT_LIST,
+  INTENT_TONES,
+} from '../../core/taxonomy/labels';
+import { subjectById, subjectsByExam } from '../../core/taxonomy/subjects';
+import { addCustomTopic, loadCustomTopics, topicById, topicsOf } from '../../core/taxonomy/topics';
+import type { Choice, ErrorType, Exam, Intent, Question, Topic } from '../../core/types';
+import { Button, Chip, Icon, SegmentedControl, Switch, TextArea } from '../../ui';
+import { DenemePicker } from './DenemePicker';
+import { PublisherCombo } from './PublisherCombo';
 
 export interface QuestionMeta {
   exam: Exam;
@@ -20,7 +32,10 @@ export interface QuestionMeta {
   difficulty: Question['difficulty'];
 }
 
-const DEFAULT_META: QuestionMeta = {
+const STICKY_KEY = 'qm.stickyMeta.v1';
+const RECENT_SUBJECTS_KEY = 'qm.recentSubjects.v1';
+
+export const DEFAULT_META: QuestionMeta = {
   exam: 'TYT',
   subjectId: 'tyt-mat',
   topicId: null,
@@ -35,48 +50,704 @@ const DEFAULT_META: QuestionMeta = {
   difficulty: null,
 };
 
+interface StickySnapshot {
+  exam: Exam;
+  subjectId: string;
+  topicId: string | null;
+  intent: Intent;
+  denemeId: string | null;
+  questionNo: number | null;
+  source: string | null;
+}
+
+function readSticky(): QuestionMeta {
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_META };
+    const raw = localStorage.getItem(STICKY_KEY);
+    if (!raw) return { ...DEFAULT_META };
+    const parsed = JSON.parse(raw) as Partial<StickySnapshot>;
+    const exam: Exam =
+      parsed.exam === 'TYT' || parsed.exam === 'AYT' || parsed.exam === 'YDT'
+        ? parsed.exam
+        : 'TYT';
+    const validSubj =
+      parsed.subjectId && subjectById(parsed.subjectId)?.exam === exam
+        ? parsed.subjectId
+        : (subjectsByExam(exam)[0]?.id ?? 'tyt-mat');
+    const intent: Intent =
+      parsed.intent && INTENT_LIST.includes(parsed.intent) ? parsed.intent : 'yanlis';
+    return {
+      ...DEFAULT_META,
+      exam,
+      subjectId: validSubj,
+      topicId: typeof parsed.topicId === 'string' ? parsed.topicId : null,
+      intent,
+      denemeId: typeof parsed.denemeId === 'string' ? parsed.denemeId : null,
+      questionNo:
+        typeof parsed.questionNo === 'number' && Number.isFinite(parsed.questionNo)
+          ? parsed.questionNo
+          : null,
+      source: typeof parsed.source === 'string' ? parsed.source : null,
+    };
+  } catch {
+    return { ...DEFAULT_META };
+  }
+}
+
+function writeSticky(meta: QuestionMeta): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const snap: StickySnapshot = {
+      exam: meta.exam,
+      subjectId: meta.subjectId,
+      topicId: meta.topicId,
+      intent: meta.intent,
+      denemeId: meta.denemeId,
+      questionNo: meta.questionNo,
+      source: meta.source,
+    };
+    localStorage.setItem(STICKY_KEY, JSON.stringify(snap));
+  } catch {
+    // ignore storage quota/privacy restrictions
+  }
+}
+
+export function loadRecentSubjects(): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(RECENT_SUBJECTS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentSubject(subjectId: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const prev = loadRecentSubjects().filter((id) => id !== subjectId);
+    const next = [subjectId, ...prev].slice(0, 12);
+    localStorage.setItem(RECENT_SUBJECTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Advance sticky metadata after saving a question in batch / "Kaydet & Yeni Soru" mode:
+ * Keeps exam, subject, topic, intent, deneme, source; auto-increments questionNo; clears per-card fields.
+ */
+export function advanceStickyMeta(current: QuestionMeta, count = 1): QuestionMeta {
+  const nextNo =
+    current.questionNo != null
+      ? current.questionNo + count
+      : current.denemeId
+        ? 1 + count
+        : null;
+  return {
+    ...current,
+    questionNo: nextNo,
+    correctAnswer: null,
+    userAnswer: null,
+    note: '',
+    tags: [],
+    difficulty: null,
+  };
+}
+
 export function useStickyMeta(): [QuestionMeta, (v: QuestionMeta) => void] {
-  const [meta, setMeta] = useState<QuestionMeta>(DEFAULT_META);
+  const [meta, setMetaState] = useState<QuestionMeta>(() => readSticky());
+
+  const setMeta = useCallback((next: QuestionMeta) => {
+    setMetaState(next);
+    writeSticky(next);
+  }, []);
+
   return [meta, setMeta];
 }
 
-export function MetaForm(p: {
+export interface MetaFormProps {
   value: QuestionMeta;
   onChange(v: QuestionMeta): void;
   compact?: boolean;
   batch?: boolean;
-}): JSX.Element {
-  const subjects = subjectsByExam(p.value.exam);
+  errorTypes?: ErrorType[];
+  onErrorTypesChange?(v: ErrorType[]): void;
+  bookmarked?: boolean;
+  onBookmarkedChange?(v: boolean): void;
+}
+
+const DIFFICULTY_LABELS: Record<1 | 2 | 3 | 4 | 5, string> = {
+  1: '1 · Kolay',
+  2: '2',
+  3: '3 · Orta',
+  4: '4',
+  5: '5 · Zor',
+};
+
+export function MetaForm({
+  value,
+  onChange,
+  compact = false,
+  batch = false,
+  errorTypes,
+  onErrorTypesChange,
+  bookmarked,
+  onBookmarkedChange,
+}: MetaFormProps): JSX.Element {
+  const [topicQuery, setTopicQuery] = useState('');
+  const [topicOpen, setTopicOpen] = useState(false);
+  const [topicsRevision, setTopicsRevision] = useState(0);
+  const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentSubjects());
+  const [tagDraft, setTagDraft] = useState('');
+
+  const hasMoreContent =
+    Boolean(value.userAnswer) ||
+    Boolean(value.source) ||
+    Boolean(value.note.trim()) ||
+    value.tags.length > 0 ||
+    value.difficulty !== null ||
+    Boolean(errorTypes && errorTypes.length > 0) ||
+    Boolean(bookmarked);
+
+  const [moreOpen, setMoreOpen] = useState(hasMoreContent);
+  const topicBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    loadCustomTopics().then(() => setTopicsRevision((n) => n + 1));
+  }, []);
+
+  // Order subjects of selected exam with recently used first
+  const subjects = useMemo(() => {
+    const list = subjectsByExam(value.exam);
+    if (recentIds.length === 0) return list;
+    const rank = new Map(recentIds.map((id, idx) => [id, idx]));
+    return [...list].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : 999;
+      const rb = rank.has(b.id) ? rank.get(b.id)! : 999;
+      if (ra !== rb) return ra - rb;
+      return a.order - b.order;
+    });
+  }, [value.exam, recentIds]);
+
+  const subjectTopics: Topic[] = useMemo(
+    () => topicsOf(value.subjectId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [value.subjectId, topicsRevision],
+  );
+
+  const selectedTopic = useMemo(
+    () => (value.topicId ? topicById(value.topicId) ?? null : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [value.topicId, topicsRevision],
+  );
+
+  const filteredTopics = useMemo(() => {
+    const q = norm(topicQuery);
+    if (!q) return subjectTopics;
+    return subjectTopics.filter((t) => {
+      if (norm(t.name).includes(q)) return true;
+      return (t.aliases ?? []).some((a) => norm(a).includes(q));
+    });
+  }, [subjectTopics, topicQuery]);
+
+  const exactTopicExists = useMemo(() => {
+    const q = norm(topicQuery);
+    if (!q) return true;
+    return subjectTopics.some((t) => norm(t.name) === q);
+  }, [subjectTopics, topicQuery]);
+
+  const handleExamChange = (exam: Exam) => {
+    const examSubjects = subjectsByExam(exam);
+    const preferred =
+      examSubjects.find((s) => recentIds.includes(s.id)) ?? examSubjects[0];
+    onChange({
+      ...value,
+      exam,
+      subjectId: preferred?.id ?? value.subjectId,
+      topicId: null,
+    });
+    setTopicQuery('');
+  };
+
+  const handleSubjectSelect = (subjectId: string) => {
+    recordRecentSubject(subjectId);
+    setRecentIds(loadRecentSubjects());
+    onChange({
+      ...value,
+      subjectId,
+      topicId: subjectId === value.subjectId ? value.topicId : null,
+    });
+    setTopicQuery('');
+  };
+
+  const handleAddCustomTopic = async () => {
+    const clean = topicQuery.trim();
+    if (!clean) return;
+    const added = await addCustomTopic(value.subjectId, clean);
+    setTopicsRevision((n) => n + 1);
+    onChange({ ...value, topicId: added.id });
+    setTopicQuery('');
+    setTopicOpen(false);
+    toast(`Özel konu eklendi: ${added.name}`, 'success');
+  };
+
+  const handleAddTag = (raw: string) => {
+    const parts = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    const merged = Array.from(new Set([...value.tags, ...parts]));
+    onChange({ ...value, tags: merged });
+    setTagDraft('');
+  };
+
+  const toggleErrorType = (et: ErrorType) => {
+    if (!onErrorTypesChange) return;
+    const cur = errorTypes ?? [];
+    if (cur.includes(et)) {
+      onErrorTypesChange(cur.filter((x) => x !== et));
+    } else {
+      onErrorTypesChange([et, ...cur]);
+    }
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-      <SegmentedControl
-        fullWidth
-        value={p.value.exam}
-        options={EXAM_LIST.map((e) => ({ value: e, label: e }))}
-        onChange={(exam) => {
-          const first = subjectsByExam(exam)[0];
-          p.onChange({ ...p.value, exam, subjectId: first?.id ?? p.value.subjectId, topicId: null });
-        }}
-      />
-      <Select
-        label="Ders"
-        value={p.value.subjectId}
-        options={subjects.map((s) => ({ value: s.id, label: s.name }))}
-        onChange={(subjectId) => p.onChange({ ...p.value, subjectId, topicId: null })}
-      />
-      <Select
-        label="Kayıt Niyeti"
-        value={p.value.intent}
-        options={INTENT_LIST.map((i) => ({ value: i, label: INTENT_LABELS[i] }))}
-        onChange={(intent) => p.onChange({ ...p.value, intent: intent as Intent })}
-      />
-      {!p.compact && (
-        <TextArea
-          label="Not"
-          value={p.value.note}
-          onChange={(e) => p.onChange({ ...p.value, note: e.target.value })}
-          placeholder="Kısa çözüm notu..."
+    <div className="qm-meta-form">
+      {/* 1. Exam Type */}
+      <div className="qm-field">
+        <span className="qm-field-label">Sınav Türü</span>
+        <SegmentedControl
+          fullWidth
+          value={value.exam}
+          options={EXAM_LIST.map((e) => ({ value: e, label: e }))}
+          onChange={handleExamChange}
+          ariaLabel="Sınav türü"
         />
+      </div>
+
+      {/* 2. Subject chips (recent first) */}
+      <div className="qm-field">
+        <span className="qm-field-label">Ders</span>
+        <div className="qm-subject-chips" role="radiogroup" aria-label="Ders seçimi">
+          {subjects.map((subj) => {
+            const active = subj.id === value.subjectId;
+            return (
+              <button
+                key={subj.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`qm-chip qm-subject-chip ${active ? 'selected' : ''}`}
+                onClick={() => handleSubjectSelect(subj.id)}
+              >
+                <span
+                  className="qm-subject-dot"
+                  style={{ backgroundColor: subj.color }}
+                  aria-hidden="true"
+                />
+                <span>{subj.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Topic searchable combobox + custom topic quick-add */}
+      <div
+        className="qm-field qm-topic-combo"
+        ref={topicBoxRef}
+        onBlur={(e) => {
+          if (!topicBoxRef.current?.contains(e.relatedTarget as Node | null)) {
+            setTopicOpen(false);
+          }
+        }}
+      >
+        <span className="qm-field-label">Konu (İsteğe Bağlı)</span>
+        <div className="qm-combo-input-wrap">
+          <input
+            type="text"
+            className="qm-input qm-combo-input"
+            value={topicOpen ? topicQuery : (selectedTopic?.name ?? topicQuery)}
+            placeholder="Konu ara veya yeni konu yaz..."
+            aria-label="Konu ara"
+            autoComplete="off"
+            onFocus={() => {
+              setTopicOpen(true);
+              setTopicQuery('');
+            }}
+            onChange={(e) => {
+              setTopicQuery(e.target.value);
+              setTopicOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setTopicOpen(false);
+              } else if (e.key === 'Enter' && topicOpen) {
+                e.preventDefault();
+                if (filteredTopics.length === 1) {
+                  onChange({ ...value, topicId: filteredTopics[0].id });
+                  setTopicQuery('');
+                  setTopicOpen(false);
+                } else if (!exactTopicExists && topicQuery.trim().length > 1) {
+                  void handleAddCustomTopic();
+                }
+              }
+            }}
+          />
+          {value.topicId ? (
+            <button
+              type="button"
+              className="qm-combo-clear"
+              aria-label="Konu seçimini temizle"
+              onClick={() => {
+                onChange({ ...value, topicId: null });
+                setTopicQuery('');
+              }}
+            >
+              <Icon name="x" size={16} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="qm-combo-clear"
+              aria-label="Konuları aç"
+              onClick={() => setTopicOpen((p) => !p)}
+            >
+              <Icon name="chevron-down" size={16} />
+            </button>
+          )}
+        </div>
+
+        {topicOpen && (
+          <div className="qm-combo-panel qm-topic-panel" role="listbox" aria-label="Konular">
+            <div className="qm-combo-scroll">
+              {filteredTopics.map((topic) => {
+                const active = topic.id === value.topicId;
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={`qm-topic-option ${active ? 'selected' : ''}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      onChange({ ...value, topicId: topic.id });
+                      setTopicQuery('');
+                      setTopicOpen(false);
+                    }}
+                  >
+                    <span>{topic.name}</span>
+                    {active && <Icon name="check" size={15} />}
+                  </button>
+                );
+              })}
+
+              {topicQuery.trim().length >= 2 && !exactTopicExists && (
+                <button
+                  type="button"
+                  className="qm-topic-add-custom"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void handleAddCustomTopic()}
+                >
+                  <Icon name="plus" size={15} />
+                  <span>&ldquo;{topicQuery.trim()}&rdquo; özel konu olarak ekle</span>
+                </button>
+              )}
+
+              {filteredTopics.length === 0 && topicQuery.trim().length < 2 && (
+                <div className="qm-combo-empty">Konu bulunamadı.</div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Intent */}
+      <div className="qm-field">
+        <span className="qm-field-label">Kayıt Niyeti</span>
+        <div className="qm-chip-group" role="radiogroup" aria-label="Kayıt niyeti">
+          {INTENT_LIST.map((intent) => (
+            <Chip
+              key={intent}
+              selected={value.intent === intent}
+              tone={INTENT_TONES[intent]}
+              onClick={() => onChange({ ...value, intent })}
+            >
+              {INTENT_LABELS[intent]}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      {/* 5. DenemePicker + Soru No */}
+      <div className="qm-deneme-and-no">
+        <div className="qm-deneme-col">
+          <DenemePicker
+            exam={value.exam}
+            denemeId={value.denemeId}
+            compact={compact}
+            onSelect={(deneme, suggestedNo) => {
+              onChange({
+                ...value,
+                denemeId: deneme ? deneme.id : null,
+                source: deneme?.publisher && !value.source ? deneme.publisher : value.source,
+                questionNo:
+                  !batch && deneme
+                    ? (value.questionNo ?? suggestedNo ?? 1)
+                    : !deneme
+                      ? value.questionNo
+                      : value.questionNo,
+              });
+            }}
+          />
+        </div>
+
+        {!batch && (
+          <div className="qm-field qm-qno-field">
+            <label htmlFor="qm-qno-input" className="qm-field-label">
+              Soru No
+            </label>
+            <div className="qm-qno-stepper">
+              <button
+                type="button"
+                className="qm-qno-step-btn"
+                aria-label="Soru numarasını azalt"
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    questionNo:
+                      value.questionNo != null && value.questionNo > 1
+                        ? value.questionNo - 1
+                        : null,
+                  })
+                }
+              >
+                −
+              </button>
+              <input
+                id="qm-qno-input"
+                type="number"
+                min={1}
+                max={200}
+                inputMode="numeric"
+                className="qm-input qm-qno-input tabular"
+                value={value.questionNo ?? ''}
+                placeholder="—"
+                onChange={(e) => {
+                  const raw = e.target.value.trim();
+                  const num = raw === '' ? null : Math.max(1, parseInt(raw, 10) || 1);
+                  onChange({ ...value, questionNo: num });
+                }}
+              />
+              <button
+                type="button"
+                className="qm-qno-step-btn"
+                aria-label="Soru numarasını artır"
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    questionNo: (value.questionNo ?? 0) + 1,
+                  })
+                }
+              >
+                +
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 6. Quick A-E Correct Answer strip (visible directly in rapid capture) */}
+      {!batch && (
+        <div className="qm-field">
+          <div className="qm-field-label-row">
+            <span className="qm-field-label">Doğru Cevap (İsteğe Bağlı)</span>
+            {value.correctAnswer && (
+              <button
+                type="button"
+                className="qm-link-btn"
+                onClick={() => onChange({ ...value, correctAnswer: null })}
+              >
+                Temizle
+              </button>
+            )}
+          </div>
+          <div className="qm-choice-strip" role="radiogroup" aria-label="Doğru cevap">
+            {CHOICE_LIST.map((ch) => {
+              const active = value.correctAnswer === ch;
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`qm-choice-btn ${active ? 'active' : ''}`}
+                  onClick={() => onChange({ ...value, correctAnswer: active ? null : ch })}
+                >
+                  {ch}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 7. Collapsible "Daha fazla" drawer */}
+      {!compact && !batch && (
+        <div className="qm-more-section">
+          <button
+            type="button"
+            className="qm-more-toggle"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((prev) => !prev)}
+          >
+            <span>
+              Daha fazla (Hata tipi, Cevabım, Kaynak, Not, Zorluk, Etiket)
+            </span>
+            <Icon
+              name="chevron-down"
+              size={18}
+              className={`qm-more-chevron ${moreOpen ? 'open' : ''}`}
+            />
+          </button>
+
+          {moreOpen && (
+            <div className="qm-more-body">
+              {/* Optional Error Type chips */}
+              {onErrorTypesChange && (
+                <div className="qm-field">
+                  <span className="qm-field-label">Hata Tipi (İsteğe Bağlı)</span>
+                  <div className="qm-chip-group">
+                    {ERROR_TYPE_ORDER.map((et) => (
+                      <Chip
+                        key={et}
+                        selected={(errorTypes ?? []).includes(et)}
+                        tone="warning"
+                        onClick={() => toggleErrorType(et)}
+                      >
+                        {ERROR_TYPE_LABELS[et]}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* User's own wrong choice */}
+              <div className="qm-field">
+                <span className="qm-field-label">İşaretlediğim Şık</span>
+                <div className="qm-choice-strip" role="radiogroup" aria-label="İşaretlediğim şık">
+                  {CHOICE_LIST.map((ch) => {
+                    const active = value.userAnswer === ch;
+                    return (
+                      <button
+                        key={ch}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`qm-choice-btn qm-choice-user ${active ? 'active' : ''}`}
+                        onClick={() => onChange({ ...value, userAnswer: active ? null : ch })}
+                      >
+                        {ch}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Source / Publisher */}
+              <PublisherCombo
+                label="Kaynak / Kitap Adı"
+                value={value.source ?? ''}
+                onChange={(src) => onChange({ ...value, source: src.trim() ? src : null })}
+              />
+
+              {/* Difficulty 1..5 */}
+              <div className="qm-field">
+                <span className="qm-field-label">Zorluk</span>
+                <div className="qm-chip-group">
+                  {([1, 2, 3, 4, 5] as const).map((lvl) => (
+                    <Chip
+                      key={lvl}
+                      selected={value.difficulty === lvl}
+                      tone="violet"
+                      onClick={() =>
+                        onChange({ ...value, difficulty: value.difficulty === lvl ? null : lvl })
+                      }
+                    >
+                      {DIFFICULTY_LABELS[lvl]}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tags */}
+              <div className="qm-field">
+                <span className="qm-field-label">Etiketler</span>
+                <div className="qm-tag-input-row">
+                  <input
+                    type="text"
+                    className="qm-input"
+                    value={tagDraft}
+                    placeholder="Etiket yazıp Enter'a bas (örn. dikkat, grafik)..."
+                    onChange={(e) => setTagDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ',') {
+                        e.preventDefault();
+                        handleAddTag(tagDraft);
+                      }
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={!tagDraft.trim()}
+                    onClick={() => handleAddTag(tagDraft)}
+                  >
+                    Ekle
+                  </Button>
+                </div>
+                {value.tags.length > 0 && (
+                  <div className="qm-chip-group">
+                    {value.tags.map((tag) => (
+                      <Chip
+                        key={tag}
+                        selected
+                        onRemove={() =>
+                          onChange({ ...value, tags: value.tags.filter((t) => t !== tag) })
+                        }
+                      >
+                        #{tag}
+                      </Chip>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Personal solution note */}
+              <TextArea
+                label="Kişisel Çözüm Notu"
+                value={value.note}
+                onChange={(e) => onChange({ ...value, note: e.target.value })}
+                placeholder="Kilit fikir, formül veya dikkat edilecek püf nokta..."
+              />
+
+              {/* Bookmark / Kitap seçkisi toggle */}
+              {onBookmarkedChange && (
+                <Switch
+                  label="Kitap seçkisine ekle"
+                  description="Kişisel PDF soru kitabın için bu soruyu işaretle"
+                  checked={Boolean(bookmarked)}
+                  onChange={onBookmarkedChange}
+                />
+              )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

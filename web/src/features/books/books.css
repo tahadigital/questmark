@@ -1,0 +1,544 @@
+/* Module 4 — Kitap Atölyesi (Book Builder, Recipes, Live Preview, MyBooks) */
+
+.qm-books-page {
+  max-width: 1200px;
+}
+
+/* Smart Recipes Grid */
+.qm-recipes-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 620px) {
+  .qm-recipes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1020px) {
+  .qm-recipes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.qm-recipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-recipe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.qm-recipe-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-m);
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qm-recipe-title {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 700;
+}
+
+.qm-recipe-sub {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.45;
+  flex: 1;
+}
+
+.qm-recipe-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.qm-recipe-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* My Books Grid */
+.qm-mybooks-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 780px) {
+  .qm-mybooks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qm-book-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-book-card-top {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.qm-book-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.qm-book-card-title {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.qm-book-card-sub {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qm-book-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qm-book-card-date {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.qm-book-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+/* Wizard Layout */
+.qm-wizard-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-wizard-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-wizard-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.qm-wizard-preview-pane {
+  display: none;
+}
+
+.qm-mobile-only-preview {
+  display: block;
+}
+
+@media (min-width: 900px) {
+  .qm-wizard-split {
+    grid-template-columns: minmax(0, 1.12fr) minmax(350px, 0.88fr);
+  }
+
+  .qm-wizard-preview-pane {
+    display: block;
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  .qm-mobile-only-preview {
+    display: none;
+  }
+}
+
+/* Recipe quick pills inside Wizard Step 1 */
+.qm-recipe-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-recipe-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.qm-recipe-pill:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+/* Question Picker */
+.qm-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.qm-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.qm-picker-row.checked {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary-soft) 35%, var(--surface));
+}
+
+.qm-picker-box {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+}
+
+.qm-picker-box.checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.qm-picker-title {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qm-picker-sub {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* Cover Picker */
+.qm-cover-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .qm-cover-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.qm-cover-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.qm-cover-option.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.qm-cover-opt-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.qm-cover-opt-desc {
+  font-size: 10.5px;
+  color: var(--text-3);
+  line-height: 1.3;
+}
+
+/* Accent Swatches */
+.qm-swatch-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qm-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qm-swatch.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+}
+
+/* Mini Cover Thumbnails */
+.qm-mini-cover {
+  position: relative;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: var(--shadow-1);
+  color: #1e2227;
+  flex-shrink: 0;
+}
+
+.qm-mini-cover-md {
+  width: 72px;
+  height: 98px;
+}
+
+.qm-mini-cover-sm {
+  width: 52px;
+  height: 70px;
+}
+
+.mc-top-bar {
+  height: 6px;
+  background: var(--cover-accent);
+}
+
+.mc-title {
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 8px 6px 2px;
+  word-break: break-word;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.mc-rule {
+  height: 2px;
+  width: 24px;
+  margin: 4px 6px;
+  background: var(--cover-accent);
+}
+
+.mc-side-band {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background: var(--cover-accent);
+}
+
+.mc-title-band {
+  padding-left: 18px;
+}
+
+.mc-osym-frame {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #1e2227;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.mc-osym-head {
+  width: 100%;
+  font-size: 7px;
+  font-weight: 800;
+  padding: 2px 0;
+  background: #efede7;
+  border-bottom: 1px solid #1e2227;
+}
+
+.qm-mini-cover-grid {
+  background-image: linear-gradient(#e7e4dc 1px, transparent 1px),
+    linear-gradient(90deg, #e7e4dc 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+.mc-dark-box {
+  position: relative;
+  margin: 12px 5px 0;
+  background: #1e2227;
+  border-radius: 3px;
+  padding: 4px 4px 6px 8px;
+}
+
+.mc-dark-stripe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--cover-accent);
+}
+
+.mc-title-light {
+  color: #f6f5f1;
+  padding: 0;
+}
+
+.mc-none-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px;
+  gap: 5px;
+}
+
+.mc-none-banner {
+  height: 12px;
+  background: #efede7;
+  border-left: 3px solid var(--cover-accent);
+}
+
+.mc-none-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mc-none-lines span {
+  height: 3px;
+  border-radius: 2px;
+  background: #dedad0;
+}
+
+/* Live BookPreview */
+.qm-book-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-l);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.qm-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-preview-stage {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+
+.qm-preview-sheet {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  background: #ffffff;
+}
+
+.qm-preview-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qm-preview-pill {
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.qm-preview-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.qm-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.qm-generated-banner {
+  margin-top: var(--space-4);
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 45%, var(--border));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

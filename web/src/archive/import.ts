@@ -1,0 +1,611 @@
+import { Unzip, UnzipInflate } from 'fflate';
+import { db, SCHEMA_VERSION, type QuestmarkDB } from '../core/db/db';
+import { emit } from '../core/events';
+import { DEFAULT_SETTINGS } from '../core/settings';
+import type {
+  AiHintPack,
+  Book,
+  Deneme,
+  ErrorLogEntry,
+  Question,
+  ReviewLog,
+  ScanDoc,
+  Session,
+  Settings,
+  StoredBlob,
+  Topic,
+} from '../core/types';
+import { DATA_FILES, sha256Bytes, validateManifest } from './manifest';
+import { computeMergePlan } from './merge';
+import {
+  ArchiveError,
+  type ArchiveDataBundle,
+  type ArchiveProgress,
+  type ImportResult,
+  type LocalSnapshot,
+  type ParsedArchive,
+} from './types';
+
+const textDecoder = new TextDecoder();
+const BATCH_SIZE = 500;
+
+async function toUint8Array(input: Blob | Uint8Array | ArrayBuffer): Promise<Uint8Array> {
+  if (input instanceof Uint8Array) return input;
+  if (input instanceof ArrayBuffer) return new Uint8Array(input);
+  if (typeof input.arrayBuffer === 'function') {
+    return new Uint8Array(await input.arrayBuffer());
+  }
+  return await new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error ?? new Error('Archive read failed'));
+    reader.readAsArrayBuffer(input);
+  });
+}
+
+function concatChunks(chunks: Uint8Array[]): Uint8Array {
+  if (chunks.length === 1) return chunks[0];
+  let total = 0;
+  for (const c of chunks) total += c.byteLength;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
+function extractZipEntries(zipBytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+  return new Promise((resolve, reject) => {
+    const files = new Map<string, Uint8Array>();
+    const inflight: Promise<void>[] = [];
+    let failed = false;
+
+    const unzipper = new Unzip((file) => {
+      if (file.name.endsWith('/')) return;
+      const chunks: Uint8Array[] = [];
+      const p = new Promise<void>((res, rej) => {
+        file.ondata = (err, data, final) => {
+          if (err) {
+            rej(err);
+            return;
+          }
+          if (data && data.byteLength > 0) {
+            chunks.push(data);
+          }
+          if (final) {
+            files.set(file.name, concatChunks(chunks));
+            res();
+          }
+        };
+      });
+      inflight.push(p);
+      try {
+        file.start();
+      } catch (err) {
+        failed = true;
+        reject(new ArchiveError('INVALID_ARCHIVE', `Arşiv açılamadı: ${(err as Error).message}`));
+      }
+    });
+
+    unzipper.register(UnzipInflate);
+
+    try {
+      unzipper.push(zipBytes, true);
+    } catch (err) {
+      failed = true;
+      reject(new ArchiveError('INVALID_ARCHIVE', `ZIP dosyası bozuk veya okunamıyor: ${(err as Error).message}`));
+      return;
+    }
+
+    if (failed) return;
+
+    Promise.all(inflight)
+      .then(() => resolve(files))
+      .catch((err) => {
+        reject(new ArchiveError('INVALID_ARCHIVE', `Arşiv içeriği çözülemedi: ${(err as Error).message}`));
+      });
+  });
+}
+
+function parseJsonEntry<T>(entries: Map<string, Uint8Array>, path: string, fallback: T): T {
+  const bytes = entries.get(path);
+  if (!bytes) return fallback;
+  try {
+    return JSON.parse(textDecoder.decode(bytes)) as T;
+  } catch {
+    throw new ArchiveError('INVALID_ARCHIVE', `JSON verisi bozuk: ${path}`);
+  }
+}
+
+/**
+ * Record-level migration hook when importing an older schemaVersion into a newer app.
+ */
+function migrateArchiveData(data: ArchiveDataBundle, fromSchemaVersion: number): ArchiveDataBundle {
+  if (fromSchemaVersion >= SCHEMA_VERSION) return data;
+  // Future migrations (v1 -> v2 -> ...) hook in here
+  return data;
+}
+
+async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> {
+  const [
+    questions,
+    denemeler,
+    reviewLogs,
+    errorLog,
+    books,
+    scanDocs,
+    sessions,
+    aiCache,
+    allBlobs,
+    settingsEntry,
+    topicsEntry,
+  ] = await Promise.all([
+    targetDb.questions.toArray(),
+    targetDb.denemeler.toArray(),
+    targetDb.reviewLogs.toArray(),
+    targetDb.errorLog.toArray(),
+    targetDb.books.toArray(),
+    targetDb.scanDocs.toArray(),
+    targetDb.sessions.toArray(),
+    targetDb.aiCache.toArray(),
+    targetDb.blobs.toArray(),
+    targetDb.kv.get('settings'),
+    targetDb.kv.get('customTopics'),
+  ]);
+
+  const rawSettings = (settingsEntry?.value as Partial<Settings> | undefined) ?? {};
+  const settings: Settings = {
+    ...DEFAULT_SETTINGS,
+    ...rawSettings,
+    pressureSecondsPerQuestion: {
+      ...DEFAULT_SETTINGS.pressureSecondsPerQuestion,
+      ...(rawSettings.pressureSecondsPerQuestion ?? {}),
+    },
+    ai: {
+      ...DEFAULT_SETTINGS.ai,
+      ...(rawSettings.ai ?? {}),
+      providers: {
+        gemini: { ...DEFAULT_SETTINGS.ai.providers.gemini, ...(rawSettings.ai?.providers?.gemini ?? {}) },
+        openai: { ...DEFAULT_SETTINGS.ai.providers.openai, ...(rawSettings.ai?.providers?.openai ?? {}) },
+        anthropic: {
+          ...DEFAULT_SETTINGS.ai.providers.anthropic,
+          ...(rawSettings.ai?.providers?.anthropic ?? {}),
+        },
+        openrouter: {
+          ...DEFAULT_SETTINGS.ai.providers.openrouter,
+          ...(rawSettings.ai?.providers?.openrouter ?? {}),
+        },
+        custom: { ...DEFAULT_SETTINGS.ai.providers.custom, ...(rawSettings.ai?.providers?.custom ?? {}) },
+      },
+    },
+  };
+
+  return {
+    questions,
+    denemeler,
+    reviewLogs,
+    errorLog,
+    books,
+    scanDocs,
+    sessions,
+    aiCache,
+    blobs: allBlobs.map((b) => ({
+      id: b.id,
+      sha256: b.sha256,
+      kind: b.kind,
+      mime: b.mime,
+      width: b.width,
+      height: b.height,
+      size: b.size,
+      createdAt: b.createdAt,
+    })),
+    settings,
+    customTopics: Array.isArray(topicsEntry?.value) ? (topicsEntry.value as Topic[]) : [],
+  };
+}
+
+export async function inspectArchive(
+  input: Blob | Uint8Array | ArrayBuffer,
+  opts?: {
+    targetDb?: QuestmarkDB;
+    onProgress?: (p: ArchiveProgress) => void;
+  },
+): Promise<ParsedArchive> {
+  const targetDb = opts?.targetDb ?? db;
+  const onProgress = opts?.onProgress;
+
+  onProgress?.({ phase: 'extract', done: 0, total: 3, label: 'Arşiv açılıyor…' });
+  const zipBytes = await toUint8Array(input);
+  const entries = await extractZipEntries(zipBytes);
+
+  const manifestBytes = entries.get('manifest.json');
+  if (!manifestBytes) {
+    throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv içinde manifest.json bulunamadı.');
+  }
+
+  let rawManifest: unknown;
+  try {
+    rawManifest = JSON.parse(textDecoder.decode(manifestBytes));
+  } catch {
+    throw new ArchiveError('INVALID_ARCHIVE', 'manifest.json bozuk veya geçersiz JSON.');
+  }
+  const manifest = validateManifest(rawManifest);
+
+  onProgress?.({ phase: 'validate', done: 1, total: 3, label: 'Bütünlük doğrulanıyor…' });
+
+  // Verify every required data file exists and matches its declared checksum
+  for (const dataPath of DATA_FILES) {
+    const expectedSha = manifest.checksums[dataPath];
+    const bytes = entries.get(dataPath);
+    if (!bytes) {
+      throw new ArchiveError('CHECKSUM_MISMATCH', `Eksik veri dosyası: ${dataPath}`);
+    }
+    if (!expectedSha || typeof expectedSha !== 'string') {
+      throw new ArchiveError('CHECKSUM_MISMATCH', `Doğrulama özeti eksik: ${dataPath}`);
+    }
+    const actualSha = await sha256Bytes(bytes);
+    if (actualSha !== expectedSha) {
+      throw new ArchiveError(
+        'CHECKSUM_MISMATCH',
+        `Bütünlük doğrulaması başarısız: ${dataPath} bozulmuş veya değiştirilmiş.`,
+      );
+    }
+  }
+
+  // Verify any extra checksummed JSON files (e.g. data/customTopics.json)
+  for (const [path, expectedSha] of Object.entries(manifest.checksums)) {
+    if ((DATA_FILES as readonly string[]).includes(path)) continue;
+    const bytes = entries.get(path);
+    if (!bytes) {
+      throw new ArchiveError('CHECKSUM_MISMATCH', `Eksik veri dosyası: ${path}`);
+    }
+    const actualSha = await sha256Bytes(bytes);
+    if (actualSha !== expectedSha) {
+      throw new ArchiveError('CHECKSUM_MISMATCH', `Bütünlük doğrulaması başarısız: ${path}`);
+    }
+  }
+
+  // Verify all declared blobs exist and match their SHA-256
+  const blobBytes = new Map<string, Uint8Array>();
+  for (const meta of manifest.blobs) {
+    if (blobBytes.has(meta.sha256)) continue;
+    const bytes = entries.get(meta.path);
+    if (!bytes) {
+      throw new ArchiveError('CORRUPT_BLOB', `Eksik medya dosyası: ${meta.path}`);
+    }
+    const actualSha = await sha256Bytes(bytes);
+    if (actualSha !== meta.sha256) {
+      throw new ArchiveError(
+        'CHECKSUM_MISMATCH',
+        `Medya dosyası doğrulaması başarısız: ${meta.path}`,
+      );
+    }
+    blobBytes.set(meta.sha256, bytes);
+  }
+
+  const rawData: ArchiveDataBundle = {
+    questions: parseJsonEntry<Question[]>(entries, 'data/questions.json', []),
+    denemeler: parseJsonEntry<Deneme[]>(entries, 'data/denemeler.json', []),
+    reviewLogs: parseJsonEntry<ReviewLog[]>(entries, 'data/reviewLogs.json', []),
+    errorLog: parseJsonEntry<ErrorLogEntry[]>(entries, 'data/errorLog.json', []),
+    books: parseJsonEntry<Book[]>(entries, 'data/books.json', []),
+    scanDocs: parseJsonEntry<ScanDoc[]>(entries, 'data/scanDocs.json', []),
+    sessions: parseJsonEntry<Session[]>(entries, 'data/sessions.json', []),
+    aiCache: parseJsonEntry<AiHintPack[]>(entries, 'data/aiCache.json', []),
+    settings: parseJsonEntry<Partial<Settings> | null>(entries, 'data/settings.json', null),
+    customTopics: entries.has('data/customTopics.json')
+      ? parseJsonEntry<Topic[]>(entries, 'data/customTopics.json', [])
+      : undefined,
+  };
+
+  const data = migrateArchiveData(rawData, manifest.schemaVersion);
+
+  onProgress?.({ phase: 'validate', done: 2, total: 3, label: 'Önizleme hazırlanıyor…' });
+
+  const snapshot = await loadLocalSnapshot(targetDb);
+  const plan = computeMergePlan(snapshot, data, manifest);
+
+  onProgress?.({ phase: 'validate', done: 3, total: 3, label: 'Doğrulama tamamlandı' });
+
+  return {
+    manifest,
+    data,
+    blobBytes,
+    totalArchiveBytes: zipBytes.byteLength,
+    preview: {
+      deviceName: manifest.deviceName,
+      deviceId: manifest.deviceId,
+      platform: manifest.platform,
+      createdAt: manifest.createdAt,
+      appVersion: manifest.appVersion,
+      schemaVersion: manifest.schemaVersion,
+      counts: manifest.counts,
+      includes: manifest.includes,
+      totalArchiveBytes: zipBytes.byteLength,
+      mergeEstimate: plan.estimate,
+    },
+  };
+}
+
+async function putInBatches<T>(
+  targetDb: QuestmarkDB,
+  table: { bulkPut(items: T[]): Promise<unknown> },
+  items: T[],
+  onBatchDone: (count: number) => void,
+): Promise<void> {
+  for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    const batch = items.slice(i, i + BATCH_SIZE);
+    await targetDb.transaction('rw', table as never, async () => {
+      await table.bulkPut(batch);
+    });
+    onBatchDone(batch.length);
+  }
+}
+
+function makeStoredBlob(id: string, meta: ParsedArchive['manifest']['blobs'][number], bytes: Uint8Array): StoredBlob {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return {
+    id,
+    kind: meta.kind,
+    mime: meta.mime,
+    width: meta.width,
+    height: meta.height,
+    size: bytes.byteLength,
+    sha256: meta.sha256,
+    createdAt: Date.now(),
+    data: new Blob([copy], { type: meta.mime }),
+  };
+}
+
+export async function applyArchiveImport(
+  parsed: ParsedArchive,
+  mode: 'merge' | 'replace',
+  opts?: {
+    targetDb?: QuestmarkDB;
+    onProgress?: (p: ArchiveProgress) => void;
+    emitEvent?: boolean;
+  },
+): Promise<ImportResult> {
+  const targetDb = opts?.targetDb ?? db;
+  const onProgress = opts?.onProgress;
+  const shouldEmit = opts?.emitEvent ?? targetDb === db;
+
+  if (mode === 'replace') {
+    const existingSettingsEntry = await targetDb.kv.get('settings');
+    const existingSettings = (existingSettingsEntry?.value as Partial<Settings> | undefined) ?? null;
+
+    // Clear all data tables cleanly in one transaction
+    await targetDb.transaction(
+      'rw',
+      [
+        targetDb.questions,
+        targetDb.denemeler,
+        targetDb.reviewLogs,
+        targetDb.errorLog,
+        targetDb.books,
+        targetDb.scanDocs,
+        targetDb.sessions,
+        targetDb.aiCache,
+        targetDb.blobs,
+      ],
+      async () => {
+        await Promise.all([
+          targetDb.questions.clear(),
+          targetDb.denemeler.clear(),
+          targetDb.reviewLogs.clear(),
+          targetDb.errorLog.clear(),
+          targetDb.books.clear(),
+          targetDb.scanDocs.clear(),
+          targetDb.sessions.clear(),
+          targetDb.aiCache.clear(),
+          targetDb.blobs.clear(),
+        ]);
+      },
+    );
+
+    const blobRecords: StoredBlob[] = [];
+    for (const meta of parsed.manifest.blobs) {
+      const bytes = parsed.blobBytes.get(meta.sha256);
+      if (!bytes) continue;
+      blobRecords.push(makeStoredBlob(meta.id, meta, bytes));
+    }
+
+    const totalItems =
+      blobRecords.length +
+      parsed.data.questions.length +
+      parsed.data.denemeler.length +
+      parsed.data.reviewLogs.length +
+      parsed.data.errorLog.length +
+      parsed.data.books.length +
+      parsed.data.scanDocs.length +
+      parsed.data.sessions.length +
+      parsed.data.aiCache.length;
+
+    let done = 0;
+    const step = (n: number) => {
+      done += n;
+      onProgress?.({ phase: 'write', done, total: Math.max(1, totalItems), label: 'Veriler yazılıyor…' });
+    };
+
+    await putInBatches(targetDb, targetDb.blobs, blobRecords, step);
+    await putInBatches(targetDb, targetDb.denemeler, parsed.data.denemeler, step);
+    await putInBatches(targetDb, targetDb.questions, parsed.data.questions, step);
+    await putInBatches(targetDb, targetDb.reviewLogs, parsed.data.reviewLogs, step);
+    await putInBatches(targetDb, targetDb.errorLog, parsed.data.errorLog, step);
+    await putInBatches(targetDb, targetDb.books, parsed.data.books, step);
+    await putInBatches(targetDb, targetDb.scanDocs, parsed.data.scanDocs, step);
+    await putInBatches(targetDb, targetDb.sessions, parsed.data.sessions, step);
+    await putInBatches(targetDb, targetDb.aiCache, parsed.data.aiCache, step);
+
+    if (parsed.data.settings) {
+      const mergedReplaceSettings: Settings = {
+        ...DEFAULT_SETTINGS,
+        ...parsed.data.settings,
+        deviceName: existingSettings?.deviceName || parsed.data.settings.deviceName || DEFAULT_SETTINGS.deviceName,
+        pressureSecondsPerQuestion: {
+          ...DEFAULT_SETTINGS.pressureSecondsPerQuestion,
+          ...(parsed.data.settings.pressureSecondsPerQuestion ?? {}),
+        },
+        ai: {
+          ...DEFAULT_SETTINGS.ai,
+          ...(parsed.data.settings.ai ?? {}),
+          providers: {
+            gemini: {
+              ...DEFAULT_SETTINGS.ai.providers.gemini,
+              ...(parsed.data.settings.ai?.providers?.gemini ?? {}),
+              apiKey: parsed.manifest.includes.apiKeys
+                ? (parsed.data.settings.ai?.providers?.gemini?.apiKey ?? '')
+                : (existingSettings?.ai?.providers?.gemini?.apiKey ?? ''),
+            },
+            openai: {
+              ...DEFAULT_SETTINGS.ai.providers.openai,
+              ...(parsed.data.settings.ai?.providers?.openai ?? {}),
+              apiKey: parsed.manifest.includes.apiKeys
+                ? (parsed.data.settings.ai?.providers?.openai?.apiKey ?? '')
+                : (existingSettings?.ai?.providers?.openai?.apiKey ?? ''),
+            },
+            anthropic: {
+              ...DEFAULT_SETTINGS.ai.providers.anthropic,
+              ...(parsed.data.settings.ai?.providers?.anthropic ?? {}),
+              apiKey: parsed.manifest.includes.apiKeys
+                ? (parsed.data.settings.ai?.providers?.anthropic?.apiKey ?? '')
+                : (existingSettings?.ai?.providers?.anthropic?.apiKey ?? ''),
+            },
+            openrouter: {
+              ...DEFAULT_SETTINGS.ai.providers.openrouter,
+              ...(parsed.data.settings.ai?.providers?.openrouter ?? {}),
+              apiKey: parsed.manifest.includes.apiKeys
+                ? (parsed.data.settings.ai?.providers?.openrouter?.apiKey ?? '')
+                : (existingSettings?.ai?.providers?.openrouter?.apiKey ?? ''),
+            },
+            custom: {
+              ...DEFAULT_SETTINGS.ai.providers.custom,
+              ...(parsed.data.settings.ai?.providers?.custom ?? {}),
+              apiKey: parsed.manifest.includes.apiKeys
+                ? (parsed.data.settings.ai?.providers?.custom?.apiKey ?? '')
+                : (existingSettings?.ai?.providers?.custom?.apiKey ?? ''),
+            },
+          },
+        },
+      };
+      await targetDb.kv.put({ key: 'settings', value: mergedReplaceSettings });
+    }
+
+    if (parsed.data.customTopics) {
+      await targetDb.kv.put({ key: 'customTopics', value: parsed.data.customTopics });
+    }
+
+    const counts: Record<string, number> = {
+      questions: parsed.data.questions.length,
+      denemeler: parsed.data.denemeler.length,
+      reviewLogs: parsed.data.reviewLogs.length,
+      errorLog: parsed.data.errorLog.length,
+      books: parsed.data.books.length,
+      scanDocs: parsed.data.scanDocs.length,
+      sessions: parsed.data.sessions.length,
+      aiCache: parsed.data.aiCache.length,
+      blobs: blobRecords.length,
+    };
+
+    if (shouldEmit) {
+      emit('archive:imported', { mode: 'replace', counts });
+    }
+
+    return {
+      mode: 'replace',
+      counts,
+      changedTotal: totalItems,
+      blobsAdded: blobRecords.length,
+      blobsDeduped: 0,
+    };
+  }
+
+  // MERGE MODE: re-plan against fresh DB snapshot
+  const snapshot = await loadLocalSnapshot(targetDb);
+  const plan = computeMergePlan(snapshot, parsed.data, parsed.manifest);
+
+  const blobRecords: StoredBlob[] = [];
+  for (const item of plan.blobsToInsert) {
+    const bytes = parsed.blobBytes.get(item.meta.sha256);
+    if (!bytes) continue;
+    blobRecords.push(makeStoredBlob(item.id, item.meta, bytes));
+  }
+
+  const totalItems =
+    blobRecords.length +
+    plan.questionsToPut.length +
+    plan.denemelerToPut.length +
+    plan.reviewLogsToPut.length +
+    plan.errorLogToPut.length +
+    plan.booksToPut.length +
+    plan.scanDocsToPut.length +
+    plan.sessionsToPut.length +
+    plan.aiCacheToPut.length;
+
+  let done = 0;
+  const step = (n: number) => {
+    done += n;
+    onProgress?.({ phase: 'write', done, total: Math.max(1, totalItems), label: 'Kayıtlar birleştiriliyor…' });
+  };
+
+  if (totalItems === 0) {
+    onProgress?.({ phase: 'write', done: 1, total: 1, label: 'Tüm veriler zaten güncel' });
+  } else {
+    await putInBatches(targetDb, targetDb.blobs, blobRecords, step);
+    await putInBatches(targetDb, targetDb.denemeler, plan.denemelerToPut, step);
+    await putInBatches(targetDb, targetDb.questions, plan.questionsToPut, step);
+    await putInBatches(targetDb, targetDb.reviewLogs, plan.reviewLogsToPut, step);
+    await putInBatches(targetDb, targetDb.errorLog, plan.errorLogToPut, step);
+    await putInBatches(targetDb, targetDb.books, plan.booksToPut, step);
+    await putInBatches(targetDb, targetDb.scanDocs, plan.scanDocsToPut, step);
+    await putInBatches(targetDb, targetDb.sessions, plan.sessionsToPut, step);
+    await putInBatches(targetDb, targetDb.aiCache, plan.aiCacheToPut, step);
+  }
+
+  if (plan.nextSettings) {
+    await targetDb.kv.put({ key: 'settings', value: plan.nextSettings });
+  }
+  if (plan.nextCustomTopics) {
+    await targetDb.kv.put({ key: 'customTopics', value: plan.nextCustomTopics });
+  }
+
+  const counts: Record<string, number> = {
+    questions: plan.questionsToPut.length,
+    denemeler: plan.denemelerToPut.length,
+    reviewLogs: plan.reviewLogsToPut.length,
+    errorLog: plan.errorLogToPut.length,
+    books: plan.booksToPut.length,
+    scanDocs: plan.scanDocsToPut.length,
+    sessions: plan.sessionsToPut.length,
+    aiCache: plan.aiCacheToPut.length,
+    blobs: blobRecords.length,
+  };
+
+  if (shouldEmit) {
+    emit('archive:imported', { mode: 'merge', counts });
+  }
+
+  return {
+    mode: 'merge',
+    counts,
+    changedTotal: plan.estimate.totalChanges,
+    blobsAdded: blobRecords.length,
+    blobsDeduped: plan.estimate.blobsDeduped,
+  };
+}
+
+export async function importArchive(
+  input: Blob | Uint8Array | ArrayBuffer,
+  mode: 'merge' | 'replace',
+  opts?: {
+    targetDb?: QuestmarkDB;
+    onProgress?: (p: ArchiveProgress) => void;
+    emitEvent?: boolean;
+  },
+): Promise<ImportResult> {
+  const parsed = await inspectArchive(input, opts);
+  return applyArchiveImport(parsed, mode, opts);
+}

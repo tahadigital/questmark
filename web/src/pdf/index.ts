@@ -1,19 +1,37 @@
-// Phase 0 compiling stub — owner: `books` worker (Phase 1)
-import type { BookConfig, Question } from '../core/types';
-
-export interface PdfRenderProgress {
-  phase: 'images' | 'layout' | 'render';
-  done: number;
-  total: number;
-}
-
-export async function generateBookPdf(
-  _questions: Question[],
-  _config: BookConfig,
-  _onProgress?: (p: PdfRenderProgress) => void,
-): Promise<{ blob: Blob; pageCount: number }> {
-  return {
-    blob: new Blob(['%PDF-1.4\n%%EOF\n'], { type: 'application/pdf' }),
-    pageCount: 1,
-  };
-}
+export {
+  buildLayoutInputsFromDb,
+  generateBookPdf,
+  type GenerateBookOptions,
+  type GeneratedBookResult,
+} from './client';
+export { buildCompactHeaderBanner, buildCoverBoxes, type CoverBuildInput, type LayoutBox } from './covers';
+export { embedNotoSans, loadNotoSansFonts, type EmbeddedFontPair, type FontBytes } from './fonts';
+export {
+  DEFAULT_BOOK_CONFIG,
+  PAPER_SIZES,
+  planBookLayout,
+  type AnswerKeyEntry,
+  type ImageDim,
+  type LayoutOptions,
+  type LayoutPlan,
+  type LayoutQuestionInput,
+  type PageKind,
+  type PagePlan,
+  type QuestionPlacement,
+  type TocEntry,
+} from './layout';
+export {
+  renderBookPdf,
+  type BinaryImageEntry,
+  type PdfRenderProgress,
+  type RenderBookOptions,
+} from './render';
+export {
+  createStubMeasurer,
+  sanitizePdfText,
+  toTrUpperPdf,
+  truncateLine,
+  wrapText,
+  type PdfFontWeight,
+  type TextMeasurer,
+} from './text';
