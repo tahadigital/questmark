@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getBlob } from '../../core/db/blobs';
 import type { BookConfig } from '../../core/types';
 import type { LayoutPlan, PagePlan } from '../../pdf/layout';
-import { Badge, Button, Icon } from '../../ui';
+import { Badge, BRAND_RING_PATH, BRAND_TAIL_PATH, Button, Icon } from '../../ui';
 
 const PAGE_KIND_LABELS: Record<PagePlan['kind'], string> = {
   cover: 'Kapak',
@@ -11,6 +11,9 @@ const PAGE_KIND_LABELS: Record<PagePlan['kind'], string> = {
   questions: 'Sorular',
   solutions: 'Çözümler',
   answers: 'Cevap Anahtarı',
+  golden_rules: 'Altın Kurallar',
+  optic_form: 'Optik Form',
+  pocket_rules: 'Cep Özet',
 };
 
 function drawPageToCanvas(
@@ -182,6 +185,27 @@ function drawPageToCanvas(
               ctx.fill();
             }
           }
+        }
+        break;
+      }
+      case 'brand_mark': {
+        if (box.opacity != null) ctx.globalAlpha = box.opacity;
+        const inset = box.tileBg ? box.size * 0.08 : 0;
+        const innerSize = box.tileBg ? box.size * 0.84 : box.size;
+        const sc = innerSize / 100;
+        if (box.tileBg) {
+          ctx.fillStyle = box.tileBg;
+          ctx.fillRect(box.x, box.y, box.size, box.size);
+        }
+        if (typeof Path2D !== 'undefined') {
+          ctx.save();
+          ctx.translate(box.x + inset, box.y + inset);
+          ctx.scale(sc, sc);
+          ctx.fillStyle = box.ringColor;
+          ctx.fill(new Path2D(BRAND_RING_PATH));
+          ctx.fillStyle = box.tailColor;
+          ctx.fill(new Path2D(BRAND_TAIL_PATH));
+          ctx.restore();
         }
         break;
       }

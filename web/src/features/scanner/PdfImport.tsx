@@ -86,6 +86,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const thumbUrlsRef = useRef<string[]>([]);
   const loadGenRef = useRef(0);
+  const pendingFileRef = useRef<File | null>(null);
 
   const clearThumbs = useCallback(() => {
     for (const u of thumbUrlsRef.current) URL.revokeObjectURL(u);
@@ -96,6 +97,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
 
   useEffect(() => {
     return () => {
+      loadGenRef.current += 1;
       clearThumbs();
       void pdfDocRef.current?.destroy?.();
       pdfDocRef.current = null;
@@ -104,6 +106,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
 
   const openPdfFile = useCallback(
     async (file: File) => {
+      pendingFileRef.current = file;
       const gen = ++loadGenRef.current;
       setLoadingPdf(true);
       setActivePage(null);
@@ -153,13 +156,17 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
     [clearThumbs],
   );
 
-  // Auto-open pending PDF dropped onto CaptureScreen or passed from ScannerScreen
+  // Auto-open pending PDF dropped onto CaptureScreen or passed from ScannerScreen (StrictMode-safe)
   useEffect(() => {
-    const pending = externalFile ?? consumePendingPdfFile();
-    if (pending) {
-      onConsumeExternal?.();
-      void openPdfFile(pending);
-    }
+    const pending = externalFile ?? consumePendingPdfFile() ?? pendingFileRef.current;
+    if (!pending) return;
+    if (pdfDocRef.current && pendingFileRef.current === pending) return;
+    pendingFileRef.current = pending;
+    void openPdfFile(pending).then(() => {
+      if (externalFile === pending) {
+        onConsumeExternal?.();
+      }
+    });
   }, [externalFile, onConsumeExternal, openPdfFile]);
 
   const openPageForSplit = useCallback(async (pageNum: number) => {

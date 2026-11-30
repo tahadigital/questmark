@@ -219,9 +219,60 @@ a:hover {
   transform: translateY(-4px) scale(0.96);
 }
 
+/* Mobile Compact Brand Topbar (< 900px) */
+.qm-mobile-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 10px var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.qm-mobile-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--text);
+}
+
+.qm-mobile-quick-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-mobile-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.qm-mobile-quick-pill.active,
+.qm-mobile-quick-pill:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 /* Desktop Left Rail >= 900px */
 @media (min-width: 900px) {
-  .qm-bottom-nav {
+  .qm-bottom-nav,
+  .qm-mobile-topbar {
     display: none;
   }
 
@@ -255,30 +306,28 @@ a:hover {
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-2) var(--space-3);
-    font-weight: 800;
-    font-size: 18px;
-    letter-spacing: -0.02em;
+    border: none;
+    background: transparent;
+    text-align: left;
     color: var(--text);
   }
 
-  .qm-rail-logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-    background: var(--primary);
-    color: var(--primary-ink);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 17px;
+  .qm-rail-section-label {
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3) 2px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-3);
   }
 
   .qm-rail-link {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-2);
     min-height: 44px;
     padding: 0 var(--space-3);
     border-radius: var(--radius-m);
@@ -289,6 +338,12 @@ a:hover {
     font-weight: 600;
     text-align: left;
     transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  }
+
+  .qm-rail-sublink {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 13px;
   }
 
   .qm-rail-link:hover {
@@ -304,7 +359,18 @@ a:hover {
   .qm-rail-link-left {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .qm-rail-link-left > svg {
+    flex-shrink: 0;
+  }
+
+  .qm-rail-link-left > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .qm-kbd {
@@ -316,6 +382,8 @@ a:hover {
     border-radius: 5px;
     padding: 1px 5px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .qm-rail-footer {

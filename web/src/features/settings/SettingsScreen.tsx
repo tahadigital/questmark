@@ -1,5 +1,6 @@
 import { AiSettingsSection } from '../../ai/ui/AiSettingsSection';
 import { BackupSection } from '../../archive/ui/BackupSection';
+import { AboutSection } from './AboutSection';
 import { GeneralSection } from './GeneralSection';
 
 export function SettingsScreen() {
@@ -9,7 +10,7 @@ export function SettingsScreen() {
         <div>
           <h1 className="qm-page-title">Ayarlar</h1>
           <p className="qm-page-subtitle">
-            Tema, YKS hedef tarihi, tekrar planı, AI rehberi ve yerel yedekleme.
+            Tema, YKS hedef tarihi, net hedefleri, tekrar planı, AI rehberi ve yerel yedekleme.
           </p>
         </div>
       </header>
@@ -18,6 +19,7 @@ export function SettingsScreen() {
         <GeneralSection />
         <AiSettingsSection />
         <BackupSection />
+        <AboutSection />
       </div>
     </div>
   );

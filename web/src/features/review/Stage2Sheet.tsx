@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { putBlob, useBlobUrl } from '../../core/db/blobs';
+import {
+  deleteBlobIfUnreferenced,
+  putAudioBlob,
+  putBlob,
+  useBlobUrl,
+} from '../../core/db/blobs';
 import { Questions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
@@ -11,7 +16,7 @@ import {
 import { subjectById } from '../../core/taxonomy/subjects';
 import type { ErrorType, Question, Settings, Understanding } from '../../core/types';
 import { applyReviewOutcome, formatNextInterval, type DeckCard } from '../../scheduler';
-import { Badge, Button, Chip, Icon, TextArea } from '../../ui';
+import { Badge, Button, Chip, Icon, TextArea, VoiceNoteControl } from '../../ui';
 import { CropEditor } from '../capture/CropEditor';
 
 function SolutionImage({ blobId, dimPaper }: { blobId: string; dimPaper: boolean }) {
@@ -75,6 +80,8 @@ export function Stage2Sheet({
     question.solutionImageIds.length > 0 ||
     question.note.trim().length > 0 ||
     question.aiNote.trim().length > 0 ||
+    Boolean(question.goldenRule?.trim()) ||
+    question.audioNoteId !== null ||
     question.correctAnswer !== null;
 
   // Compute live FSRS next-interval previews for each of the 3 understanding levels
@@ -143,6 +150,27 @@ export function Stage2Sheet({
     await Questions.update(question.id, { solutionImageIds: nextIds });
     onQuestionPatched({ solutionImageIds: nextIds });
     toast('Çözüm fotoğrafı eklendi', 'success');
+  };
+
+  const handleSaveAudio = async (blob: Blob) => {
+    const stored = await putAudioBlob(blob);
+    const prevId = question.audioNoteId;
+    await Questions.update(question.id, { audioNoteId: stored.id });
+    if (prevId && prevId !== stored.id) {
+      await deleteBlobIfUnreferenced(prevId);
+    }
+    onQuestionPatched({ audioNoteId: stored.id });
+    toast('Sesli çözüm notu kaydedildi', 'success');
+  };
+
+  const handleDeleteAudio = async () => {
+    const prevId = question.audioNoteId;
+    await Questions.update(question.id, { audioNoteId: null });
+    if (prevId) {
+      await deleteBlobIfUnreferenced(prevId);
+    }
+    onQuestionPatched({ audioNoteId: null });
+    toast('Sesli çözüm notu silindi', 'info');
   };
 
   const guardrailActive = hintLevel > 0 || solutionAssisted || outcome === 'stuck';
@@ -248,6 +276,17 @@ export function Stage2Sheet({
             )
           )}
 
+          {/* Golden Rule callout */}
+          {question.goldenRule?.trim() && (
+            <div className="qm-stage2-golden-box">
+              <div className="qm-stage2-golden-head">
+                <Icon name="award" size={14} />
+                <span>Altın Kural</span>
+              </div>
+              <p>{question.goldenRule.trim()}</p>
+            </div>
+          )}
+
           {/* AI Note */}
           {question.aiNote.trim() && (
             <div className="qm-stage2-note-box ai">
@@ -257,6 +296,14 @@ export function Stage2Sheet({
               <p style={{ whiteSpace: 'pre-line' }}>{question.aiNote}</p>
             </div>
           )}
+
+          {/* Feynman Voice Solution Note */}
+          <VoiceNoteControl
+            blobId={question.audioNoteId}
+            onSaveAudio={handleSaveAudio}
+            onDeleteAudio={handleDeleteAudio}
+            compact
+          />
 
           {/* Missing solution prompt (§5.2) */}
           {!hasSolutionContent && (

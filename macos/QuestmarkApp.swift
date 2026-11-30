@@ -44,8 +44,22 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         setupMainMenu()
         setupWindowAndWebView()
 
-        let request = URLRequest(url: server.baseURL)
-        webView.load(request)
+        // Clear stale HTTP/ServiceWorker/CacheStorage caches across app version upgrades
+        // while strictly preserving IndexedDB & localStorage user data.
+        let cacheTypes: Set<String> = [
+            WKWebsiteDataTypeDiskCache,
+            WKWebsiteDataTypeMemoryCache,
+            WKWebsiteDataTypeFetchCache,
+            WKWebsiteDataTypeServiceWorkerRegistrations,
+        ]
+        let loadInitialPage = { [weak self] in
+            guard let self = self else { return }
+            let request = URLRequest(url: self.server.baseURL, cachePolicy: .reloadIgnoringLocalCacheData)
+            self.webView.load(request)
+        }
+        WKWebsiteDataStore.default().removeData(ofTypes: cacheTypes, modifiedSince: .distantPast) {
+            loadInitialPage()
+        }
 
         if !isSmokeMode && !isSmokeSeedMode {
             window.makeKeyAndOrderFront(nil)
@@ -171,6 +185,12 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(makeItem("Ayarlar…", action: #selector(menuOpenSettings), key: ","))
         appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "Questmark'ı Gizle", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthers = NSMenuItem(title: "Diğerlerini Gizle", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(hideOthers)
+        appMenu.addItem(withTitle: "Tümünü Göster", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Questmark'tan Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
@@ -215,6 +235,10 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         reviewMenu.addItem(makeItem("Başla", action: #selector(menuStartReview), key: "r"))
         reviewMenu.addItem(makeItem("Soru Kasası", action: #selector(menuOpenVault), key: "2"))
         reviewMenu.addItem(makeItem("Kitap Atölyesi", action: #selector(menuOpenBooks), key: "3"))
+        reviewMenu.addItem(NSMenuItem.separator())
+        reviewMenu.addItem(makeItem("ÖSYM Mini Deneme", action: #selector(menuMiniExam), key: "d", mods: [.command, .shift]))
+        reviewMenu.addItem(makeItem("Altın Kurallar", action: #selector(menuGoldenRules), key: "k", mods: [.command, .shift]))
+        reviewMenu.addItem(makeItem("Müfredat Haritası", action: #selector(menuCurriculumMap), key: "m", mods: [.command, .shift]))
         reviewMenuItem.submenu = reviewMenu
         mainMenu.addItem(reviewMenuItem)
 
@@ -276,10 +300,13 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
     @objc private func menuOpenSettings() { navigateHash("#/settings") }
     @objc private func menuNewQuestion() { navigateHash("#/capture") }
     @objc private func menuScanDoc() { navigateHash("#/scan") }
-    @objc private func menuPdfImport() { navigateHash("#/scan?mode=pdf") }
+    @objc private func menuPdfImport() { navigateHash("#/scanner?mode=pdf") }
     @objc private func menuStartReview() { navigateHash("#/review") }
     @objc private func menuOpenVault() { navigateHash("#/vault") }
     @objc private func menuOpenBooks() { navigateHash("#/books") }
+    @objc private func menuMiniExam() { navigateHash("#/review/exam") }
+    @objc private func menuGoldenRules() { navigateHash("#/vault/rules") }
+    @objc private func menuCurriculumMap() { navigateHash("#/vault/map") }
     @objc private func menuThemeLight() { setWebTheme("light") }
     @objc private func menuThemeDark() { setWebTheme("dark") }
     @objc private func menuThemeSystem() { setWebTheme("system") }
@@ -317,6 +344,21 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
             } else {
                 completionHandler(nil)
             }
+        }
+    }
+
+    @available(macOS 12.0, *)
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        if origin.host == "127.0.0.1" || origin.host == "localhost" {
+            decisionHandler(.grant)
+        } else {
+            decisionHandler(.deny)
         }
     }
 

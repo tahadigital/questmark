@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from '../core/events';
-import { platform } from '../core/platform';
+import { classifyIncomingFiles, enqueueIncomingShare } from '../core/incomingShare';
+import { platform, subscribePlatformIncomingShare } from '../core/platform';
 import { useSettings } from '../core/settings';
 import { daysUntil } from '../core/time';
-import { Button, Icon, type IconName, Sheet, ToastHost } from '../ui';
+import { QUESTMARK_RELEASE_LABEL } from '../core/version';
+import { BrandWordmark, Button, Icon, type IconName, Sheet, ToastHost } from '../ui';
 import { goBack, navigate, type RouteState } from './router';
 
 interface NavTab {
@@ -12,7 +14,8 @@ interface NavTab {
   href: string;
   icon: IconName;
   shortcut: string;
-  matches(path: string): boolean;
+  matchesRail(path: string): boolean;
+  matchesMobile(path: string): boolean;
 }
 
 const NAV_TABS: NavTab[] = [
@@ -22,7 +25,8 @@ const NAV_TABS: NavTab[] = [
     href: '#/review',
     icon: 'repeat',
     shortcut: 'g r',
-    matches: (p) => p === '/' || p.startsWith('/review'),
+    matchesRail: (p) => p === '/' || p === '/review' || p === '/review/session',
+    matchesMobile: (p) => p === '/' || p.startsWith('/review'),
   },
   {
     id: 'vault',
@@ -30,7 +34,8 @@ const NAV_TABS: NavTab[] = [
     href: '#/vault',
     icon: 'vault',
     shortcut: 'g k',
-    matches: (p) => p.startsWith('/vault'),
+    matchesRail: (p) => p.startsWith('/vault') && p !== '/vault/rules' && p !== '/vault/map',
+    matchesMobile: (p) => p.startsWith('/vault'),
   },
   {
     id: 'books',
@@ -38,7 +43,8 @@ const NAV_TABS: NavTab[] = [
     href: '#/books',
     icon: 'book',
     shortcut: 'g b',
-    matches: (p) => p.startsWith('/books'),
+    matchesRail: (p) => p.startsWith('/books'),
+    matchesMobile: (p) => p.startsWith('/books'),
   },
   {
     id: 'settings',
@@ -46,7 +52,44 @@ const NAV_TABS: NavTab[] = [
     href: '#/settings',
     icon: 'settings',
     shortcut: 'g s',
-    matches: (p) => p.startsWith('/settings'),
+    matchesRail: (p) => p.startsWith('/settings'),
+    matchesMobile: (p) => p.startsWith('/settings'),
+  },
+];
+
+interface QuickToolLink {
+  id: string;
+  label: string;
+  href: string;
+  icon: IconName;
+  shortcut: string;
+  matches(path: string): boolean;
+}
+
+const V2_TOOL_LINKS: QuickToolLink[] = [
+  {
+    id: 'mini-exam',
+    label: 'Mini Deneme',
+    href: '#/review/exam',
+    icon: 'clipboard',
+    shortcut: 'g d',
+    matches: (p) => p === '/review/exam',
+  },
+  {
+    id: 'golden-rules',
+    label: 'Altın Kurallar',
+    href: '#/vault/rules',
+    icon: 'award',
+    shortcut: 'g a',
+    matches: (p) => p === '/vault/rules',
+  },
+  {
+    id: 'curriculum-map',
+    label: 'Müfredat Haritası',
+    href: '#/vault/map',
+    icon: 'map',
+    shortcut: 'g m',
+    matches: (p) => p === '/vault/map',
   },
 ];
 
@@ -70,7 +113,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
   const lastBackRef = useRef<number>(0);
   const chordRef = useRef<{ key: string; at: number } | null>(null);
 
-  // Desktop keyboard chords: g r / g k / g e / g b / g s
+  // Desktop keyboard chords: g r / g d / g k / g a / g m / g e / g b / g s
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return;
@@ -79,7 +122,10 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
       if (chordRef.current && chordRef.current.key === 'g' && now - chordRef.current.at < 900) {
         chordRef.current = null;
         if (key === 'r') navigate('#/review');
+        else if (key === 'd') navigate('#/review/exam');
         else if (key === 'k') navigate('#/vault');
+        else if (key === 'a') navigate('#/vault/rules');
+        else if (key === 'm') navigate('#/vault/map');
         else if (key === 'e') navigate('#/capture');
         else if (key === 'b') navigate('#/books');
         else if (key === 's') navigate('#/settings');
@@ -91,6 +137,33 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Incoming OS Share-Target bridge (`qm-incoming-share`):
+  // Images -> `#/capture` (preloaded via core/incomingShare.ts)
+  // PDFs   -> `#/scanner?mode=pdf` (PDF Importer)
+  useEffect(() => {
+    return subscribePlatformIncomingShare((files) => {
+      const { pdfs, images } = classifyIncomingFiles(files);
+      if (pdfs.length > 0) {
+        enqueueIncomingShare(pdfs);
+        toast(`Paylaşılan PDF açılıyor: ${pdfs[0].name}`, 'info');
+        navigate('#/scanner?mode=pdf');
+        return;
+      }
+      if (images.length > 0) {
+        enqueueIncomingShare(images);
+        toast(
+          images.length === 1
+            ? 'Paylaşılan görsel soru ekleme ekranına aktarıldı'
+            : `${images.length} paylaşılan görsel soru ekleme ekranına aktarıldı`,
+          'success',
+        );
+        navigate('#/capture');
+        return;
+      }
+      toast('Paylaşılan dosya desteklenmiyor (görsel veya PDF seçin).', 'error');
+    });
   }, []);
 
   // Hardware / native back button handling (qm-back)
@@ -123,12 +196,14 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
     <div className="qm-shell">
       {!fullscreen && (
         <aside className="qm-rail" aria-label="Ana menü">
-          <div className="qm-rail-brand">
-            <span className="qm-rail-logo" aria-hidden="true">
-              Q
-            </span>
-            <span>Questmark</span>
-          </div>
+          <button
+            type="button"
+            className="qm-rail-brand"
+            onClick={() => navigate('#/review')}
+            aria-label="Questmark Ana Sayfa"
+          >
+            <BrandWordmark size="md" variant="tile" />
+          </button>
 
           <Button
             variant="primary"
@@ -142,7 +217,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
 
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {NAV_TABS.map((tab) => {
-              const active = tab.matches(route.path);
+              const active = tab.matchesRail(route.path);
               return (
                 <button
                   key={tab.id}
@@ -161,21 +236,78 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             })}
           </nav>
 
+          <div className="qm-rail-section-label">Çalışma Araçları</div>
+          <nav
+            aria-label="Çalışma araçları"
+            style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}
+          >
+            {V2_TOOL_LINKS.map((tool) => {
+              const active = tool.matches(route.path);
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  className={`qm-rail-link qm-rail-sublink ${active ? 'active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => navigate(tool.href)}
+                >
+                  <span className="qm-rail-link-left">
+                    <Icon name={tool.icon} size={17} />
+                    <span>{tool.label}</span>
+                  </span>
+                  <span className="qm-kbd">{tool.shortcut}</span>
+                </button>
+              );
+            })}
+          </nav>
+
           <div className="qm-rail-footer">
             <span className="tabular" style={{ fontWeight: 600, color: 'var(--text-2)' }}>
               {remainingDays > 0 ? `YKS'ye ${remainingDays} gün` : 'YKS Hedef Tarihi'}
             </span>
-            <span>%100 yerel · çevrimdışı</span>
+            <span>{QUESTMARK_RELEASE_LABEL} · %100 yerel</span>
           </div>
         </aside>
       )}
 
-      <main className={`qm-main ${fullscreen ? 'qm-main-fullscreen' : ''}`}>{children}</main>
+      <main className={`qm-main ${fullscreen ? 'qm-main-fullscreen' : ''}`}>
+        {!fullscreen && (
+          <header className="qm-mobile-topbar" aria-label="Questmark üst çubuk">
+            <button
+              type="button"
+              className="qm-mobile-brand-btn"
+              onClick={() => navigate('#/review')}
+              aria-label="Questmark Ana Sayfa"
+            >
+              <BrandWordmark size="sm" variant="tile" />
+            </button>
+            <div className="qm-mobile-quick-links">
+              <button
+                type="button"
+                className={`qm-mobile-quick-pill ${route.path === '/review/exam' ? 'active' : ''}`}
+                onClick={() => navigate('#/review/exam')}
+              >
+                <Icon name="clipboard" size={14} />
+                <span>Deneme</span>
+              </button>
+              <button
+                type="button"
+                className={`qm-mobile-quick-pill ${route.path === '/vault/rules' ? 'active' : ''}`}
+                onClick={() => navigate('#/vault/rules')}
+              >
+                <Icon name="award" size={14} />
+                <span>Kurallar</span>
+              </button>
+            </div>
+          </header>
+        )}
+        {children}
+      </main>
 
       {!fullscreen && (
         <nav className="qm-bottom-nav" aria-label="Alt gezinme">
           {leftTabs.map((tab) => {
-            const active = tab.matches(route.path);
+            const active = tab.matchesMobile(route.path);
             return (
               <button
                 key={tab.id}
@@ -200,7 +332,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
           </button>
 
           {rightTabs.map((tab) => {
-            const active = tab.matches(route.path);
+            const active = tab.matchesMobile(route.path);
             return (
               <button
                 key={tab.id}

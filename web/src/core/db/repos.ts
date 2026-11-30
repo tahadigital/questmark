@@ -11,6 +11,8 @@ import type {
   ErrorLogEntry,
   Exam,
   Mastery,
+  MiniExamRecord,
+  NewMiniExamInput,
   NewQuestionInput,
   Question,
   ReviewLog,
@@ -23,7 +25,14 @@ import type {
 import { db } from './db';
 import { queryQuestions } from './query';
 
-export type { NewQuestionInput };
+export type { NewMiniExamInput, NewQuestionInput };
+
+/**
+ * Standard ÖSYM net calculation (4 yanlış 1 doğruyu götürür), rounded to 2 decimal places.
+ */
+export function computeOsymNet(correctCount: number, wrongCount: number): number {
+  return Math.round((correctCount - wrongCount / 4) * 100) / 100;
+}
 
 export function newSrs(now: number = Date.now()): SrsState {
   return {
@@ -74,6 +83,7 @@ export const Questions = {
       userAnswer: input.userAnswer ?? null,
       note: input.note ?? '',
       aiNote: input.aiNote ?? '',
+      ...(input.goldenRule !== undefined ? { goldenRule: input.goldenRule } : {}),
       tags: input.tags ? [...input.tags] : [],
       errorTypes: input.errorTypes ? [...input.errorTypes] : [],
       difficulty: input.difficulty ?? null,
@@ -397,5 +407,66 @@ export const Sessions = {
 
   async recent(n = 20): Promise<Session[]> {
     return db.sessions.orderBy('startedAt').reverse().limit(n).toArray();
+  },
+};
+
+export const MiniExams = {
+  async create(input: NewMiniExamInput): Promise<MiniExamRecord> {
+    const now = Date.now();
+    const createdAt = input.createdAt ?? now;
+    const record: MiniExamRecord = {
+      id: input.id ?? newId(),
+      title: input.title.trim() || 'Mini Deneme',
+      examType: input.examType,
+      questionIds: [...input.questionIds],
+      choices: { ...input.choices },
+      timeLimitSec: input.timeLimitSec,
+      elapsedSec: input.elapsedSec,
+      correctCount: input.correctCount,
+      wrongCount: input.wrongCount,
+      blankCount: input.blankCount,
+      net: Number.isFinite(input.net)
+        ? input.net
+        : computeOsymNet(input.correctCount, input.wrongCount),
+      wrongQuestionIds: [...input.wrongQuestionIds],
+      createdAt,
+      updatedAt: input.updatedAt ?? createdAt,
+      deletedAt: input.deletedAt ?? null,
+    };
+    await db.miniExams.put(record);
+    emit('miniExam:saved', { id: record.id });
+    return record;
+  },
+
+  async update(id: string, patch: Partial<MiniExamRecord>): Promise<void> {
+    const updatedAt = Date.now();
+    const count = await db.miniExams.update(id, { ...patch, updatedAt });
+    if (count > 0) {
+      emit('miniExam:saved', { id });
+    }
+  },
+
+  async softDelete(id: string): Promise<void> {
+    const now = Date.now();
+    await db.miniExams.update(id, { deletedAt: now, updatedAt: now });
+  },
+
+  async get(id: string): Promise<MiniExamRecord | undefined> {
+    return db.miniExams.get(id);
+  },
+
+  async listRecent(limit = 30): Promise<MiniExamRecord[]> {
+    const all = await db.miniExams.toArray();
+    return all
+      .filter((m) => m.deletedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, Math.max(0, limit));
+  },
+
+  async listAll(): Promise<MiniExamRecord[]> {
+    const all = await db.miniExams.toArray();
+    return all
+      .filter((m) => m.deletedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt);
   },
 };

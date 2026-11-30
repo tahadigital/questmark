@@ -4,6 +4,7 @@ import { getBlob, putBlob, useBlobUrl } from '../../core/db/blobs';
 import { ScanDocs } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { getImageDimensions } from '../../core/image/imageUtils';
+import { consumeIncomingShare, subscribeIncomingShare } from '../../core/incomingShare';
 import { platform } from '../../core/platform';
 import { formatTrDate } from '../../core/time';
 import type { CleanMode, Quad, ScanDoc, ScanPage } from '../../core/types';
@@ -61,8 +62,17 @@ function ProcessedPreview({
   );
 }
 
+function readModeFromHash(): 'scan' | 'pdf' | null {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location.hash || '';
+  const qIdx = hash.indexOf('?');
+  if (qIdx < 0) return null;
+  const m = new URLSearchParams(hash.slice(qIdx + 1)).get('mode');
+  return m === 'pdf' || m === 'scan' ? m : null;
+}
+
 export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProps): JSX.Element {
-  const [mode, setMode] = useState<'scan' | 'pdf'>(initialMode);
+  const [mode, setMode] = useState<'scan' | 'pdf'>(() => readModeFromHash() ?? initialMode);
   const [droppedPdf, setDroppedPdf] = useState<File | null>(null);
 
   const [doc, setDoc] = useState<ScanDoc | null>(null);
@@ -82,14 +92,35 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync route initialMode & pending PDF handoff
+  // Sync route initialMode & consume incoming shared PDFs or CaptureScreen PDF handoff
   useEffect(() => {
-    setMode(initialMode);
-    if (initialMode === 'pdf') {
-      const pending = consumePendingPdfFile();
-      if (pending) setDroppedPdf(pending);
+    const resolvedMode = readModeFromHash() ?? initialMode;
+    setMode(resolvedMode);
+
+    const sharedPdfs = consumeIncomingShare('pdf');
+    const pending = consumePendingPdfFile();
+    if (sharedPdfs.length > 0) {
+      setMode('pdf');
+      setDroppedPdf(sharedPdfs[0]);
+      toast(`Paylaşılan PDF yüklendi: ${sharedPdfs[0].name}`, 'success');
+    } else if (pending) {
+      setMode('pdf');
+      setDroppedPdf(pending);
     }
   }, [initialMode]);
+
+  // Listen for live incoming OS Share-Target PDFs while ScannerScreen is already mounted
+  useEffect(() => {
+    return subscribeIncomingShare((batch) => {
+      if (batch.kind !== 'pdf') return;
+      const sharedPdfs = consumeIncomingShare('pdf');
+      if (sharedPdfs.length > 0) {
+        setMode('pdf');
+        setDroppedPdf(sharedPdfs[0]);
+        toast(`Paylaşılan PDF yüklendi: ${sharedPdfs[0].name}`, 'success');
+      }
+    });
+  }, []);
 
   // Load existing ScanDoc if routed via #/scan/:docId
   useEffect(() => {

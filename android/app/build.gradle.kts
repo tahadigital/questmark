@@ -7,15 +7,24 @@ plugins {
 
 fun readWebPackageVersion(): String {
     val pkg = rootProject.file("../web/package.json")
-    if (!pkg.exists()) return "1.0.0"
+    if (!pkg.exists()) return "2.0.0"
     val match = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(pkg.readText())
-    return match?.groupValues?.getOrNull(1) ?: "1.0.0"
+    return match?.groupValues?.getOrNull(1) ?: "2.0.0"
 }
 
-val debugKeystoreFile = File(
-    System.getenv("QM_KEYSTORE_PATH")
-        ?: "${System.getProperty("user.home")}/.android/debug.keystore"
-)
+val envKeystorePath = System.getenv("QM_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val customKeystoreFile = envKeystorePath?.let { File(it) }
+if (customKeystoreFile != null && !customKeystoreFile.exists()) {
+    error("QM_KEYSTORE_PATH does not exist: ${customKeystoreFile.absolutePath}")
+}
+val defaultDebugKeystoreFile = File("${System.getProperty("user.home")}/.android/debug.keystore")
+
+val useCustomReleaseKeystore = customKeystoreFile != null
+val activeReleaseKeystore: File? = when {
+    useCustomReleaseKeystore -> customKeystoreFile
+    defaultDebugKeystoreFile.exists() -> defaultDebugKeystoreFile
+    else -> null
+}
 
 android {
     namespace = "com.questmark.app"
@@ -25,17 +34,27 @@ android {
         applicationId = "com.questmark.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = readWebPackageVersion()
     }
 
     signingConfigs {
-        create("releaseLocal") {
-            if (debugKeystoreFile.exists()) {
-                storeFile = debugKeystoreFile
-                storePassword = System.getenv("QM_KEYSTORE_PASS") ?: "android"
-                keyAlias = System.getenv("QM_KEY_ALIAS") ?: "androiddebugkey"
-                keyPassword = System.getenv("QM_KEY_PASS") ?: "android"
+        create("release") {
+            if (activeReleaseKeystore != null) {
+                storeFile = activeReleaseKeystore
+                if (useCustomReleaseKeystore) {
+                    storePassword = System.getenv("QM_KEYSTORE_PASS")
+                        ?: error("QM_KEYSTORE_PASS env var is required when QM_KEYSTORE_PATH is set")
+                    keyAlias = System.getenv("QM_KEY_ALIAS")
+                        ?: error("QM_KEY_ALIAS env var is required when QM_KEYSTORE_PATH is set")
+                    keyPassword = System.getenv("QM_KEY_PASS")
+                        ?: System.getenv("QM_KEYSTORE_PASS")
+                        ?: error("QM_KEY_PASS env var is required when QM_KEYSTORE_PATH is set")
+                } else {
+                    storePassword = System.getenv("QM_KEYSTORE_PASS") ?: "android"
+                    keyAlias = System.getenv("QM_KEY_ALIAS") ?: "androiddebugkey"
+                    keyPassword = System.getenv("QM_KEY_PASS") ?: "android"
+                }
             }
         }
     }
@@ -46,10 +65,14 @@ android {
             isMinifyEnabled = false
         }
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
-            signingConfig = if (debugKeystoreFile.exists()) {
-                signingConfigs.getByName("releaseLocal")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfig = if (activeReleaseKeystore != null) {
+                signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }

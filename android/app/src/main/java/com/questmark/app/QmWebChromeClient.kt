@@ -50,17 +50,39 @@ class QmWebChromeClient(
         }
     }
 
-    private val webPermissionLauncher = activity.registerForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
+    private val webPermissionsLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grantMap ->
         val req = pendingWebPermission
         pendingWebPermission = null
-        if (req != null) {
-            if (granted) {
-                req.grant(req.resources)
+        if (req == null) return@registerForActivityResult
+
+        val grantedResources = mutableListOf<String>()
+        for (resource in req.resources) {
+            when (resource) {
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> {
+                    val ok = grantMap[Manifest.permission.CAMERA] == true ||
+                        ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (ok) grantedResources.add(resource)
+                }
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> {
+                    val ok = grantMap[Manifest.permission.RECORD_AUDIO] == true ||
+                        ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (ok) grantedResources.add(resource)
+                }
+            }
+        }
+
+        try {
+            if (grantedResources.isNotEmpty()) {
+                req.grant(grantedResources.toTypedArray())
             } else {
                 req.deny()
             }
+        } catch (e: IllegalStateException) {
+            Log.w("QmWebChromeClient", "WebView PermissionRequest already settled", e)
         }
     }
 
@@ -216,20 +238,61 @@ class QmWebChromeClient(
     }
 
     override fun onPermissionRequest(request: PermissionRequest) {
-        val wantsVideo = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-        if (!wantsVideo) {
+        val supportedResources = mutableListOf<String>()
+        val missingRuntimePerms = mutableListOf<String>()
+
+        for (resource in request.resources) {
+            when (resource) {
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> {
+                    supportedResources.add(resource)
+                    if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        missingRuntimePerms.add(Manifest.permission.CAMERA)
+                    }
+                }
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> {
+                    supportedResources.add(resource)
+                    if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        missingRuntimePerms.add(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            }
+        }
+
+        if (supportedResources.isEmpty()) {
             request.deny()
             return
         }
-        val granted = ContextCompat.checkSelfPermission(
-            activity,
-            Manifest.permission.CAMERA,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            request.grant(request.resources)
-        } else {
+
+        if (missingRuntimePerms.isEmpty()) {
+            activity.runOnUiThread {
+                try {
+                    request.grant(supportedResources.toTypedArray())
+                } catch (e: IllegalStateException) {
+                    Log.w("QmWebChromeClient", "WebView PermissionRequest already settled", e)
+                }
+            }
+            return
+        }
+
+        activity.runOnUiThread {
+            pendingWebPermission?.let { stale ->
+                try {
+                    stale.deny()
+                } catch (_: Exception) {
+                }
+            }
             pendingWebPermission = request
-            webPermissionLauncher.launch(Manifest.permission.CAMERA)
+            webPermissionsLauncher.launch(missingRuntimePerms.distinct().toTypedArray())
+        }
+    }
+
+    override fun onPermissionRequestCanceled(request: PermissionRequest) {
+        if (pendingWebPermission === request) {
+            pendingWebPermission = null
         }
     }
 

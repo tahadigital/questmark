@@ -1,4 +1,5 @@
 import { defaultPriorityOf } from '../../core/db/query';
+import { extractRuleFromAiNote } from '../../core/goldenRules';
 import { DAY_MS } from '../../core/time';
 import type { BookConfig, Priority, Question } from '../../core/types';
 import type { IconName } from '../../ui';
@@ -172,6 +173,43 @@ export const BOOK_RECIPES: BookRecipe[] = [
             b.updatedAt - a.updatedAt,
         )
         .slice(0, 25),
+  },
+  {
+    id: 'son_48_saat_cep_ozet',
+    title: 'Son 48 Saat Cep Özet (Altın Kurallar)',
+    subtitle: 'Altın kurallar, tuzak etiketleri ve kritik notlardan oluşan 2 sütunlu ultra kompakt cep özeti',
+    badge: 'Cep Özet',
+    icon: 'award',
+    configPatch: {
+      title: 'Son 48 Saat Cep Özet',
+      subtitle: 'Altın Kurallar, Tuzaklar ve Kritik Çıkarımlar',
+      cover: 'none',
+      accent: '#C98A1E',
+      ordering: 'subject_topic',
+      mode: 'inceleme',
+      columns: 2,
+      paper: 'A5',
+      answerKey: 'none',
+      solutions: 'none',
+      includeNotes: true,
+      includeAiNotes: true,
+      includeErrorTags: true,
+      includeMeta: true,
+      toc: false,
+      presetKind: 'pocket_rules',
+      includeOpticForm: false,
+      includeGoldenRulesAppendix: false,
+    },
+    selectQuestions: (qs) => {
+      const withRule = qs
+        .filter((q) => Boolean(q.goldenRule?.trim() || extractRuleFromAiNote(q.aiNote)))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      if (withRule.length > 0) return withRule.slice(0, 60);
+      return qs
+        .filter((q) => Boolean(q.note.trim()) || q.intent === 'kalip_tuzak')
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, 40);
+    },
   },
 ];
 

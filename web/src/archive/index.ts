@@ -1,6 +1,6 @@
 export { exportArchive, formatBackupFilename, type ExportArchiveResult } from './export';
 export { applyArchiveImport, importArchive, inspectArchive } from './import';
-export { blobArchivePath, DATA_FILES, extensionForMime, validateManifest } from './manifest';
+export { blobArchivePath, DATA_FILES, extensionForMime, OPTIONAL_DATA_FILES, validateManifest } from './manifest';
 export {
   computeMergePlan,
   mergeSettingsValues,

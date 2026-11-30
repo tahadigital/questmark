@@ -46,6 +46,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   backupReminderDays: 7,
   deviceName: 'Questmark Cihazım',
+  targetTytNet: 85,
+  targetAytNet: 55,
+  dailyStudyMinutes: 90,
 };
 
 function mergeSettings(raw: Partial<Settings> | undefined): Settings {

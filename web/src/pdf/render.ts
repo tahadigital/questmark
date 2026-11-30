@@ -1,5 +1,6 @@
 import { degrees, PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb } from 'pdf-lib';
 import type { BookConfig } from '../core/types';
+import { BRAND_RING_PATH, BRAND_TAIL_PATH } from '../ui/BrandMark';
 import type { LayoutBox } from './covers';
 import { embedNotoSans, type FontBytes } from './fonts';
 import { planBookLayout, type LayoutOptions, type LayoutPlan, type LayoutQuestionInput, type PagePlan } from './layout';
@@ -434,6 +435,36 @@ export async function renderBookPdf(
         }
         case 'solution_area': {
           drawSolutionArea(page, box, pageH, reg);
+          break;
+        }
+        case 'brand_mark': {
+          const inset = box.tileBg ? box.size * 0.08 : 0;
+          const innerSize = box.tileBg ? box.size * 0.84 : box.size;
+          const scale = innerSize / 100;
+          if (box.tileBg) {
+            page.drawRectangle({
+              x: box.x,
+              y: pageH - box.y - box.size,
+              width: box.size,
+              height: box.size,
+              color: parseHexColor(box.tileBg),
+              ...(box.opacity != null ? { opacity: box.opacity } : {}),
+            });
+          }
+          page.drawSvgPath(BRAND_RING_PATH, {
+            x: box.x + inset,
+            y: pageH - (box.y + inset),
+            scale,
+            color: parseHexColor(box.ringColor),
+            ...(box.opacity != null ? { opacity: box.opacity } : {}),
+          });
+          page.drawSvgPath(BRAND_TAIL_PATH, {
+            x: box.x + inset,
+            y: pageH - (box.y + inset),
+            scale,
+            color: parseHexColor(box.tailColor),
+            ...(box.opacity != null ? { opacity: box.opacity } : {}),
+          });
           break;
         }
       }

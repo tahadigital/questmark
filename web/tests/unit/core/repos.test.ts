@@ -24,6 +24,7 @@ async function clearAllTables() {
     db.errorLog.clear(),
     db.aiCache.clear(),
     db.sessions.clear(),
+    db.miniExams.clear(),
     db.kv.clear(),
   ]);
 }

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260" width="420" height="260" role="img" aria-label="Questmark — Sorularını işaretle, eksiklerini kitaba dönüştür.">
+  <title>Questmark Splash Lockup</title>
+  <defs>
+    <linearGradient id="qm-splash-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#338272" />
+      <stop offset="52%" stop-color="#2F7A6B" />
+      <stop offset="100%" stop-color="#246155" />
+    </linearGradient>
+  </defs>
+  <!-- Centered App Tile Emblem (112x112) -->
+  <rect x="154" y="24" width="112" height="112" rx="26" fill="url(#qm-splash-tile)" />
+  <g transform="translate(210 80) scale(0.82) translate(-49.88 -49.88)">
+    <path
+      d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z"
+      fill="#F6F5F1"
+    />
+    <path
+      d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z"
+      fill="#E0A63F"
+    />
+  </g>
+  <!-- Wordmark -->
+  <text
+    x="210"
+    y="184"
+    text-anchor="middle"
+    font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Noto Sans', sans-serif"
+    font-size="38"
+    letter-spacing="-1.1"
+  ><tspan font-weight="700" fill="#1E2227">Quest</tspan><tspan font-weight="500" fill="#2F7A6B">mark</tspan></text>
+  <!-- Tagline -->
+  <text
+    x="210"
+    y="216"
+    text-anchor="middle"
+    font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans', sans-serif"
+    font-size="14"
+    font-weight="500"
+    letter-spacing="0.1"
+    fill="#4E5561"
+  >Sorularını işaretle, eksiklerini kitaba dönüştür.</text>
+</svg>

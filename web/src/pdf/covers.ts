@@ -78,6 +78,16 @@ export type LayoutBox =
       color: string;
       border?: string;
       size?: number;
+    }
+  | {
+      kind: 'brand_mark';
+      x: number;
+      y: number;
+      size: number;
+      ringColor: string;
+      tailColor: string;
+      tileBg?: string;
+      opacity?: number;
     };
 
 export interface CoverBuildInput {
@@ -119,12 +129,22 @@ export function buildCoverBoxes(input: CoverBuildInput): LayoutBox[] {
     // Subtle paper top border accent bar
     boxes.push({ kind: 'rect', x: 0, y: 0, w: width, h: 10, fill: accent });
 
-    // Small brand eyebrow
+    // Questmark geometric vector brand mark + eyebrow
+    const markSize = isSmall ? 24 : 32;
+    const eyebrowY = isSmall ? 50 : 78;
+    boxes.push({
+      kind: 'brand_mark',
+      x: pad,
+      y: eyebrowY,
+      size: markSize,
+      ringColor: tonerSaver ? ink : accent,
+      tailColor: tonerSaver ? muted : '#C98A1E',
+    });
     boxes.push({
       kind: 'text',
-      x: pad,
-      y: isSmall ? 56 : 86,
-      w: contentW,
+      x: pad + markSize + 10,
+      y: eyebrowY + (isSmall ? 6 : 9),
+      w: contentW - markSize - 10,
       h: 16,
       lines: [toTrUpperPdf(`QUESTMARK · ${MODE_LABELS[config.mode]}`)],
       font: 'bold',
@@ -262,6 +282,17 @@ export function buildCoverBoxes(input: CoverBuildInput): LayoutBox[] {
         opacity: 0.14,
       });
     }
+
+    // Questmark monogram anchored cleanly inside left editorial band
+    const bandMarkSize = isSmall ? 26 : 36;
+    boxes.push({
+      kind: 'brand_mark',
+      x: (bandW - bandMarkSize) / 2,
+      y: isSmall ? 34 : 52,
+      size: bandMarkSize,
+      ringColor: tonerSaver ? ink : '#F6F5F1',
+      tailColor: tonerSaver ? muted : '#E0A63F',
+    });
 
     const leftX = bandW + (isSmall ? 26 : 42);
     const colW = width - leftX - pad;
@@ -411,6 +442,15 @@ export function buildCoverBoxes(input: CoverBuildInput): LayoutBox[] {
       fill: tonerSaver ? '#FFFFFF' : '#F4F3EE',
       stroke: ink,
       strokeWidth: 1,
+    });
+    const osymMarkSize = isSmall ? 24 : 32;
+    boxes.push({
+      kind: 'brand_mark',
+      x: innerPad + (isSmall ? 10 : 16),
+      y: innerPad + (headerH - osymMarkSize) / 2,
+      size: osymMarkSize,
+      ringColor: tonerSaver ? ink : accent,
+      tailColor: tonerSaver ? muted : '#C98A1E',
     });
     boxes.push({
       kind: 'text',
@@ -606,13 +646,23 @@ export function buildCoverBoxes(input: CoverBuildInput): LayoutBox[] {
     kind: 'text',
     x: pad + 24,
     y: cardY + 22,
-    w: contentW - 44,
+    w: contentW - 84,
     h: 16,
     lines: [toTrUpperPdf(`QUESTMARK · ${MODE_LABELS[config.mode]}`)],
     font: 'bold',
     size: isSmall ? 8.5 : 9.5,
     lineHeight: 13,
     color: tonerSaver ? accent : '#7FD6C2',
+  });
+
+  const gridMarkSize = isSmall ? 22 : 28;
+  boxes.push({
+    kind: 'brand_mark',
+    x: pad + contentW - gridMarkSize - 16,
+    y: cardY + 14,
+    size: gridMarkSize,
+    ringColor: tonerSaver ? ink : '#F6F5F1',
+    tailColor: tonerSaver ? muted : '#E0A63F',
   });
 
   boxes.push({
@@ -698,8 +748,9 @@ export function buildCompactHeaderBanner(
     formatTrDate(generatedAt, 'short'),
   ].filter(Boolean);
 
-  const titleLines = wrapText(title, w - 16, 'bold', 14, measure).slice(0, 2);
+  const titleLines = wrapText(title, w - 48, 'bold', 14, measure).slice(0, 2);
   const bannerH = 26 + titleLines.length * 18 + (config.subtitle.trim() ? 14 : 0);
+  const bannerMarkSize = 22;
 
   const boxes: LayoutBox[] = [
     {
@@ -721,10 +772,18 @@ export function buildCompactHeaderBanner(
       fill: accent,
     },
     {
+      kind: 'brand_mark',
+      x: x + w - bannerMarkSize - 10,
+      y: y + (bannerH - bannerMarkSize) / 2,
+      size: bannerMarkSize,
+      ringColor: accent,
+      tailColor: '#C98A1E',
+    },
+    {
       kind: 'text',
       x: x + 12,
       y: y + 8,
-      w: w - 20,
+      w: w - bannerMarkSize - 28,
       h: titleLines.length * 18,
       lines: titleLines,
       font: 'bold',

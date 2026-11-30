@@ -5,6 +5,7 @@ import type {
   Book,
   Deneme,
   ErrorLogEntry,
+  MiniExamRecord,
   QmarkManifest,
   Question,
   ReviewLog,
@@ -135,15 +136,20 @@ export function mergeSettingsValues(
     'dailyNewLimit',
     'blindSpotRatio',
     'blindSpotMinGapDays',
+    'targetTytNet',
+    'targetAytNet',
+    'dailyStudyMinutes',
   ] as const;
 
   for (const key of schedulerNumberKeys) {
     const remoteVal = remote[key];
+    const defaultVal = DEFAULT_SETTINGS[key];
+    const localVal = local[key] ?? defaultVal;
     if (
       typeof remoteVal === 'number' &&
       Number.isFinite(remoteVal) &&
-      local[key] === DEFAULT_SETTINGS[key] &&
-      remoteVal !== local[key]
+      localVal === defaultVal &&
+      remoteVal !== localVal
     ) {
       next[key] = remoteVal;
       changed = true;
@@ -362,7 +368,29 @@ export function computeMergePlan(
     }
   }
 
-  // 10. Settings & customTopics
+  // 10. MiniExams (v2.0: LWW by updatedAt + deletedAt tombstones)
+  const localMiniExams = new Map<string, MiniExamRecord>(
+    (local.miniExams ?? []).map((m) => [m.id, m]),
+  );
+  const miniExamsToPut: MiniExamRecord[] = [];
+  let miniExamsAdded = 0;
+  let miniExamsUpdated = 0;
+
+  for (const remote of remoteData.miniExams ?? []) {
+    const existing = localMiniExams.get(remote.id);
+    if (!existing) {
+      miniExamsToPut.push(remote);
+      miniExamsAdded += 1;
+      continue;
+    }
+    if (deepEqual(existing, remote)) continue;
+    if (resolveLww(existing, remote) === 'remote') {
+      miniExamsToPut.push(remote);
+      miniExamsUpdated += 1;
+    }
+  }
+
+  // 11. Settings & customTopics
   const nextSettings = mergeSettingsValues(local.settings, remoteData.settings, manifest.includes.apiKeys);
 
   let nextCustomTopics: Topic[] | null = null;
@@ -389,6 +417,7 @@ export function computeMergePlan(
     scanDocsToPut.length +
     sessionsToPut.length +
     aiCacheToPut.length +
+    miniExamsToPut.length +
     blobsToInsert.length +
     (nextSettings ? 1 : 0) +
     (nextCustomTopics ? 1 : 0);
@@ -407,6 +436,8 @@ export function computeMergePlan(
     scanDocsUpdated,
     sessionsAdded: sessionsToPut.length,
     aiCacheAdded: aiCacheToPut.length,
+    miniExamsAdded,
+    miniExamsUpdated,
     blobsAdded: blobsToInsert.length,
     blobsDeduped,
     totalChanges,
@@ -421,6 +452,7 @@ export function computeMergePlan(
     scanDocsToPut,
     sessionsToPut,
     aiCacheToPut,
+    miniExamsToPut,
     blobsToInsert,
     blobIdRemap,
     nextSettings,

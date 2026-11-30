@@ -4,7 +4,7 @@ import { toast } from '../../core/events';
 import { setOnboardingDone, updateSettings, useSettings } from '../../core/settings';
 import { daysUntil } from '../../core/time';
 import { seedDemoData } from '../../dev/seed';
-import { Badge, Button, Icon, type IconName, Modal, TextField } from '../../ui';
+import { Badge, BrandMark, Button, Icon, type IconName, Modal, TextField } from '../../ui';
 
 interface Slide {
   icon: IconName;
@@ -96,7 +96,10 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
     <Modal open={open} onClose={finishEmpty} title="Questmark'a Hoş Geldin" dismissible={!loadingDemo}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Badge tone="primary">{slide.badge}</Badge>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <BrandMark size={24} variant="tile" />
+            <Badge tone="primary">{slide.badge}</Badge>
+          </div>
           <div style={{ display: 'flex', gap: '6px' }}>
             {SLIDES.map((_, idx) => (
               <span

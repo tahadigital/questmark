@@ -41,6 +41,7 @@ import { DenemeList } from './DenemeList';
 import { QuestionDetail } from './QuestionDetail';
 import { QuestionGrid } from './QuestionGrid';
 import { QuestionList } from './QuestionList';
+import { collectGoldenRules } from '../../core/goldenRules';
 import './vault.css';
 
 export type VaultTab = 'questions' | 'analytics' | 'denemeler';
@@ -132,6 +133,12 @@ export function VaultScreen({
   const denemeler = useLiveQuery(() => Denemeler.list(), [], []) ?? [];
   const reviewLogs = useLiveQuery(() => db.reviewLogs.toArray(), [], []) ?? [];
   const errorLogs = useLiveQuery(() => ErrorLog.all(), [], []) ?? [];
+  const aiCache = useLiveQuery(() => db.aiCache.toArray(), [], []) ?? [];
+
+  const goldenRulesCount = useMemo(
+    () => collectGoldenRules(allQuestions, aiCache).length,
+    [allQuestions, aiCache],
+  );
 
   const now = Date.now();
 
@@ -478,16 +485,44 @@ export function VaultScreen({
         </div>
       )}
 
-      <Tabs
-        value={tab}
-        onChange={handleTabChange}
-        items={[
-          { value: 'questions', label: 'Sorular', count: snapshot.totals.questions },
-          { value: 'analytics', label: 'Analiz', count: snapshot.weakTopics.length || undefined },
-          { value: 'denemeler', label: 'Denemeler', count: snapshot.denemeGroups.length },
-        ]}
-        className="qm-vault-tabs"
-      />
+      <div className="qm-vault-nav-row">
+        <Tabs
+          value={tab}
+          onChange={handleTabChange}
+          items={[
+            { value: 'questions', label: 'Sorular', count: snapshot.totals.questions },
+            { value: 'analytics', label: 'Analiz', count: snapshot.weakTopics.length || undefined },
+            { value: 'denemeler', label: 'Denemeler', count: snapshot.denemeGroups.length },
+          ]}
+          className="qm-vault-tabs"
+        />
+
+        <div className="qm-vault-v2-links" role="navigation" aria-label="Çalışma araçları">
+          <button
+            type="button"
+            className="qm-vault-pill-link is-amber"
+            onClick={() => navigate('#/vault/rules')}
+            data-testid="vault-nav-rules"
+          >
+            <Icon name="award" size={15} />
+            <span>Altın Kurallar</span>
+            {goldenRulesCount > 0 && (
+              <Badge tone="warning" className="tabular">
+                {goldenRulesCount}
+              </Badge>
+            )}
+          </button>
+          <button
+            type="button"
+            className="qm-vault-pill-link"
+            onClick={() => navigate('#/vault/map')}
+            data-testid="vault-nav-map"
+          >
+            <Icon name="map" size={15} />
+            <span>Müfredat &amp; Plan</span>
+          </button>
+        </div>
+      </div>
 
       <div style={{ marginTop: 'var(--space-4)' }}>
         {tab === 'questions' && (

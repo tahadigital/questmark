@@ -1,4 +1,9 @@
 import { toast } from '../events';
+import {
+  filesFromIncomingShareEvent,
+  type IncomingShareEncodedItem,
+  type IncomingShareEventDetail,
+} from '../incomingShare';
 import type { PlatformAdapter } from './index';
 import { createWebPlatform } from './web';
 
@@ -15,18 +20,24 @@ interface PendingCall {
 interface NativeBridgeRuntime {
   resolve(id: string, ok: boolean, payload?: unknown): void;
   dispatchBack(): void;
+  dispatchShare(
+    itemsOrPayload: IncomingShareEncodedItem[] | IncomingShareEventDetail | string,
+  ): void;
 }
 
 declare global {
   interface Window {
     __qmNative?: NativeBridgeRuntime;
+    __qmPendingShares?: Array<IncomingShareEncodedItem[] | IncomingShareEventDetail | string>;
   }
 }
 
 const pendingCalls = new Map<string, PendingCall>();
 const backHandlers: Array<() => boolean> = [];
+const shareHandlers: Array<(files: File[]) => void> = [];
+const bufferedShareBatches: File[][] = [];
 let callSeq = 0;
-let runtimeInstalled = false;
+let listenersInstalled = false;
 
 function nextCallId(): string {
   callSeq += 1;
@@ -57,42 +68,92 @@ function dispatchBackStack(): boolean {
   return false;
 }
 
-function ensureRuntimeInstalled(): void {
-  if (runtimeInstalled || typeof window === 'undefined') return;
-  runtimeInstalled = true;
+function normalizeShareDetail(payload: unknown): IncomingShareEventDetail | null {
+  const parsed = parsePayload(payload);
+  if (!parsed) return null;
+  if (Array.isArray(parsed)) {
+    return { items: parsed as IncomingShareEncodedItem[] };
+  }
+  if (typeof parsed === 'object') {
+    return parsed as IncomingShareEventDetail;
+  }
+  return null;
+}
 
-  window.__qmNative = {
-    resolve(id: string, ok: boolean, payload?: unknown) {
-      const pending = pendingCalls.get(id);
-      if (!pending) return;
-      pendingCalls.delete(id);
-      clearTimeout(pending.timer);
-      const parsed = parsePayload(payload);
-      if (ok) {
-        pending.resolve(parsed);
-      } else {
-        const message =
-          typeof parsed === 'string'
-            ? parsed
-            : typeof (parsed as { error?: unknown })?.error === 'string'
-              ? (parsed as { error: string }).error
-              : typeof (parsed as { message?: unknown })?.message === 'string'
-                ? (parsed as { message: string }).message
-                : 'Native bridge call failed';
-        pending.reject(new Error(message));
-      }
-    },
-    dispatchBack() {
-      dispatchBackStack();
-    },
-  };
-
-  window.addEventListener('qm-back', (event) => {
-    if (dispatchBackStack()) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
+function deliverIncomingShareFiles(files: File[]): void {
+  if (files.length === 0) return;
+  if (shareHandlers.length === 0) {
+    bufferedShareBatches.push(files);
+    return;
+  }
+  for (const handler of Array.from(shareHandlers)) {
+    try {
+      handler(files);
+    } catch (err) {
+      console.error('[platform.native] onIncomingShare handler threw:', err);
     }
-  });
+  }
+}
+
+function ensureRuntimeInstalled(): void {
+  if (typeof window === 'undefined') return;
+
+  if (!listenersInstalled) {
+    listenersInstalled = true;
+
+    window.addEventListener('qm-back', (event) => {
+      if (dispatchBackStack()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    });
+
+    window.addEventListener('qm-incoming-share', (event) => {
+      const files = filesFromIncomingShareEvent(event);
+      deliverIncomingShareFiles(files);
+    });
+  }
+
+  if (!window.__qmNative) {
+    window.__qmNative = {
+      resolve(id: string, ok: boolean, payload?: unknown) {
+        const pending = pendingCalls.get(id);
+        if (!pending) return;
+        pendingCalls.delete(id);
+        clearTimeout(pending.timer);
+        const parsed = parsePayload(payload);
+        if (ok) {
+          pending.resolve(parsed);
+        } else {
+          const message =
+            typeof parsed === 'string'
+              ? parsed
+              : typeof (parsed as { error?: unknown })?.error === 'string'
+                ? (parsed as { error: string }).error
+                : typeof (parsed as { message?: unknown })?.message === 'string'
+                  ? (parsed as { message: string }).message
+                  : 'Native bridge call failed';
+          pending.reject(new Error(message));
+        }
+      },
+      dispatchBack() {
+        dispatchBackStack();
+      },
+      dispatchShare(itemsOrPayload) {
+        const detail = normalizeShareDetail(itemsOrPayload);
+        if (!detail) return;
+        window.dispatchEvent(new CustomEvent('qm-incoming-share', { detail }));
+      },
+    };
+  }
+
+  // Drain any shares injected by Android/macOS before the ES module finished booting
+  if (Array.isArray(window.__qmPendingShares) && window.__qmPendingShares.length > 0) {
+    const early = window.__qmPendingShares.splice(0, window.__qmPendingShares.length);
+    for (const payload of early) {
+      window.__qmNative.dispatchShare(payload);
+    }
+  }
 }
 
 function postRawMessage(kind: 'android' | 'desktop', jsonString: string): void {
@@ -351,6 +412,27 @@ export function createNativePlatform(kind: 'android' | 'desktop'): PlatformAdapt
       void callNative(kind, 'exitApp', {}, { timeoutMs: 3000 }).catch(() => {
         // Ignore exit errors
       });
+    },
+
+    onIncomingShare(cb: (files: File[]) => void): () => void {
+      ensureRuntimeInstalled();
+      shareHandlers.push(cb);
+      if (bufferedShareBatches.length > 0) {
+        const pending = bufferedShareBatches.splice(0, bufferedShareBatches.length);
+        for (const batch of pending) {
+          try {
+            cb(batch);
+          } catch (err) {
+            console.error('[platform.native] buffered onIncomingShare handler threw:', err);
+          }
+        }
+      }
+      return () => {
+        const idx = shareHandlers.lastIndexOf(cb);
+        if (idx >= 0) {
+          shareHandlers.splice(idx, 1);
+        }
+      };
     },
   };
 }

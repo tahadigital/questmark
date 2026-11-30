@@ -95,6 +95,7 @@ export function matchesFilter(q: Question, f: DeckFilter, ctx: MatchFilterContex
         [
           q.note,
           q.aiNote,
+          q.goldenRule ?? '',
           q.tags.join(' '),
           q.source ?? '',
           q.exam,

@@ -20,6 +20,14 @@ export {
   type QuestionPlacement,
   type TocEntry,
 } from './layout';
+export { buildOpticFormPages, type OpticFormBuildInput } from './opticForm';
+export {
+  buildGoldenRulesAppendixPages,
+  buildPocketRulesLayout,
+  extractPocketRules,
+  type PocketRuleEntry,
+  type PocketRuleSourceItem,
+} from './pocketRules';
 export {
   renderBookPdf,
   type BinaryImageEntry,

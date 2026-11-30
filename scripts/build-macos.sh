@@ -70,7 +70,7 @@ else
   WEB_OUT="$QM_ROOT/web/dist"
 fi
 
-APP_VERSION="$(node -e "const p=require('$QM_ROOT/web/package.json'); console.log(p.version || '1.0.0');")"
+APP_VERSION="$(node -e "const p=require('$QM_ROOT/web/package.json'); console.log(p.version || '2.0.0');")"
 
 echo "==> Generating macOS AppIcon.icns..."
 python3 "$QM_ROOT/scripts/generate-icons.py" --root "$QM_ROOT" --macos-only --macos-iconset "$ICONSET_DIR"
@@ -100,14 +100,7 @@ codesign --force --deep --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 
 if [[ "$CREATE_DMG" -eq 1 ]]; then
-  DMG_PATH="$DIST_DIR/Questmark.dmg"
-  DMG_STAGE="$STAGE_DIR/dmg"
-  rm -rf "$DMG_STAGE" "$DMG_PATH"
-  mkdir -p "$DMG_STAGE"
-  cp -R "$APP_BUNDLE" "$DMG_STAGE/Questmark.app"
-  ln -s /Applications "$DMG_STAGE/Applications"
-  hdiutil create -volname "Questmark" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
-  echo "  DMG: $DMG_PATH ($(du -h "$DMG_PATH" | awk '{print $1}'))"
+  "$SCRIPT_DIR/build-macos-dmg.sh" --app "$APP_BUNDLE" --out "$DIST_DIR/Questmark-macOS.dmg"
 fi
 
 echo "==> macOS build succeeded: $APP_BUNDLE ($(du -sh "$APP_BUNDLE" | awk '{print $1}'))"

@@ -1,5 +1,6 @@
 import { deleteOrphanBlobs, putBlob } from '../core/db/blobs';
 import { db } from '../core/db/db';
+import { computeOsymNet } from '../core/db/repos';
 import { emit } from '../core/events';
 import { subjectById } from '../core/taxonomy/subjects';
 import { DAY_MS, toLocalDayKey } from '../core/time';
@@ -11,6 +12,7 @@ import type {
   Exam,
   Flag,
   Intent,
+  MiniExamRecord,
   Question,
   ReviewLog,
   Understanding,
@@ -37,6 +39,7 @@ interface SeedQuestionBlueprint {
   userAnswer: Choice | null;
   note: string;
   aiNote?: string;
+  goldenRule?: string;
   tags: string[];
   errorTypes: ErrorType[];
   difficulty: 1 | 2 | 3 | 4 | 5;
@@ -66,6 +69,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'C',
     userAnswer: 'B',
     note: 'Kalanın 2/5 ifadesini baştaki bütünden değil kalan miktardan almak gerekiyor.',
+    goldenRule:
+      'Kesir problemlerinde "kalanın" ifadesi varsa başlangıç miktarını paydaların EKOK\'u (ör. 20x) seç; her adımı kalan üzerinden yürüt.',
     tags: ['problemler', 'kesir', 'tuzak'],
     errorTypes: ['dikkat'],
     difficulty: 3,
@@ -129,6 +134,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'B',
     userAnswer: 'A',
     note: 'Türev grafiği verildiğinde x eksenini kestiği noktada işaret değişmiyorsa ekstremum yoktur!',
+    goldenRule:
+      'Türev grafiğinde f\'(x) = 0 olduğu noktada işaret (+ ↔ -) değişmiyorsa (teğet kök) yerel ekstremum yoktur.',
     tags: ['türev', 'ekstremum', 'grafik'],
     errorTypes: ['kalip', 'dikkat'],
     difficulty: 4,
@@ -160,6 +167,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'E',
     userAnswer: 'D',
     note: 'Işık az yoğun ortamdan çok yoğun ortama geçerken normale yaklaşarak kırılır; frekans değişmez.',
+    goldenRule:
+      'Işık ortam değiştirirken frekans yalnızca kaynağa bağlı olduğu için sabittir; yoğun ortamda hız ve dalga boyu azalır.',
     tags: ['optik', 'ışık', 'kırılma'],
     errorTypes: ['kavram'],
     difficulty: 3,
@@ -194,6 +203,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     userAnswer: 'C',
     note: 'Değişken değiştirmede sınırları da yeni değişkene çevirmeyi unutma!',
     aiNote: '[14.11.2026] Takıldım: İşlem Hatası — u = x²+1 dönüşümünde üst sınırı değiştirmeyi unuttum.',
+    goldenRule:
+      'Belirli integralde u = g(x) dönüşümü yaptığında alt ve üst sınırları da mutlaka yeni u değerlerine çevir.',
     tags: ['integral', 'değişken değiştirme'],
     errorTypes: ['islem', 'kalip'],
     difficulty: 5,
@@ -225,6 +236,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'D',
     userAnswer: 'B',
     note: 'Eğik düzlemde sürtünme yönü hareket eğilimine zıttır; normal kuvvet mg·cos37° alınır.',
+    goldenRule:
+      'Eğik düzlemde normal kuvvet N = m·g·cos(α), sürtünme f_s = k·N olur ve yönü daima hareket eğilimine zıttır.',
     tags: ['dinamik', 'sürtünme', 'eğik düzlem'],
     errorTypes: ['kavram', 'islem'],
     difficulty: 4,
@@ -257,6 +270,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'C',
     userAnswer: 'A',
     note: 'Kc sadece sıcaklıkla değişir! Hacim değişimi denge yönünü kaydırır ama Kc sabit kalır.',
+    goldenRule:
+      'Denge sabiti Kc yalnızca sıcaklıkla değişir; hacim veya derişim değişimi dengeyi kaydırsa da Kc sabit kalır.',
     tags: ['denge', 'le chatelier', 'kc'],
     errorTypes: ['kavram'],
     difficulty: 4,
@@ -323,6 +338,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'D',
     userAnswer: 'A',
     note: 'TDK: "birçok", "birkaç", "hiçbir" bitişik; "herhangi bir", "pek çok", "hiç kimse" ayrı yazılır.',
+    goldenRule:
+      'TDK Yazım: "birçok", "birkaç", "hiçbir" bitişik; "herhangi bir", "pek çok" ve "hiç kimse" daima ayrı yazılır.',
     tags: ['yazım', 'tdk', 'bitişik-ayrı'],
     errorTypes: ['kalip'],
     difficulty: 3,
@@ -442,6 +459,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'A',
     userAnswer: 'B',
     note: 'Ribozom zarsızdır ve tüm prokaryot-ökaryot canlılarda bulunur; mitokondri çift zarlıdır.',
+    goldenRule:
+      'Ribozom zarsızdır ve tüm prokaryot ile ökaryot hücrelerde ortaktır; mitokondri ve kloroplast çift zarlıdır.',
     tags: ['hücre', 'organeller'],
     errorTypes: ['kavram'],
     difficulty: 2,
@@ -577,6 +596,8 @@ const BLUEPRINTS: SeedQuestionBlueprint[] = [
     correctAnswer: 'B',
     userAnswer: 'B',
     note: 'Amasya Genelgesi: Millî Mücadele\'nin amaç, gerekçe ve yöntemini ilk kez ortaya koymuştur.',
+    goldenRule:
+      'Amasya Genelgesi, Millî Mücadele\'nin amaç, gerekçe ve yöntemini ilk kez belirleyen ve ulusal egemenliği işaret eden belgedir.',
     tags: ['milli mücadele', 'amasya'],
     errorTypes: [],
     difficulty: 2,
@@ -669,6 +690,7 @@ export async function seedDemoData(now: number = Date.now()): Promise<{
   denemeler: number;
   reviewLogs: number;
   errorLogs: number;
+  miniExams: number;
 }> {
   const denemeler: Deneme[] = [
     {
@@ -923,6 +945,7 @@ export async function seedDemoData(now: number = Date.now()): Promise<{
       userAnswer: bp.userAnswer,
       note: bp.note,
       aiNote: bp.aiNote ?? '',
+      ...(bp.goldenRule ? { goldenRule: bp.goldenRule } : {}),
       tags: bp.tags,
       errorTypes: bp.errorTypes,
       difficulty: bp.difficulty,
@@ -1008,14 +1031,91 @@ export async function seedDemoData(now: number = Date.now()): Promise<{
     });
   }
 
+  // Seed 2 completed realistic ÖSYM Mini Deneme records (v2.0)
+  const miniExams: MiniExamRecord[] = [
+    {
+      id: `${SEED_PREFIX}mini-exam-tyt-1`,
+      title: 'TYT Hatalarımdan Karma Mini Deneme #1',
+      examType: 'TYT',
+      questionIds: [
+        'seed-q-01',
+        'seed-q-02',
+        'seed-q-04',
+        'seed-q-08',
+        'seed-q-09',
+        'seed-q-10',
+        'seed-q-11',
+        'seed-q-12',
+        'seed-q-13',
+        'seed-q-14',
+      ],
+      choices: {
+        'seed-q-01': 'C', // doğru (C)
+        'seed-q-02': 'D', // doğru (D)
+        'seed-q-04': 'E', // doğru (E)
+        'seed-q-08': 'E', // yanlış (B)
+        'seed-q-09': 'D', // doğru (D)
+        'seed-q-10': 'C', // doğru (C)
+        'seed-q-11': 'D', // yanlış (E)
+        'seed-q-12': null, // boş (B)
+        'seed-q-13': 'A', // doğru (A)
+        'seed-q-14': 'C', // doğru (C)
+      },
+      timeLimitSec: 750,
+      elapsedSec: 642,
+      correctCount: 7,
+      wrongCount: 2,
+      blankCount: 1,
+      net: computeOsymNet(7, 2), // 6.5
+      wrongQuestionIds: ['seed-q-08', 'seed-q-11'],
+      createdAt: now - 3 * DAY_MS,
+      updatedAt: now - 3 * DAY_MS,
+      deletedAt: null,
+    },
+    {
+      id: `${SEED_PREFIX}mini-exam-ayt-1`,
+      title: 'AYT Sayısal Kritik Sorular Mini Deneme',
+      examType: 'AYT',
+      questionIds: [
+        'seed-q-03',
+        'seed-q-05',
+        'seed-q-06',
+        'seed-q-07',
+        'seed-q-15',
+        'seed-q-16',
+        'seed-q-17',
+      ],
+      choices: {
+        'seed-q-03': 'B', // doğru (B)
+        'seed-q-05': 'C', // yanlış (A)
+        'seed-q-06': 'D', // doğru (D)
+        'seed-q-07': 'C', // doğru (C)
+        'seed-q-15': 'D', // doğru (D)
+        'seed-q-16': 'A', // doğru (A)
+        'seed-q-17': null, // boş (C)
+      },
+      timeLimitSec: 630,
+      elapsedSec: 548,
+      correctCount: 5,
+      wrongCount: 1,
+      blankCount: 1,
+      net: computeOsymNet(5, 1), // 4.75
+      wrongQuestionIds: ['seed-q-05'],
+      createdAt: now - 1 * DAY_MS,
+      updatedAt: now - 1 * DAY_MS,
+      deletedAt: null,
+    },
+  ];
+
   await db.transaction(
     'rw',
-    [db.denemeler, db.questions, db.reviewLogs, db.errorLog, db.kv],
+    [db.denemeler, db.questions, db.reviewLogs, db.errorLog, db.miniExams, db.kv],
     async () => {
       await db.denemeler.bulkPut(denemeler);
       await db.questions.bulkPut(questions);
       await db.reviewLogs.bulkPut(reviewLogs);
       await db.errorLog.bulkPut(errorLogs);
+      await db.miniExams.bulkPut(miniExams);
       await db.kv.put({
         key: SEED_KV_KEY,
         value: {
@@ -1024,6 +1124,7 @@ export async function seedDemoData(now: number = Date.now()): Promise<{
           denemeIds: denemeler.map((d) => d.id),
           reviewLogIds: reviewLogs.map((r) => r.id),
           errorLogIds: errorLogs.map((e) => e.id),
+          miniExamIds: miniExams.map((m) => m.id),
         },
       });
     },
@@ -1036,6 +1137,7 @@ export async function seedDemoData(now: number = Date.now()): Promise<{
     denemeler: denemeler.length,
     reviewLogs: reviewLogs.length,
     errorLogs: errorLogs.length,
+    miniExams: miniExams.length,
   };
 }
 
@@ -1044,16 +1146,18 @@ export async function clearSeed(): Promise<{
   denemeler: number;
   reviewLogs: number;
   errorLogs: number;
+  miniExams: number;
   orphanBlobs: number;
 }> {
   let deletedQuestions = 0;
   let deletedDenemeler = 0;
   let deletedReviewLogs = 0;
   let deletedErrorLogs = 0;
+  let deletedMiniExams = 0;
 
   await db.transaction(
     'rw',
-    [db.denemeler, db.questions, db.reviewLogs, db.errorLog, db.kv],
+    [db.denemeler, db.questions, db.reviewLogs, db.errorLog, db.miniExams, db.kv],
     async () => {
       const qIds = (await db.questions.toArray())
         .filter((q) => q.id.startsWith(SEED_PREFIX))
@@ -1067,17 +1171,22 @@ export async function clearSeed(): Promise<{
       const eIds = (await db.errorLog.toArray())
         .filter((e) => e.id.startsWith(SEED_PREFIX) || e.questionId.startsWith(SEED_PREFIX))
         .map((e) => e.id);
+      const mIds = (await db.miniExams.toArray())
+        .filter((m) => m.id.startsWith(SEED_PREFIX))
+        .map((m) => m.id);
 
       if (qIds.length) await db.questions.bulkDelete(qIds);
       if (dIds.length) await db.denemeler.bulkDelete(dIds);
       if (rIds.length) await db.reviewLogs.bulkDelete(rIds);
       if (eIds.length) await db.errorLog.bulkDelete(eIds);
+      if (mIds.length) await db.miniExams.bulkDelete(mIds);
       await db.kv.delete(SEED_KV_KEY);
 
       deletedQuestions = qIds.length;
       deletedDenemeler = dIds.length;
       deletedReviewLogs = rIds.length;
       deletedErrorLogs = eIds.length;
+      deletedMiniExams = mIds.length;
     },
   );
 
@@ -1088,6 +1197,7 @@ export async function clearSeed(): Promise<{
     denemeler: deletedDenemeler,
     reviewLogs: deletedReviewLogs,
     errorLogs: deletedErrorLogs,
+    miniExams: deletedMiniExams,
     orphanBlobs,
   };
 }

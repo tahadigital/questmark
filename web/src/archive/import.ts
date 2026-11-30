@@ -7,6 +7,7 @@ import type {
   Book,
   Deneme,
   ErrorLogEntry,
+  MiniExamRecord,
   Question,
   ReviewLog,
   ScanDoc,
@@ -123,9 +124,17 @@ function parseJsonEntry<T>(entries: Map<string, Uint8Array>, path: string, fallb
  * Record-level migration hook when importing an older schemaVersion into a newer app.
  */
 function migrateArchiveData(data: ArchiveDataBundle, fromSchemaVersion: number): ArchiveDataBundle {
-  if (fromSchemaVersion >= SCHEMA_VERSION) return data;
-  // Future migrations (v1 -> v2 -> ...) hook in here
-  return data;
+  if (fromSchemaVersion >= SCHEMA_VERSION) {
+    return {
+      ...data,
+      miniExams: data.miniExams ?? [],
+    };
+  }
+  // v1 -> v2: v1 backups omit `data/miniExams.json`; normalize to empty array cleanly
+  return {
+    ...data,
+    miniExams: data.miniExams ?? [],
+  };
 }
 
 async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> {
@@ -138,6 +147,7 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     scanDocs,
     sessions,
     aiCache,
+    miniExams,
     allBlobs,
     settingsEntry,
     topicsEntry,
@@ -150,6 +160,7 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     targetDb.scanDocs.toArray(),
     targetDb.sessions.toArray(),
     targetDb.aiCache.toArray(),
+    targetDb.miniExams.toArray(),
     targetDb.blobs.toArray(),
     targetDb.kv.get('settings'),
     targetDb.kv.get('customTopics'),
@@ -191,6 +202,7 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     scanDocs,
     sessions,
     aiCache,
+    miniExams,
     blobs: allBlobs.map((b) => ({
       id: b.id,
       sha256: b.sha256,
@@ -294,6 +306,9 @@ export async function inspectArchive(
     scanDocs: parseJsonEntry<ScanDoc[]>(entries, 'data/scanDocs.json', []),
     sessions: parseJsonEntry<Session[]>(entries, 'data/sessions.json', []),
     aiCache: parseJsonEntry<AiHintPack[]>(entries, 'data/aiCache.json', []),
+    miniExams: entries.has('data/miniExams.json')
+      ? parseJsonEntry<MiniExamRecord[]>(entries, 'data/miniExams.json', [])
+      : [],
     settings: parseJsonEntry<Partial<Settings> | null>(entries, 'data/settings.json', null),
     customTopics: entries.has('data/customTopics.json')
       ? parseJsonEntry<Topic[]>(entries, 'data/customTopics.json', [])
@@ -389,6 +404,7 @@ export async function applyArchiveImport(
         targetDb.scanDocs,
         targetDb.sessions,
         targetDb.aiCache,
+        targetDb.miniExams,
         targetDb.blobs,
       ],
       async () => {
@@ -401,6 +417,7 @@ export async function applyArchiveImport(
           targetDb.scanDocs.clear(),
           targetDb.sessions.clear(),
           targetDb.aiCache.clear(),
+          targetDb.miniExams.clear(),
           targetDb.blobs.clear(),
         ]);
       },
@@ -413,6 +430,8 @@ export async function applyArchiveImport(
       blobRecords.push(makeStoredBlob(meta.id, meta, bytes));
     }
 
+    const incomingMiniExams = parsed.data.miniExams ?? [];
+
     const totalItems =
       blobRecords.length +
       parsed.data.questions.length +
@@ -422,7 +441,8 @@ export async function applyArchiveImport(
       parsed.data.books.length +
       parsed.data.scanDocs.length +
       parsed.data.sessions.length +
-      parsed.data.aiCache.length;
+      parsed.data.aiCache.length +
+      incomingMiniExams.length;
 
     let done = 0;
     const step = (n: number) => {
@@ -439,6 +459,7 @@ export async function applyArchiveImport(
     await putInBatches(targetDb, targetDb.scanDocs, parsed.data.scanDocs, step);
     await putInBatches(targetDb, targetDb.sessions, parsed.data.sessions, step);
     await putInBatches(targetDb, targetDb.aiCache, parsed.data.aiCache, step);
+    await putInBatches(targetDb, targetDb.miniExams, incomingMiniExams, step);
 
     if (parsed.data.settings) {
       const mergedReplaceSettings: Settings = {
@@ -507,6 +528,7 @@ export async function applyArchiveImport(
       scanDocs: parsed.data.scanDocs.length,
       sessions: parsed.data.sessions.length,
       aiCache: parsed.data.aiCache.length,
+      miniExams: incomingMiniExams.length,
       blobs: blobRecords.length,
     };
 
@@ -543,7 +565,8 @@ export async function applyArchiveImport(
     plan.booksToPut.length +
     plan.scanDocsToPut.length +
     plan.sessionsToPut.length +
-    plan.aiCacheToPut.length;
+    plan.aiCacheToPut.length +
+    plan.miniExamsToPut.length;
 
   let done = 0;
   const step = (n: number) => {
@@ -563,6 +586,7 @@ export async function applyArchiveImport(
     await putInBatches(targetDb, targetDb.scanDocs, plan.scanDocsToPut, step);
     await putInBatches(targetDb, targetDb.sessions, plan.sessionsToPut, step);
     await putInBatches(targetDb, targetDb.aiCache, plan.aiCacheToPut, step);
+    await putInBatches(targetDb, targetDb.miniExams, plan.miniExamsToPut, step);
   }
 
   if (plan.nextSettings) {
@@ -581,6 +605,7 @@ export async function applyArchiveImport(
     scanDocs: plan.scanDocsToPut.length,
     sessions: plan.sessionsToPut.length,
     aiCache: plan.aiCacheToPut.length,
+    miniExams: plan.miniExamsToPut.length,
     blobs: blobRecords.length,
   };
 

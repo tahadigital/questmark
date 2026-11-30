@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SocraticPanel, type SocraticResult } from '../../ai/ui/SocraticPanel';
 import { navigate } from '../../app/router';
+import { db } from '../../core/db/db';
 import { decodeDeckOptions } from '../../core/db/query';
 import { Denemeler, Questions, Reviews, Sessions } from '../../core/db/repos';
 import { toast } from '../../core/events';
@@ -8,8 +9,9 @@ import { platform } from '../../core/platform';
 import { useSettings } from '../../core/settings';
 import { CHOICE_LIST } from '../../core/taxonomy/labels';
 import type { Choice, DeckOptions, ErrorType, Question, SwipeDir, Understanding } from '../../core/types';
-import { applyReviewOutcome, buildDeck, dueTodayOptions, type DeckCard } from '../../scheduler';
+import { applyReviewOutcome, buildDeck, dueTodayOptions, priorityOf, type DeckCard } from '../../scheduler';
 import { Button, ConfirmDialog, EmptyState, Icon, IconButton, ProgressBar } from '../../ui';
+import { consumePendingReviewQuestionIds, readReviewIdsFromHash } from './pendingReviewIds';
 import { PressureTimer } from './PressureTimer';
 import { SessionSummary } from './SessionSummary';
 import { useSessionStore } from './sessionStore';
@@ -34,6 +36,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   const [denemeNames, setDenemeNames] = useState<Map<string, string>>(() => new Map());
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const committingRef = useRef(false);
+  const explicitIdsRef = useRef<string[] | null>(null);
 
   const deckOptions: DeckOptions = useMemo(
     () => decodeDeckOptions(encodedOptions) ?? dueTodayOptions(30),
@@ -44,8 +47,24 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   const loadDeck = useCallback(
     async (opts: DeckOptions, explicitCards?: DeckCard[]) => {
       store.reset();
+      let resolvedCards = explicitCards;
+      if (!resolvedCards && explicitIdsRef.current && explicitIdsRef.current.length > 0) {
+        const fetched = await db.questions.bulkGet(explicitIdsRef.current);
+        const now = Date.now();
+        const active = fetched.filter(
+          (q): q is Question => q !== undefined && q.deletedAt === null && q.archived === 0,
+        );
+        if (active.length > 0) {
+          resolvedCards = active.map((question) => ({
+            question,
+            isBlindSpot: false,
+            priority: priorityOf(question, now),
+            reason: 'Mini deneme yanlışı',
+          }));
+        }
+      }
       const [cards, denemeList] = await Promise.all([
-        explicitCards ? Promise.resolve(explicitCards) : buildDeck(opts),
+        resolvedCards ? Promise.resolve(resolvedCards) : buildDeck(opts),
         Denemeler.list(),
       ]);
       setDenemeNames(new Map(denemeList.map((d) => [d.id, d.name])));
@@ -57,6 +76,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   );
 
   useEffect(() => {
+    explicitIdsRef.current = consumePendingReviewQuestionIds() ?? readReviewIdsFromHash();
     void loadDeck(deckOptions);
     return () => {
       useSessionStore.getState().reset();

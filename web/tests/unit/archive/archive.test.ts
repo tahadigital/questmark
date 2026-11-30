@@ -3,7 +3,9 @@ import 'fake-indexeddb/auto';
 import { unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  APP_VERSION,
   ArchiveError,
+  OPTIONAL_DATA_FILES,
   applyArchiveImport,
   computeMergePlan,
   exportArchive,
@@ -20,6 +22,7 @@ import type {
   Book,
   Deneme,
   ErrorLogEntry,
+  MiniExamRecord,
   Question,
   ReviewLog,
   ScanDoc,
@@ -689,5 +692,281 @@ describe('.qmark Archive Export / Import / Merge', () => {
     expect(((await dstDb.kv.get('settings'))?.value as Settings).ai.providers.openai.apiKey).toBe(
       'LOCAL-KEEP-KEY',
     );
+  });
+
+  it('round-trips v2 miniExams, goldenRule, and audio blobs across full, compact, and questions_only presets', async () => {
+    expect(APP_VERSION).toBe('2.0.0');
+    expect(OPTIONAL_DATA_FILES).toContain('data/miniExams.json');
+
+    const srcDb = createTestDb('v2-rt-src');
+    const dstMergeDb = createTestDb('v2-rt-merge');
+    const dstReplaceDb = createTestDb('v2-rt-replace');
+
+    await seedRichDb(srcDb);
+
+    // Add Feynman audio voice note blob & attach to q-1 with goldenRule
+    const audioBytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01]);
+    const audioBlob: StoredBlob = {
+      ...(await makeBlob('blob-audio-1', audioBytes, 'audio', 'audio/webm')),
+      width: null,
+      height: null,
+    };
+    await srcDb.blobs.put(audioBlob);
+    await srcDb.questions.update('q-1', {
+      audioNoteId: audioBlob.id,
+      goldenRule: 'Payda köklerini sadeleştirmeden önce mutlaka kontrol et.',
+      updatedAt: 1_700_000_500_000,
+    });
+
+    const miniExam1: MiniExamRecord = {
+      id: 'me-tyt-1',
+      title: 'TYT Hızlı Tarama #1',
+      examType: 'TYT',
+      questionIds: ['q-1'],
+      choices: { 'q-1': 'C' },
+      timeLimitSec: 900,
+      elapsedSec: 410,
+      correctCount: 8,
+      wrongCount: 2,
+      blankCount: 0,
+      net: 7.5,
+      wrongQuestionIds: [],
+      createdAt: 1_700_000_400_000,
+      updatedAt: 1_700_000_450_000,
+      deletedAt: null,
+    };
+    const miniExamTombstone: MiniExamRecord = {
+      id: 'me-ayt-deleted',
+      title: 'Silinen AYT Denemesi',
+      examType: 'AYT',
+      questionIds: ['q-1'],
+      choices: { 'q-1': null },
+      timeLimitSec: 600,
+      elapsedSec: 120,
+      correctCount: 0,
+      wrongCount: 0,
+      blankCount: 1,
+      net: 0,
+      wrongQuestionIds: [],
+      createdAt: 1_700_000_300_000,
+      updatedAt: 1_700_000_350_000,
+      deletedAt: 1_700_000_350_000,
+    };
+    await srcDb.miniExams.bulkPut([miniExam1, miniExamTombstone]);
+
+    // 1. Full export
+    const fullExport = await exportArchive({ preset: 'full' }, { targetDb: srcDb });
+    expect(fullExport.manifest.appVersion).toBe('2.0.0');
+    expect(fullExport.manifest.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(fullExport.manifest.counts.miniExams).toBe(2);
+    expect(fullExport.manifest.includes.miniExams).toBe(true);
+    expect(fullExport.manifest.includes.audioNotes).toBe(true);
+    expect(fullExport.manifest.checksums['data/miniExams.json']).toBeTruthy();
+    const audioMeta = fullExport.manifest.blobs.find((b) => b.kind === 'audio');
+    expect(audioMeta).toBeDefined();
+    expect(audioMeta?.path.endsWith('.webm')).toBe(true);
+
+    // Merge import into empty DB
+    const mergeRes = await importArchive(fullExport.blob, 'merge', { targetDb: dstMergeDb, emitEvent: false });
+    expect(mergeRes.counts.miniExams).toBe(2);
+    expect(await dstMergeDb.miniExams.toArray()).toEqual(await srcDb.miniExams.toArray());
+    const mergedQ = await dstMergeDb.questions.get('q-1');
+    expect(mergedQ?.audioNoteId).toBe(audioBlob.id);
+    expect(mergedQ?.goldenRule).toBe('Payda köklerini sadeleştirmeden önce mutlaka kontrol et.');
+    const mergedAudio = await dstMergeDb.blobs.get(audioBlob.id);
+    expect(mergedAudio?.kind).toBe('audio');
+    expect(mergedAudio?.mime).toBe('audio/webm');
+    expect(await sha256Hex(mergedAudio!.data)).toBe(audioBlob.sha256);
+
+    // Replace import into DB with stale miniExam
+    await dstReplaceDb.miniExams.put({
+      ...miniExam1,
+      id: 'me-stale-remove',
+      title: 'Silinecek',
+    });
+    const replaceRes = await importArchive(fullExport.blob, 'replace', {
+      targetDb: dstReplaceDb,
+      emitEvent: false,
+    });
+    expect(replaceRes.counts.miniExams).toBe(2);
+    expect(await dstReplaceDb.miniExams.get('me-stale-remove')).toBeUndefined();
+    expect(await dstReplaceDb.miniExams.get('me-tyt-1')).toEqual(miniExam1);
+
+    // 2. Compact export includes miniExams AND audio blobs (excludes book_pdf & scan_raw)
+    const compactExport = await exportArchive({ preset: 'compact' }, { targetDb: srcDb });
+    expect(compactExport.manifest.counts.miniExams).toBe(2);
+    expect(compactExport.manifest.includes.miniExams).toBe(true);
+    expect(compactExport.manifest.includes.audioNotes).toBe(true);
+    expect(compactExport.manifest.blobs.map((b) => b.kind).sort()).toEqual([
+      'audio',
+      'question',
+      'scan_page',
+      'solution',
+    ]);
+
+    // 3. questions_only excludes miniExams table, STILL includes audio blob referenced by q.audioNoteId!
+    const qOnlyExport = await exportArchive({ preset: 'questions_only' }, { targetDb: srcDb });
+    expect(qOnlyExport.manifest.counts.miniExams).toBe(0);
+    expect(qOnlyExport.manifest.includes.miniExams).toBe(false);
+    expect(qOnlyExport.manifest.includes.audioNotes).toBe(true);
+    expect(qOnlyExport.manifest.blobs.map((b) => b.kind).sort()).toEqual(['audio', 'question', 'solution']);
+
+    // 4. Tampering data/miniExams.json fails checksum verification
+    const rawZip = new Uint8Array(await fullExport.blob.arrayBuffer());
+    const tampered = unzipSync(rawZip);
+    tampered['data/miniExams.json'] = new TextEncoder().encode('[{"id":"hacked"}]');
+    await expect(inspectArchive(zipSync(tampered), { targetDb: srcDb })).rejects.toSatisfy(
+      (err: unknown) => err instanceof ArchiveError && err.code === 'CHECKSUM_MISMATCH',
+    );
+  });
+
+  it('merges miniExams via LWW + tombstones and deduplicates/remaps audio blobs by SHA-256', async () => {
+    const localDb = createTestDb('v2-lww-local');
+    const remoteDb = createTestDb('v2-lww-remote');
+
+    const imgBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 42, 43, 44]);
+    const audioBytes = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 1, 2, 3, 4, 5]);
+
+    const localImg = await makeBlob('local-img', imgBytes, 'question', 'image/jpeg');
+    const localAudio: StoredBlob = {
+      ...(await makeBlob('local-audio', audioBytes, 'audio', 'audio/ogg')),
+      width: null,
+      height: null,
+    };
+    await localDb.blobs.bulkPut([localImg, localAudio]);
+
+    const remoteImg = await makeBlob('remote-img', imgBytes, 'question', 'image/jpeg');
+    const remoteAudio: StoredBlob = {
+      ...(await makeBlob('remote-audio', audioBytes, 'audio', 'audio/ogg')),
+      width: null,
+      height: null,
+    };
+    await remoteDb.blobs.bulkPut([remoteImg, remoteAudio]);
+    await remoteDb.questions.put(
+      makeQuestion({
+        id: 'q-audio-remap',
+        imageIds: ['remote-img'],
+        solutionImageIds: [],
+        audioNoteId: 'remote-audio',
+      }),
+    );
+
+    const makeExam = (overrides: Partial<MiniExamRecord>): MiniExamRecord => ({
+      id: 'me-1',
+      title: 'Base',
+      examType: 'TYT',
+      questionIds: ['q-audio-remap'],
+      choices: { 'q-audio-remap': 'A' },
+      timeLimitSec: 600,
+      elapsedSec: 300,
+      correctCount: 5,
+      wrongCount: 4,
+      blankCount: 1,
+      net: 4,
+      wrongQuestionIds: [],
+      createdAt: 1000,
+      updatedAt: 1000,
+      deletedAt: null,
+      ...overrides,
+    });
+
+    // me-local-wins: local newer (3000 > 2000)
+    await localDb.miniExams.put(makeExam({ id: 'me-local-wins', title: 'Yerel Yeni', updatedAt: 3000 }));
+    await remoteDb.miniExams.put(makeExam({ id: 'me-local-wins', title: 'Uzak Eski', updatedAt: 2000 }));
+
+    // me-remote-wins: remote newer (4000 > 2000)
+    await localDb.miniExams.put(makeExam({ id: 'me-remote-wins', title: 'Yerel Eski', updatedAt: 2000 }));
+    await remoteDb.miniExams.put(makeExam({ id: 'me-remote-wins', title: 'Uzak Yeni', net: 9.25, updatedAt: 4000 }));
+
+    // me-tombstone-wins: remote deleted newer (5000 > 3000)
+    await localDb.miniExams.put(makeExam({ id: 'me-tombstone-wins', updatedAt: 3000, deletedAt: null }));
+    await remoteDb.miniExams.put(makeExam({ id: 'me-tombstone-wins', updatedAt: 5000, deletedAt: 5000 }));
+
+    // me-tombstone-older: remote deleted older (1000 < 3000) -> local survives
+    await localDb.miniExams.put(makeExam({ id: 'me-tombstone-older', updatedAt: 3000, deletedAt: null }));
+    await remoteDb.miniExams.put(makeExam({ id: 'me-tombstone-older', updatedAt: 1000, deletedAt: 1000 }));
+
+    // me-remote-only: added cleanly
+    await remoteDb.miniExams.put(makeExam({ id: 'me-remote-only', title: 'Sadece Uzak', updatedAt: 2500 }));
+
+    const exported = await exportArchive({ preset: 'full' }, { targetDb: remoteDb });
+    const res = await importArchive(exported.blob, 'merge', { targetDb: localDb, emitEvent: false });
+
+    expect(res.blobsAdded).toBe(0);
+    expect(res.blobsDeduped).toBe(2);
+    expect((await localDb.questions.get('q-audio-remap'))?.audioNoteId).toBe('local-audio');
+    expect(res.counts.miniExams).toBe(3); // me-remote-wins + me-tombstone-wins + me-remote-only
+    expect((await localDb.miniExams.get('me-local-wins'))?.title).toBe('Yerel Yeni');
+    expect((await localDb.miniExams.get('me-remote-wins'))?.net).toBe(9.25);
+    expect((await localDb.miniExams.get('me-tombstone-wins'))?.deletedAt).toBe(5000);
+    expect((await localDb.miniExams.get('me-tombstone-older'))?.deletedAt).toBeNull();
+    expect((await localDb.miniExams.get('me-remote-only'))?.title).toBe('Sadece Uzak');
+
+    // Strictly idempotent on re-import
+    const second = await importArchive(exported.blob, 'merge', { targetDb: localDb, emitEvent: false });
+    expect(second.changedTotal).toBe(0);
+  });
+
+  it('imports legacy v1.0.0 archives without data/miniExams.json cleanly with miniExams = []', async () => {
+    const srcDb = createTestDb('v1-compat-src');
+    const dstMergeDb = createTestDb('v1-compat-merge');
+    const dstReplaceDb = createTestDb('v1-compat-replace');
+    await seedRichDb(srcDb);
+
+    // Export current DB then strip v2 fields/files to synthesize a genuine v1.0.0 archive
+    const exported = await exportArchive({ preset: 'full' }, { targetDb: srcDb });
+    const entries = unzipSync(new Uint8Array(await exported.blob.arrayBuffer()));
+    delete entries['data/miniExams.json'];
+
+    const manifest = JSON.parse(new TextDecoder().decode(entries['manifest.json']));
+    manifest.schemaVersion = 1;
+    manifest.appVersion = '1.0.0';
+    delete manifest.counts.miniExams;
+    delete manifest.includes.miniExams;
+    delete manifest.includes.audioNotes;
+    delete manifest.checksums['data/miniExams.json'];
+    entries['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
+
+    const v1ArchiveBytes = zipSync(entries);
+
+    // Pre-populate a local v2 miniExam in dstMergeDb to verify v1 merge preserves it
+    const existingLocalExam: MiniExamRecord = {
+      id: 'me-existing-local',
+      title: 'Yerel v2 Deneme',
+      examType: 'MIXED',
+      questionIds: ['q-1'],
+      choices: {},
+      timeLimitSec: 300,
+      elapsedSec: 120,
+      correctCount: 1,
+      wrongCount: 0,
+      blankCount: 0,
+      net: 1,
+      wrongQuestionIds: [],
+      createdAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+      deletedAt: null,
+    };
+    await dstMergeDb.miniExams.put(existingLocalExam);
+
+    const parsed = await inspectArchive(v1ArchiveBytes, { targetDb: dstMergeDb });
+    expect(parsed.manifest.schemaVersion).toBe(1);
+    expect(parsed.data.miniExams).toEqual([]);
+
+    const mergeRes = await applyArchiveImport(parsed, 'merge', { targetDb: dstMergeDb, emitEvent: false });
+    expect(mergeRes.counts.questions).toBe(1);
+    expect(mergeRes.counts.miniExams).toBe(0);
+    expect(await dstMergeDb.questions.get('q-1')).toBeDefined();
+    expect(await dstMergeDb.miniExams.get('me-existing-local')).toEqual(existingLocalExam);
+
+    // Replace mode with v1 archive clears miniExams cleanly to []
+    await dstReplaceDb.miniExams.put(existingLocalExam);
+    const replaceRes = await importArchive(v1ArchiveBytes, 'replace', {
+      targetDb: dstReplaceDb,
+      emitEvent: false,
+    });
+    expect(replaceRes.counts.questions).toBe(1);
+    expect(replaceRes.counts.miniExams).toBe(0);
+    expect(await dstReplaceDb.miniExams.count()).toBe(0);
   });
 });

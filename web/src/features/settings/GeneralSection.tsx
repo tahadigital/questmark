@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { navigate } from '../../app/router';
 import { toast } from '../../core/events';
 import { updateSettings, useSettings } from '../../core/settings';
 import { daysUntil } from '../../core/time';
@@ -206,6 +207,90 @@ export function GeneralSection() {
         </div>
       </Card>
 
+      {/* YKS Net Targets & Study Plan (v2.0) */}
+      <Card>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 'var(--space-2)',
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>YKS Net Hedefleri &amp; Çalışma Planı</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
+                Müfredat Hakimiyet Haritası ve 7 günlük akıllı çalışma planını kişiselleştirir.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="map"
+              onClick={() => navigate('#/vault/map')}
+            >
+              Haritayı Aç
+            </Button>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: 'var(--space-3)',
+            }}
+          >
+            <TextField
+              type="number"
+              min={0}
+              max={120}
+              step={0.5}
+              label="Hedef TYT Neti"
+              value={String(settings.targetTytNet ?? 85)}
+              onChange={(e) => {
+                const parsed = Number(e.target.value);
+                if (!Number.isFinite(parsed)) return;
+                const v = Math.max(0, Math.min(120, parsed));
+                void updateSettings({ targetTytNet: v });
+              }}
+              hint="0 – 120 net arası"
+            />
+            <TextField
+              type="number"
+              min={0}
+              max={80}
+              step={0.5}
+              label="Hedef AYT Neti"
+              value={String(settings.targetAytNet ?? 55)}
+              onChange={(e) => {
+                const parsed = Number(e.target.value);
+                if (!Number.isFinite(parsed)) return;
+                const v = Math.max(0, Math.min(80, parsed));
+                void updateSettings({ targetAytNet: v });
+              }}
+              hint="0 – 80 net arası"
+            />
+            <TextField
+              type="number"
+              min={15}
+              max={600}
+              step={15}
+              label="Günlük Çalışma Süresi (dk)"
+              value={String(settings.dailyStudyMinutes ?? 90)}
+              onChange={(e) => {
+                const parsed = Number(e.target.value);
+                if (!Number.isFinite(parsed)) return;
+                const v = Math.max(15, Math.min(600, Math.round(parsed)));
+                void updateSettings({ dailyStudyMinutes: v });
+              }}
+              hint="Haftalık konu dağılımı için"
+            />
+          </div>
+        </div>
+      </Card>
+
       {/* Demo Data & Onboarding */}
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
@@ -213,8 +298,8 @@ export function GeneralSection() {
             <div>
               <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Örnek Veri Seti &amp; Tanıtım</h2>
               <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                20 gerçekçi TYT/AYT sorusu, 3 deneme, çözüm görselleri ve 4 Kör Nokta kartı ile tüm
-                modülleri hemen test et.
+                20 gerçekçi TYT/AYT sorusu, 3 deneme, 9 Altın Kural, 2 Mini Deneme ve 4 Kör Nokta
+                kartı ile tüm v2.0 modüllerini hemen test et.
               </p>
             </div>
             {seedPresent && <Badge tone="success">Yüklü</Badge>}

@@ -3,6 +3,7 @@ import type {
   Book,
   Deneme,
   ErrorLogEntry,
+  MiniExamRecord,
   QmarkManifest,
   Question,
   ReviewLog,
@@ -16,7 +17,7 @@ import type {
 export const ARCHIVE_MIME = 'application/vnd.questmark+zip';
 export const ARCHIVE_EXTENSION = '.qmark';
 export const SUPPORTED_FORMAT_VERSION = 1;
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '2.0.0';
 
 export type ExportPreset = 'full' | 'questions_only' | 'compact';
 
@@ -58,6 +59,7 @@ export interface ArchiveDataBundle {
   scanDocs: ScanDoc[];
   sessions: Session[];
   aiCache: AiHintPack[];
+  miniExams?: MiniExamRecord[];
   settings: Partial<Settings> | null;
   customTopics?: Topic[];
 }
@@ -86,6 +88,8 @@ export interface MergeEstimate {
   scanDocsUpdated: number;
   sessionsAdded: number;
   aiCacheAdded: number;
+  miniExamsAdded: number;
+  miniExamsUpdated: number;
   blobsAdded: number;
   blobsDeduped: number;
   totalChanges: number;
@@ -113,6 +117,7 @@ export interface LocalSnapshot {
   scanDocs: ScanDoc[];
   sessions: Session[];
   aiCache: AiHintPack[];
+  miniExams?: MiniExamRecord[];
   blobs: Pick<StoredBlob, 'id' | 'sha256' | 'kind' | 'mime' | 'width' | 'height' | 'size' | 'createdAt'>[];
   settings: Settings;
   customTopics: Topic[];
@@ -127,6 +132,7 @@ export interface MergePlan {
   scanDocsToPut: ScanDoc[];
   sessionsToPut: Session[];
   aiCacheToPut: AiHintPack[];
+  miniExamsToPut: MiniExamRecord[];
   blobsToInsert: {
     id: string;
     meta: ArchiveBlobMeta;

@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500" role="img" aria-label="Questmark — Yanlışlarını Tara. Swipe ile Kavra. Kendi Kitabını Bas.">
+  <title>Questmark Google Play Store Feature Graphic (1024x500)</title>
+  <defs>
+    <!-- Subtle editorial dot grid on Warm Paper -->
+    <pattern id="fg-paper-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#CFC9BC" opacity="0.42" />
+    </pattern>
+
+    <!-- Matte Editorial Emerald Stage -->
+    <linearGradient id="fg-emerald-stage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#338272" />
+      <stop offset="52%" stop-color="#2B7062" />
+      <stop offset="100%" stop-color="#1E5247" />
+    </linearGradient>
+
+    <!-- App Tile Emerald -->
+    <linearGradient id="fg-tile-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#338272" />
+      <stop offset="52%" stop-color="#2F7A6B" />
+      <stop offset="100%" stop-color="#246155" />
+    </linearGradient>
+
+    <!-- Subtle architectural grid inside emerald stage -->
+    <pattern id="fg-stage-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#F6F5F1" stroke-width="0.6" opacity="0.065" />
+    </pattern>
+
+    <!-- Soft Editorial Card Shadows -->
+    <filter id="shadow-card" x="-20%" y="-20%" width="145%" height="145%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0E2621" flood-opacity="0.28" />
+    </filter>
+    <filter id="shadow-back" x="-20%" y="-20%" width="145%" height="145%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0E2621" flood-opacity="0.22" />
+    </filter>
+    <filter id="shadow-pill" x="-20%" y="-25%" width="145%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0E2621" flood-opacity="0.24" />
+    </filter>
+
+    <clipPath id="clip-stage">
+      <rect x="580" y="26" width="418" height="448" rx="26" />
+    </clipPath>
+  </defs>
+
+  <!-- 1. Warm Paper Base -->
+  <rect width="1024" height="500" fill="#F6F5F1" />
+  <rect width="596" height="500" fill="url(#fg-paper-dots)" />
+
+  <!-- Subtle top emerald editorial trim -->
+  <rect x="0" y="0" width="1024" height="4" fill="#2F7A6B" />
+
+  <!-- 2. Left Editorial Typography Column -->
+  <!-- Brand Lockup -->
+  <g transform="translate(48 52)">
+    <!-- Emerald App Tile (46x46) -->
+    <rect width="46" height="46" rx="11" fill="url(#fg-tile-grad)" />
+    <g transform="translate(23 23) scale(0.355) translate(-49.88 -49.88)">
+      <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="#F6F5F1" />
+      <path d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z" fill="#E0A63F" />
+    </g>
+    <!-- Wordmark -->
+    <text x="58" y="32" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Noto Sans', sans-serif" font-size="25" letter-spacing="-0.8">
+      <tspan font-weight="700" fill="#1E2227">Quest</tspan><tspan font-weight="500" fill="#2F7A6B">mark</tspan>
+    </text>
+    <!-- YKS Badge -->
+    <rect x="202" y="10" width="132" height="26" rx="13" fill="#DCEDE8" />
+    <text x="268" y="27" text-anchor="middle" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#1F5B4E">YKS · TYT · AYT</text>
+  </g>
+
+  <!-- Main Headline -->
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Noto Sans', sans-serif" font-size="45" font-weight="700" letter-spacing="-1.4">
+    <text x="48" y="178" fill="#1E2227">Yanlışlarını Tara.</text>
+    <text x="48" y="234" fill="#1E2227">Swipe ile Kavra.</text>
+    <text x="48" y="290" fill="#2F7A6B">Kendi Kitabını Bas.</text>
+  </g>
+
+  <!-- Warm Amber Editorial Accent Rule -->
+  <rect x="48" y="310" width="68" height="4" rx="2" fill="#C98A1E" />
+
+  <!-- Subcopy -->
+  <text x="48" y="350" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="15" font-weight="500" fill="#4E5561">
+    FSRS tekrar · Kör Nokta · Belge tarayıcı · ÖSYM PDF kitap atölyesi
+  </text>
+
+  <!-- Bottom Trust Chips (generous horizontal padding, zero crowding) -->
+  <g transform="translate(48 388)" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="12" font-weight="600" fill="#1E2227">
+    <!-- Chip 1: 146px -->
+    <rect x="0" y="0" width="146" height="36" rx="18" fill="#FFFFFF" stroke="#DEDAD0" stroke-width="1.2" />
+    <circle cx="19" cy="18" r="3.8" fill="#2F7A6B" />
+    <text x="31" y="22.2">%100 Çevrimdışı</text>
+
+    <!-- Chip 2: 192px -->
+    <rect x="156" y="0" width="192" height="36" rx="18" fill="#FFFFFF" stroke="#DEDAD0" stroke-width="1.2" />
+    <circle cx="175" cy="18" r="3.8" fill="#C98A1E" />
+    <text x="187" y="22.2">Aboneliksiz &amp; Reklamsız</text>
+
+    <!-- Chip 3: 148px -->
+    <rect x="358" y="0" width="148" height="36" rx="18" fill="#FFFFFF" stroke="#DEDAD0" stroke-width="1.2" />
+    <circle cx="377" cy="18" r="3.8" fill="#4E5561" />
+    <text x="389" y="22.2">Android · macOS</text>
+  </g>
+
+  <!-- 3. Right Editorial Studio Stage -->
+  <g clip-path="url(#clip-stage)">
+    <rect x="580" y="26" width="418" height="448" rx="26" fill="url(#fg-emerald-stage)" />
+    <rect x="580" y="26" width="418" height="448" fill="url(#fg-stage-grid)" />
+
+    <!-- Subtle Architectural Monogram Watermark in Top-Right Corner -->
+    <g transform="translate(894 90) scale(2.15) translate(-49.88 -49.88)" opacity="0.075">
+      <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="#F6F5F1" />
+      <path d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z" fill="#F6F5F1" />
+    </g>
+
+    <!-- Back Card: Personal ÖSYM 2-Column PDF Book Preview -->
+    <g transform="translate(602 60) rotate(-6.5)" filter="url(#shadow-back)">
+      <rect width="184" height="250" rx="14" fill="#FAF9F5" stroke="#E5E1D8" stroke-width="1" />
+      <!-- Book Spine Accent -->
+      <rect x="0" y="0" width="8" height="250" rx="4" fill="#215B50" />
+      <!-- Top Bookmark Ribbon -->
+      <path d="M 146 0 L 166 0 L 166 32 L 156 24 L 146 32 Z" fill="#C98A1E" />
+      <!-- Cover Header -->
+      <text x="22" y="34" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="8.5" font-weight="700" letter-spacing="1.1" fill="#2F7A6B">KİTAP ATÖLYESİ</text>
+      <text x="22" y="56" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="15.5" font-weight="700" letter-spacing="-0.4" fill="#1E2227">TYT · AYT</text>
+      <text x="22" y="72" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="10" font-weight="500" fill="#7C838E">Zayıf Halka · 48 Soru</text>
+      <line x1="22" y1="84" x2="166" y2="84" stroke="#DEDAD0" stroke-width="1" />
+
+      <!-- 2-Column ÖSYM Print Preview Wireframe -->
+      <line x1="94" y1="94" x2="94" y2="210" stroke="#E6E3DB" stroke-width="1" />
+      <!-- Left column miniature questions -->
+      <rect x="22" y="96" width="18" height="7" rx="3" fill="#2F7A6B" opacity="0.85" />
+      <rect x="22" y="109" width="62" height="5" rx="2.5" fill="#CFC9BC" />
+      <rect x="22" y="119" width="52" height="5" rx="2.5" fill="#DFDBD2" />
+      <rect x="22" y="131" width="62" height="32" rx="6" fill="#EFEDE7" stroke="#DEDAD0" stroke-width="0.8" />
+      <path d="M 30 155 Q 48 135 74 153" fill="none" stroke="#2F7A6B" stroke-width="1.6" />
+      <rect x="22" y="174" width="18" height="7" rx="3" fill="#C98A1E" opacity="0.85" />
+      <rect x="22" y="187" width="58" height="5" rx="2.5" fill="#CFC9BC" />
+      <rect x="22" y="197" width="46" height="5" rx="2.5" fill="#DFDBD2" />
+
+      <!-- Right column miniature questions -->
+      <rect x="103" y="96" width="18" height="7" rx="3" fill="#2F7A6B" opacity="0.85" />
+      <rect x="103" y="109" width="60" height="5" rx="2.5" fill="#CFC9BC" />
+      <rect x="103" y="119" width="50" height="5" rx="2.5" fill="#DFDBD2" />
+      <rect x="103" y="129" width="56" height="5" rx="2.5" fill="#DFDBD2" />
+      <text x="22" y="234" font-family="'Inter', -apple-system, sans-serif" font-size="8.5" font-weight="600" fill="#7C838E">ÖSYM 2-Sütun · PDF</text>
+    </g>
+
+    <!-- Front Hero Card: Questmark Swipe Tekrar Kartı (lifted cleanly above bottom pill) -->
+    <g transform="translate(730 52) rotate(2.2)" filter="url(#shadow-card)">
+      <rect width="242" height="322" rx="20" fill="#FFFFFF" stroke="#E5E1D8" stroke-width="1" />
+
+      <!-- Card Top Tags -->
+      <rect x="18" y="17" width="98" height="24" rx="12" fill="#DCEDE8" />
+      <text x="67" y="32.5" text-anchor="middle" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="10.5" font-weight="700" fill="#1F5B4E">AYT Matematik</text>
+
+      <rect x="122" y="17" width="76" height="24" rx="12" fill="#F6EAD2" />
+      <text x="160" y="32.5" text-anchor="middle" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="10.5" font-weight="700" fill="#8C5C0A">Kör Nokta</text>
+
+      <text x="224" y="33" text-anchor="end" font-family="'Inter', -apple-system, sans-serif" font-size="11" font-weight="700" fill="#7C838E">14g</text>
+
+      <!-- Clean Scanned Question Diagram Frame -->
+      <rect x="18" y="52" width="206" height="122" rx="12" fill="#F6F5F1" stroke="#E6E3DB" stroke-width="1" />
+      <!-- Coordinate axes -->
+      <g stroke="#CFC9BC" stroke-width="1">
+        <line x1="56" y1="66" x2="56" y2="160" />
+        <line x1="34" y1="144" x2="208" y2="144" />
+      </g>
+      <path d="M 53 71 L 56 65 L 59 71" fill="none" stroke="#8A8F98" stroke-width="1.2" stroke-linecap="round" />
+      <path d="M 203 141 L 209 144 L 203 147" fill="none" stroke="#8A8F98" stroke-width="1.2" stroke-linecap="round" />
+
+      <!-- Smooth Parabola f(x) + Mathematically Exact Tangent at (127.94, 99.60) -->
+      <path d="M 46 154 Q 112 52 194 140" fill="none" stroke="#2F7A6B" stroke-width="2.6" stroke-linecap="round" />
+      <line x1="78" y1="94.15" x2="184" y2="105.70" stroke="#C98A1E" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" />
+      <line x1="127.94" y1="99.60" x2="127.94" y2="144" stroke="#C98A1E" stroke-width="1.1" stroke-dasharray="2.5 2.5" opacity="0.7" />
+      <circle cx="127.94" cy="99.60" r="5" fill="#C98A1E" stroke="#FFFFFF" stroke-width="2" />
+      <text x="150" y="84" font-family="'Georgia', serif" font-style="italic" font-size="12" font-weight="700" fill="#2F7A6B">f(x)</text>
+      <text x="128" y="158" text-anchor="middle" font-family="'Inter', sans-serif" font-size="10" font-weight="600" fill="#4E5561">x₀ = 2</text>
+
+      <!-- Question Title & Golden Rule Hint -->
+      <text x="18" y="196" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="13.5" font-weight="700" fill="#1E2227">Türev · Teğet Denklemi</text>
+      <text x="18" y="214" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="11" font-weight="500" fill="#4E5561">Altın Kural: f'(x₀) eğimi verir.</text>
+
+      <!-- ÖSYM A-E Quick Choice Row -->
+      <g transform="translate(18 230)" font-family="'Inter', -apple-system, sans-serif" font-size="12" font-weight="700">
+        <circle cx="17" cy="17" r="16" fill="#F6F5F1" stroke="#DEDAD0" stroke-width="1.2" />
+        <text x="17" y="21.5" text-anchor="middle" fill="#4E5561">A</text>
+
+        <circle cx="59.5" cy="17" r="16" fill="#F6F5F1" stroke="#DEDAD0" stroke-width="1.2" />
+        <text x="59.5" y="21.5" text-anchor="middle" fill="#4E5561">B</text>
+
+        <circle cx="102" cy="17" r="16" fill="#2F7A6B" />
+        <text x="102" y="21.5" text-anchor="middle" fill="#FFFFFF">C</text>
+
+        <circle cx="144.5" cy="17" r="16" fill="#F6F5F1" stroke="#DEDAD0" stroke-width="1.2" />
+        <text x="144.5" y="21.5" text-anchor="middle" fill="#4E5561">D</text>
+
+        <circle cx="187" cy="17" r="16" fill="#F6F5F1" stroke="#DEDAD0" stroke-width="1.2" />
+        <text x="187" y="21.5" text-anchor="middle" fill="#4E5561">E</text>
+      </g>
+
+      <!-- Bottom Swipe Footer -->
+      <line x1="18" y1="280" x2="224" y2="280" stroke="#EFEDE7" stroke-width="1.2" />
+      <text x="18" y="303" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="11.5" font-weight="700" fill="#CC5546">← Tekrar Et</text>
+      <text x="224" y="303" text-anchor="end" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="11.5" font-weight="700" fill="#2F7A6B">Kavradım →</text>
+    </g>
+
+    <!-- Bottom Studio Metric Bar (sits cleanly beneath cards inside emerald stage — ZERO overlap!) -->
+    <g transform="translate(604 398)" filter="url(#shadow-pill)">
+      <rect width="370" height="54" rx="14" fill="#FFFFFF" />
+      <!-- Mini Amber Ribbon Icon -->
+      <rect x="11" y="10" width="34" height="34" rx="9" fill="#F6EAD2" />
+      <path d="M 22.5 18 L 33.5 18 L 33.5 36 L 28 31.5 L 22.5 36 Z" fill="#C98A1E" />
+      <text x="55" y="25.5" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="12.5" font-weight="700" fill="#1E2227">FSRS · %94 Kalıcılık</text>
+      <text x="55" y="41" font-family="'Inter', -apple-system, 'Noto Sans', sans-serif" font-size="10.5" font-weight="500" fill="#4E5561">23 YKS Dersi · Altın Kurallar · Optik Formlu PDF</text>
+    </g>
+  </g>
+</svg>

@@ -1,4 +1,5 @@
 import { getBlob } from '../core/db/blobs';
+import { db } from '../core/db/db';
 import { Denemeler } from '../core/db/repos';
 import type { BookConfig, Question } from '../core/types';
 import type { FontBytes } from './fonts';
@@ -209,15 +210,37 @@ export async function generateBookPdf(
   const tonerSaver = Boolean(options.tonerSaver);
   const maxSide = config.columns === 2 ? 1100 : 1650;
 
-  // 1. Collect all referenced blob IDs
+  // 1. Collect all referenced blob IDs + AI takeaways for golden rules
   const denemeler = await Denemeler.list();
   const denemeNames = new Map(denemeler.map((d) => [d.id, d.name]));
 
+  const aiTakeawayByQ = new Map<string, string>();
+  try {
+    const aiPacks = await db.aiCache.toArray();
+    const newestByQ = new Map<string, { createdAt: number; takeaway: string }>();
+    for (const pack of aiPacks) {
+      const takeaway = pack.takeaway?.trim();
+      if (!takeaway) continue;
+      const prev = newestByQ.get(pack.questionId);
+      if (!prev || pack.createdAt > prev.createdAt) {
+        newestByQ.set(pack.questionId, { createdAt: pack.createdAt, takeaway });
+      }
+    }
+    for (const [qid, entry] of newestByQ.entries()) {
+      aiTakeawayByQ.set(qid, entry.takeaway);
+    }
+  } catch {
+    // Graceful fallback if aiCache store unavailable
+  }
+
+  const isPocketRules = config.presetKind === 'pocket_rules';
   const blobIds = new Set<string>();
-  for (const q of questions) {
-    for (const id of q.imageIds) blobIds.add(id);
-    if (config.solutions !== 'none') {
-      for (const id of q.solutionImageIds) blobIds.add(id);
+  if (!isPocketRules) {
+    for (const q of questions) {
+      for (const id of q.imageIds) blobIds.add(id);
+      if (config.solutions !== 'none') {
+        for (const id of q.solutionImageIds) blobIds.add(id);
+      }
     }
   }
 
@@ -242,12 +265,16 @@ export async function generateBookPdf(
     }
     onProgress?.({ phase: 'images', done: i + 1, total: totalBlobs });
   }
+  if (blobIdList.length === 0) {
+    onProgress?.({ phase: 'images', done: 1, total: 1 });
+  }
 
   const items: LayoutQuestionInput[] = questions.map((q) => ({
     question: q,
     imageDims: q.imageIds.map((id) => dimMap.get(id) ?? { width: 840, height: 520 }),
     solutionDims: q.solutionImageIds.map((id) => dimMap.get(id) ?? { width: 840, height: 420 }),
     denemeName: q.denemeId ? (denemeNames.get(q.denemeId) ?? null) : null,
+    aiTakeaway: aiTakeawayByQ.get(q.id) ?? null,
   }));
 
   const { loadNotoSansFonts } = await import('./fonts');

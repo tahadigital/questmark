@@ -1,4 +1,5 @@
 import { toast } from '../events';
+import { filesFromIncomingShareEvent } from '../incomingShare';
 import type { PlatformAdapter } from './index';
 
 export function createWebPlatform(kind: PlatformAdapter['kind'] = 'web'): PlatformAdapter {
@@ -159,6 +160,18 @@ export function createWebPlatform(kind: PlatformAdapter['kind'] = 'web'): Platfo
 
     exitApp(): void {
       // No-op on web browser
+    },
+
+    onIncomingShare(cb: (files: File[]) => void): () => void {
+      if (typeof window === 'undefined') return () => {};
+      const listener = (event: Event) => {
+        const files = filesFromIncomingShareEvent(event);
+        if (files.length > 0) {
+          cb(files);
+        }
+      };
+      window.addEventListener('qm-incoming-share', listener);
+      return () => window.removeEventListener('qm-incoming-share', listener);
     },
   };
 }

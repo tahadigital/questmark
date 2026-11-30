@@ -28,6 +28,7 @@ export interface QuestionMeta {
   correctAnswer: Choice | null;
   userAnswer: Choice | null;
   note: string;
+  goldenRule?: string;
   tags: string[];
   difficulty: Question['difficulty'];
 }
@@ -46,6 +47,7 @@ export const DEFAULT_META: QuestionMeta = {
   correctAnswer: null,
   userAnswer: null,
   note: '',
+  goldenRule: '',
   tags: [],
   difficulty: null,
 };
@@ -152,6 +154,7 @@ export function advanceStickyMeta(current: QuestionMeta, count = 1): QuestionMet
     correctAnswer: null,
     userAnswer: null,
     note: '',
+    goldenRule: '',
     tags: [],
     difficulty: null,
   };
@@ -594,6 +597,24 @@ export function MetaForm({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 6b. Optional 1-line Altın Kural input (v2.0) */}
+      {!compact && !batch && (
+        <div className="qm-field">
+          <label htmlFor="qm-golden-rule-input" className="qm-field-label">
+            Altın Kural (İsteğe Bağlı)
+          </label>
+          <input
+            id="qm-golden-rule-input"
+            type="text"
+            className="qm-input"
+            value={value.goldenRule ?? ''}
+            onChange={(e) => onChange({ ...value, goldenRule: e.target.value })}
+            placeholder="Tek satırlık kilit formül veya tuzak notu..."
+            data-testid="capture-golden-rule-input"
+          />
         </div>
       )}
 

@@ -4,6 +4,7 @@ export type QmEvents = {
   'question:saved': { id: string; isNew: boolean };
   'review:logged': { questionId: string; logId: string; isBlindSpot: boolean; caught: boolean };
   'session:ended': { sessionId: string };
+  'miniExam:saved': { id: string };
   'archive:imported': { mode: 'merge' | 'replace'; counts: Record<string, number> };
   'settings:changed': { keys: (keyof Settings)[] };
   toast: {

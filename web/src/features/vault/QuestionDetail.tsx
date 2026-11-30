@@ -2,7 +2,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { SocraticPanel, type SocraticResult } from '../../ai/ui/SocraticPanel';
 import { goBack, navigate } from '../../app/router';
-import { putBlob, useBlobUrl } from '../../core/db/blobs';
+import {
+  deleteBlobIfUnreferenced,
+  getBlob,
+  putAudioBlob,
+  putBlob,
+  useBlobUrl,
+} from '../../core/db/blobs';
+import { db } from '../../core/db/db';
 import { encodeDeckOptions } from '../../core/db/query';
 import { Denemeler, ErrorLog, Questions, Reviews } from '../../core/db/repos';
 import { toast } from '../../core/events';
@@ -38,8 +45,10 @@ import {
   Select,
   TextArea,
   TextField,
+  VoiceNoteControl,
 } from '../../ui';
 import { isBlindSpotEligible, isLeechQuestion } from './analytics';
+import { renderShareableQuestionCard, shareCardFilename } from './shareCard';
 
 const SRS_STATE_LABELS: Record<0 | 1 | 2 | 3, string> = {
   0: 'Yeni',
@@ -133,6 +142,9 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
   const [dimPaper, setDimPaper] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteDirty, setNoteDirty] = useState(false);
+  const [goldenRuleDraft, setGoldenRuleDraft] = useState('');
+  const [goldenRuleDirty, setGoldenRuleDirty] = useState(false);
+  const [sharingCard, setSharingCard] = useState(false);
   const [tagInput, setTagInput] = useState('');
   const [editOpen, setEditOpen] = useState(false);
   const [socraticOpen, setSocraticOpen] = useState(false);
@@ -156,6 +168,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     setActiveImgIdx(0);
     setZoomLevel(1);
     setNoteDirty(false);
+    setGoldenRuleDirty(false);
   }, [questionId]);
 
   useEffect(() => {
@@ -163,6 +176,12 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
       setNoteDraft(question.note);
     }
   }, [question, noteDirty]);
+
+  useEffect(() => {
+    if (question && !goldenRuleDirty) {
+      setGoldenRuleDraft(question.goldenRule ?? '');
+    }
+  }, [question, goldenRuleDirty]);
 
   const activeBlobId = question?.imageIds[activeImgIdx] ?? question?.imageIds[0] ?? null;
   const activeImgUrl = useBlobUrl(activeBlobId);
@@ -204,6 +223,75 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     await Questions.update(question.id, { note: noteDraft });
     setNoteDirty(false);
     toast('Not kaydedildi', 'success');
+  };
+
+  const handleSaveGoldenRule = async () => {
+    if (!question) return;
+    const trimmed = goldenRuleDraft.trim();
+    await Questions.update(question.id, { goldenRule: trimmed });
+    setGoldenRuleDraft(trimmed);
+    setGoldenRuleDirty(false);
+    toast(trimmed ? 'Altın kural kaydedildi' : 'Altın kural temizlendi', 'success');
+  };
+
+  const handleSaveAudio = async (blob: Blob) => {
+    if (!question) return;
+    const stored = await putAudioBlob(blob);
+    const prevId = question.audioNoteId;
+    await Questions.update(question.id, { audioNoteId: stored.id });
+    if (prevId && prevId !== stored.id) {
+      await deleteBlobIfUnreferenced(prevId);
+    }
+    toast('Sesli çözüm notu kaydedildi', 'success');
+  };
+
+  const handleDeleteAudio = async () => {
+    if (!question) return;
+    const prevId = question.audioNoteId;
+    await Questions.update(question.id, { audioNoteId: null });
+    if (prevId) {
+      await deleteBlobIfUnreferenced(prevId);
+    }
+    toast('Sesli çözüm notu silindi', 'info');
+  };
+
+  const handleShareQuestionCard = async () => {
+    if (!question) return;
+    setSharingCard(true);
+    try {
+      const imgRec = activeBlobId ? await getBlob(activeBlobId) : undefined;
+      const aiPacks = await db.aiCache
+        .where('questionId')
+        .equals(question.id)
+        .toArray()
+        .catch(() => []);
+      const bestTakeaway =
+        aiPacks
+          .filter((p) => p.takeaway?.trim())
+          .sort((a, b) => b.createdAt - a.createdAt)[0]?.takeaway ?? null;
+      const theme =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-theme') === 'dark'
+          ? 'dark'
+          : 'light';
+      const denemeMatch = question.denemeId
+        ? (denemeler.find((d) => d.id === question.denemeId)?.name ?? null)
+        : null;
+      const pngBlob = await renderShareableQuestionCard(question, imgRec?.data ?? null, {
+        theme,
+        denemeName: denemeMatch,
+        aiTakeaway: bestTakeaway,
+      });
+      const filename = shareCardFilename(question);
+      await platform.shareFile(filename, pngBlob, 'image/png');
+    } catch (err) {
+      toast(
+        `Soru kartı paylaşılamadı: ${err instanceof Error ? err.message : String(err)}`,
+        'error',
+      );
+    } finally {
+      setSharingCard(false);
+    }
   };
 
   const handleSetCorrectAnswer = async (choice: Choice | null) => {
@@ -456,6 +544,16 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
         >
           AI Rehber
         </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="share"
+          loading={sharingCard}
+          onClick={() => void handleShareQuestionCard()}
+          data-testid="share-question-card-btn"
+        >
+          Soru Kartı PNG Paylaş
+        </Button>
         <Button variant="secondary" size="sm" icon="edit" onClick={openEditModal}>
           Düzenle
         </Button>
@@ -588,6 +686,64 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
             </div>
           )}
         </div>
+      </Card>
+
+      {/* Altın Kural (Editable Golden Rule Card) */}
+      <Card className="qm-golden-rule-card">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          <div className="qm-section-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Icon name="award" size={16} style={{ color: 'var(--accent)' }} />
+              <h3 className="qm-section-title">Altın Kural</h3>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => navigate('#/vault/rules')}>
+              Defteri Aç
+            </Button>
+          </div>
+          <TextArea
+            aria-label="Altın Kural"
+            value={goldenRuleDraft}
+            onChange={(e) => {
+              setGoldenRuleDraft(e.target.value);
+              setGoldenRuleDirty(true);
+            }}
+            placeholder="Bu sorudan çıkardığın 1–2 cümlelik kritik kural, formül veya tuzak uyarısı..."
+            rows={2}
+            data-testid="question-golden-rule-input"
+          />
+          {goldenRuleDirty && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setGoldenRuleDraft(question.goldenRule ?? '');
+                  setGoldenRuleDirty(false);
+                }}
+              >
+                Vazgeç
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon="check"
+                onClick={() => void handleSaveGoldenRule()}
+                data-testid="question-golden-rule-save"
+              >
+                Altın Kuralı Kaydet
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Feynman Voice Note Control */}
+      <Card>
+        <VoiceNoteControl
+          blobId={question.audioNoteId}
+          onSaveAudio={handleSaveAudio}
+          onDeleteAudio={handleDeleteAudio}
+        />
       </Card>
 
       {/* Notes & Tags */}

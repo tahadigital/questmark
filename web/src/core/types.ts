@@ -1,10 +1,11 @@
 // ============================================================================
-// Questmark Frozen Code Contracts (ARCHITECTURE.md §4, §9.1, §10.1, §14)
-// Changes only via @architect -> foundation.
+// Questmark Frozen Code Contracts v2.0 (ARCHITECTURE.md §4 + V2_PLAN.md)
+// Changes only via @v2-core / @architect.
 // ============================================================================
 
 // ===== Enums (string unions; Turkish labels live in core/taxonomy/labels.ts) =====
 export type Exam = 'TYT' | 'AYT' | 'YDT';
+export type MiniExamType = Exam | 'MIXED';
 
 export type Intent = 'yanlis' | 'guzel_cozum' | 'kalip_tuzak' | 'sevdim';
 // labels: Yanlış | Güzel Çözüm | Kalıp/Tuzak | Sadece Sevdim
@@ -19,6 +20,7 @@ export type SwipeDir = 'right' | 'left' | 'up' | 'down';
 export type Stage1Outcome = 'solved' | 'stuck' | 'bookmark' | 'skip'; // right|left|up|down
 export type Priority = 'acil' | 'yuksek' | 'normal' | 'dusuk';
 export type Choice = 'A' | 'B' | 'C' | 'D' | 'E';
+export type AnswerChoice = Choice;
 export type Flag = 0 | 1; // IndexedDB cannot index booleans
 export type FsrsRating = 1 | 2 | 3 | 4; // Again | Hard | Good | Easy
 
@@ -59,11 +61,12 @@ export interface Question {
   source: string | null; // publisher / book name (free text, presets in publishers.ts)
   imageIds: string[]; // question image blob ids (>= 1)
   solutionImageIds: string[]; // teacher/answer-key solution photo(s) + scratchpad exports
-  audioNoteId: string | null; // hook for Tier-2 voice memo (blob kind 'audio'); UI not in v1
+  audioNoteId: string | null; // Feynman voice memo (blob kind 'audio')
   correctAnswer: Choice | null;
   userAnswer: Choice | null;
   note: string; // free note (markdown-lite)
   aiNote: string; // appended by Socratic flow ("Neden takıldım?" + summary)
+  goldenRule?: string; // "Altın Kural" 1-2 line formula / trap rule for Altın Kurallar & Cep Özet PDF
   tags: string[];
   errorTypes: ErrorType[]; // union of all logged error types (most recent first)
   difficulty: 1 | 2 | 3 | 4 | 5 | null; // user-perceived
@@ -203,6 +206,35 @@ export interface Session {
   stats: SessionStats;
 }
 
+// ===== ÖSYM Mini Deneme Simülasyonu (v2.0, DB table `miniExams`) =====
+export interface MiniExamRecord {
+  id: string;
+  title: string;
+  examType: MiniExamType;
+  questionIds: string[];
+  choices: Record<string, AnswerChoice | null>; // keyed by questionId
+  timeLimitSec: number;
+  elapsedSec: number;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  net: number; // ÖSYM 4 yanlış 1 doğru götürür: correctCount - wrongCount / 4
+  wrongQuestionIds: string[];
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+export type NewMiniExamInput = Omit<
+  MiniExamRecord,
+  'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+> & {
+  id?: string;
+  createdAt?: number;
+  updatedAt?: number;
+  deletedAt?: number | null;
+};
+
 // ===== Filtering (shared by Review setup, Vault, Books picker) =====
 export type DeckMode = 'standard' | 'due' | 'blindspot' | 'last48' | 'deneme' | 'cram' | 'leech';
 // leech = Kronik Hatalar (lapses >= 4 or >= 3 stuck outcomes)
@@ -266,9 +298,13 @@ export interface Settings {
   lastBackupAt: number | null;
   backupReminderDays: number; // default 7
   deviceName: string;
+  // v2.0 Curriculum Mastery & Smart Study Plan targets (backwards-compatible optional)
+  targetTytNet?: number; // 0..120, default 85
+  targetAytNet?: number; // 0..80, default 55
+  dailyStudyMinutes?: number; // 15..600, default 90
 }
 
-// ===== Books (§9.1 + §14 A14) =====
+// ===== Books (§9.1 + §14 A14 + v2.0) =====
 export interface BookConfig {
   title: string;
   subtitle: string;
@@ -290,6 +326,10 @@ export interface BookConfig {
   pageNumbers: boolean;
   header: boolean;
   paper: 'A4' | 'A5';
+  // v2.0 Book Studio extensions (backwards-compatible optional)
+  includeOpticForm?: boolean; // printable ÖSYM A-E bubble sheet page
+  includeGoldenRulesAppendix?: boolean; // printable Altın Kurallar appendix
+  presetKind?: 'standard' | 'pocket_rules'; // ultra-compact Son 48 Saat Cep Özet PDF
 }
 
 export interface Book {
@@ -304,20 +344,30 @@ export interface Book {
   pageCount: number | null;
 }
 
-// ===== Archive (§10.1) =====
+// ===== Archive (§10.1 + v2.0) =====
 export interface QmarkManifest {
   format: 'questmark-archive';
   formatVersion: 1;
-  schemaVersion: number; // Dexie version
+  schemaVersion: number; // Dexie version (1 or 2)
   appVersion: string;
   createdAt: string; // ISO
   deviceId: string;
   deviceName: string;
   platform: 'web' | 'android' | 'desktop';
   counts: Record<
-    'questions' | 'denemeler' | 'reviewLogs' | 'errorLog' | 'books' | 'scanDocs' | 'sessions' | 'aiCache' | 'blobs',
+    | 'questions'
+    | 'denemeler'
+    | 'reviewLogs'
+    | 'errorLog'
+    | 'books'
+    | 'scanDocs'
+    | 'sessions'
+    | 'aiCache'
+    | 'blobs',
     number
-  >;
+  > & {
+    miniExams?: number;
+  };
   blobs: {
     id: string;
     sha256: string;
@@ -334,8 +384,24 @@ export interface QmarkManifest {
     scanRaw: boolean;
     aiCache: boolean;
     apiKeys: boolean;
+    audioNotes?: boolean;
+    miniExams?: boolean;
   };
   checksums: Record<string, string>; // sha256 of each data/*.json
+}
+
+export interface QmarkTables {
+  questions: Question[];
+  denemeler: Deneme[];
+  reviewLogs: ReviewLog[];
+  errorLog: ErrorLogEntry[];
+  books: Book[];
+  scanDocs: ScanDoc[];
+  sessions: Session[];
+  aiCache: AiHintPack[];
+  miniExams?: MiniExamRecord[];
+  settings: Partial<Settings> | null;
+  customTopics?: Topic[];
 }
 
 // ===== Taxonomy (§4.5) =====

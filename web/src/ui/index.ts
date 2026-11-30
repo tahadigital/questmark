@@ -1,4 +1,14 @@
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
+export {
+  BRAND_RING_PATH,
+  BRAND_TAIL_PATH,
+  BRAND_VIEWBOX,
+  BrandMark,
+  BrandWordmark,
+  type BrandMarkProps,
+  type BrandMarkVariant,
+  type BrandWordmarkProps,
+} from './BrandMark';
 export { Button, type ButtonProps } from './Button';
 export { Card, type CardProps } from './Card';
 export { Chip, type ChipProps, type ChipTone } from './Chip';
@@ -18,3 +28,14 @@ export { Switch, type SwitchProps } from './Switch';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { TextArea, TextField, type TextAreaProps, type TextFieldProps } from './TextField';
 export { ToastHost } from './Toast';
+export {
+  formatAudioSeconds,
+  isVoiceRecordingSupported,
+  pickSupportedAudioMime,
+  VoiceNoteControl,
+  VoicePlayer,
+  VoiceRecorder,
+  type VoiceNoteControlProps,
+  type VoicePlayerProps,
+  type VoiceRecorderProps,
+} from './VoiceNote';

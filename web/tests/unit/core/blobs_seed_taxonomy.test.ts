@@ -18,6 +18,7 @@ describe('Blobs sha256 dedupe, Taxonomy & Demo Seed/Clear', () => {
       db.scanDocs.clear(),
       db.books.clear(),
       db.errorLog.clear(),
+      db.miniExams.clear(),
       db.kv.clear(),
     ]);
     setCustomTopicsCache([]);

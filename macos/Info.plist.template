@@ -21,13 +21,15 @@
     <key>CFBundleShortVersionString</key>
     <string>__VERSION__</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSCameraUsageDescription</key>
     <string>Questmark soru fotoğrafı eklemek veya belge taramak için kameraya erişebilir.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Questmark Feynman sesli çözüm notları kaydetmek için mikrofona erişebilir.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSAppTransportSecurity</key>

@@ -41,14 +41,15 @@ function platformLabel(kind: 'web' | 'android' | 'desktop'): string {
 export function BackupSection(): JSX.Element {
   const settings = useSettings();
   const stats = useLiveQuery(async () => {
-    const [questions, denemeler, blobs, books] = await Promise.all([
+    const [questions, denemeler, miniExams, blobs, books] = await Promise.all([
       db.questions.filter((q) => q.deletedAt === null).count(),
       db.denemeler.filter((d) => d.deletedAt === null).count(),
+      db.miniExams.filter((m) => m.deletedAt === null).count(),
       db.blobs.count(),
       db.books.filter((b) => b.deletedAt === null).count(),
     ]);
-    return { questions, denemeler, blobs, books };
-  }, []) ?? { questions: 0, denemeler: 0, blobs: 0, books: 0 };
+    return { questions, denemeler, miniExams, blobs, books };
+  }, []) ?? { questions: 0, denemeler: 0, miniExams: 0, blobs: 0, books: 0 };
 
   const [preset, setPreset] = useState<ExportPreset>('full');
   const [busy, setBusy] = useState(false);
@@ -328,6 +329,12 @@ export function BackupSection(): JSX.Element {
               </div>
             </div>
             <div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Mini Deneme</div>
+              <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
+                {stats.miniExams}
+              </div>
+            </div>
+            <div>
               <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Kitaplar</div>
               <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
                 {stats.books}
@@ -357,11 +364,11 @@ export function BackupSection(): JSX.Element {
             />
             <span className="qm-field-hint">
               {preset === 'full' &&
-                'Tüm sorular, denemeler, FSRS tekrar geçmişi, kitap PDF’leri ve tarama sayfaları.'}
+                'Tüm sorular, denemeler, mini denemeler, FSRS tekrar geçmişi, sesli notlar, kitap PDF’leri ve tarama sayfaları.'}
               {preset === 'questions_only' &&
-                'Yalnızca soru kartları, denemeler ve soru/çözüm görselleri (en küçük boyut).'}
+                'Yalnızca soru kartları, denemeler, soru/çözüm görselleri ve sesli çözüm notları (en küçük boyut).'}
               {preset === 'compact' &&
-                'Tüm kayıtlar ve tekrar geçmişi dahil; büyük kitap PDF’leri ve ham taramalar hariç.'}
+                'Tüm kayıtlar, mini denemeler, tekrar geçmişi ve sesli notlar dahil; büyük kitap PDF’leri ve ham taramalar hariç.'}
             </span>
           </div>
 
@@ -609,9 +616,9 @@ export function BackupSection(): JSX.Element {
               {[
                 ['Soru', parsed.preview.counts.questions],
                 ['Deneme', parsed.preview.counts.denemeler],
+                ['Mini Deneme', parsed.preview.counts.miniExams ?? 0],
                 ['Tekrar', parsed.preview.counts.reviewLogs],
                 ['Kitap', parsed.preview.counts.books],
-                ['Tarama', parsed.preview.counts.scanDocs],
                 ['Medya', parsed.preview.counts.blobs],
               ].map(([label, count]) => (
                 <div

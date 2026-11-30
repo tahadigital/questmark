@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { navigate } from '../../app/router';
 import { db } from '../../core/db/db';
 import { countActiveFilters, encodeDeckOptions, queryQuestions } from '../../core/db/query';
-import { Denemeler } from '../../core/db/repos';
+import { Denemeler, MiniExams } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { useSettings } from '../../core/settings';
 import type { DeckFilter, DeckOptions } from '../../core/types';
@@ -20,6 +20,7 @@ import {
   Switch,
 } from '../../ui';
 import { HomeHeader } from './HomeHeader';
+import { MINI_EXAM_TYPE_LABELS } from './miniExam';
 import { computeSmartPresets } from './presets';
 import { computeActivitySummary } from './StreakHeatmap';
 import './review.css';
@@ -42,6 +43,8 @@ export function ReviewSetupScreen(): JSX.Element {
     ) ?? [];
   const denemeler = useLiveQuery(() => Denemeler.list(), [], []) ?? [];
   const reviewLogs = useLiveQuery(() => db.reviewLogs.toArray(), [], []) ?? [];
+  const latestMiniExams = useLiveQuery(() => MiniExams.listRecent(1), [], []) ?? [];
+  const latestMiniExam = latestMiniExams[0] ?? null;
 
   const [filterOpen, setFilterOpen] = useState(false);
   const [customFilter, setCustomFilter] = useState<DeckFilter>({});
@@ -163,6 +166,39 @@ export function ReviewSetupScreen(): JSX.Element {
                 );
               })}
             </div>
+          </section>
+
+          {/* ÖSYM Mini Deneme Spotlight Card */}
+          <section className="qm-review-section" aria-label="ÖSYM Mini Deneme">
+            <Card className="qm-miniexam-spotlight" data-testid="mini-exam-entry-card">
+              <div className="qm-miniexam-spotlight-left">
+                <span className="qm-miniexam-spotlight-icon">
+                  <Icon name="clipboard" size={22} />
+                </span>
+                <div className="qm-miniexam-spotlight-copy">
+                  <div className="qm-miniexam-spotlight-title-row">
+                    <h2 className="qm-miniexam-spotlight-title">ÖSYM Mini Deneme</h2>
+                    {latestMiniExam && (
+                      <Badge tone="primary" className="tabular">
+                        Son: {latestMiniExam.net.toFixed(2)} net ({MINI_EXAM_TYPE_LABELS[latestMiniExam.examType]})
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="qm-miniexam-spotlight-desc">
+                    Kendi hatalarından süreli mini deneme kur, optik formda çöz ve 4 yanlış 1 doğru netini ölç.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                size="md"
+                icon="play"
+                onClick={() => navigate('#/review/exam')}
+                data-testid="open-mini-exam-btn"
+              >
+                Mini Deneme Başlat
+              </Button>
+            </Card>
           </section>
 
           {/* Custom Deck & Session Options */}

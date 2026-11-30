@@ -1,5 +1,21 @@
 export { AnswerStrip, type AnswerStripProps } from './AnswerStrip';
 export { HomeHeader, type HomeHeaderProps } from './HomeHeader';
+export {
+  buildMiniExamTitle,
+  defaultTimeLimitSec,
+  formatExamClock,
+  formatExamDurationTr,
+  MINI_EXAM_SECONDS_PER_QUESTION,
+  MINI_EXAM_TYPE_LABELS,
+  miniExamWeaknessScore,
+  scoreMiniExam,
+  selectMiniExamQuestions,
+  type MiniExamScoreItem,
+  type MiniExamScoreResult,
+  type MiniExamSelectionOptions,
+  type MiniExamSubjectStat,
+} from './miniExam';
+export { MiniExamScreen, type MiniExamScreenProps } from './MiniExamScreen';
 export { computeSmartPresets, type SmartPresetItem } from './presets';
 export { PressureTimer, type PressureTimerProps } from './PressureTimer';
 export { ReviewSession, type ReviewSessionProps } from './ReviewSession';

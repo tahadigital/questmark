@@ -1021,3 +1021,829 @@
   justify-content: center;
   padding: var(--space-4) 0;
 }
+
+
+/* ============================================================================
+   v2.0 Vault Extensions — Altın Kurallar, Müfredat Hakimiyet Haritası,
+   7 Günlük Akıllı Çalışma Planı & QuestionDetail Golden Rule Card
+   ============================================================================ */
+
+/* Vault Screen v2 Quick-Nav Pills */
+.qm-vault-nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-vault-v2-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-vault-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.qm-vault-pill-link:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.qm-vault-pill-link.is-amber {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+}
+
+.qm-vault-pill-link.is-amber:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* QuestionDetail Golden Rule Card */
+.qm-golden-rule-card {
+  border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
+}
+
+/* ===== Altın Kurallar & Formül Defteri ===== */
+.qm-rules-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-rules-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
+}
+
+.qm-rules-hero-main {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-rules-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-rules-hero-desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.qm-rules-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.qm-rules-filters-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-rules-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.qm-rules-subject-select {
+  min-width: 190px;
+  flex: 0 1 240px;
+}
+
+.qm-rules-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-rules-filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.qm-rules-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.qm-rules-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-rules-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qm-rules-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qm-rules-group-title h2 {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-rules-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 780px) {
+  .qm-rules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qm-rule-card {
+  position: relative;
+  display: flex;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.qm-rule-card-accent {
+  width: 5px;
+  flex-shrink: 0;
+  background: var(--rule-accent, var(--accent));
+}
+
+.qm-rule-card-inner {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qm-rule-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qm-rule-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qm-rule-topic-pill {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-2);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qm-rule-quote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-2));
+  border-left: 3px solid var(--accent);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.qm-rule-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-rule-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.qm-rule-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.qm-rule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  min-width: 0;
+}
+
+.qm-rule-tag {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.qm-rule-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* ===== Müfredat Hakimiyet Haritası & 7 Günlük Akıllı Çalışma Planı ===== */
+.qm-cmap-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.qm-cmap-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.qm-target-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-target-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.qm-target-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-m);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-target-eyebrow svg {
+  color: var(--primary);
+}
+
+.qm-target-head-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.qm-target-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 680px) {
+  .qm-target-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qm-target-box {
+  padding: 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qm-target-box-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qm-target-exam-name {
+  font-size: var(--fs-s);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-target-deneme-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.qm-target-numbers {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.qm-target-current {
+  font-size: var(--fs-l);
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.qm-target-slash {
+  color: var(--text-3);
+}
+
+.qm-target-goal {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.qm-target-box-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* 7-Day Weekly Study Plan */
+.qm-plan-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 720px) {
+  .qm-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1140px) {
+  .qm-plan-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.qm-plan-day-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.qm-plan-day-card.is-today {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.qm-plan-day-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qm-plan-day-title {
+  font-size: var(--fs-s);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-plan-day-date {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+
+.qm-plan-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-plan-block {
+  padding: 10px 11px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left-width: 3.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qm-plan-block.is-weak_topic {
+  border-left-color: var(--danger);
+}
+
+.qm-plan-block.is-due_review {
+  border-left-color: var(--primary);
+}
+
+.qm-plan-block.is-blind_spot {
+  border-left-color: var(--violet);
+}
+
+.qm-plan-block.is-mini_exam {
+  border-left-color: var(--accent);
+}
+
+.qm-plan-block.is-subject_sweep {
+  border-left-color: var(--info);
+}
+
+.qm-plan-block-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qm-plan-block-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.qm-plan-block-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.qm-plan-block-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.qm-plan-block-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.qm-plan-block-min {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  background: var(--surface);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.qm-plan-block-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 23-Subject Curriculum Mastery Heatmap */
+.qm-cmap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.qm-cmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-cmap-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.qm-cmap-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.qm-cmap-swatch.is-mastered {
+  background: var(--success);
+}
+
+.qm-cmap-swatch.is-learning {
+  background: var(--accent);
+}
+
+.qm-cmap-swatch.is-weak {
+  background: var(--danger);
+}
+
+.qm-cmap-swatch.is-untouched {
+  background: var(--surface-3);
+  border-color: var(--border);
+}
+
+.qm-topic-drill-card {
+  margin-bottom: var(--space-3);
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary-soft) 35%, var(--surface));
+}
+
+.qm-topic-drill-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.qm-topic-drill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-cmap-subjects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.qm-cmap-subject-card {
+  overflow: hidden;
+}
+
+.qm-cmap-subject-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.qm-cmap-subject-head:hover {
+  background: var(--surface-2);
+}
+
+.qm-cmap-subject-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qm-cmap-subject-titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.qm-cmap-subject-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: var(--fs-s);
+  font-weight: 700;
+}
+
+.qm-cmap-exam-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+
+.qm-cmap-subject-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.qm-cmap-subject-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.qm-cmap-subject-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qm-cmap-pct {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+  min-width: 34px;
+  text-align: right;
+}
+
+.qm-cmap-mini-bar {
+  width: 64px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.qm-cmap-mini-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width var(--dur-2) var(--ease);
+}
+
+.qm-cmap-chevron {
+  display: inline-flex;
+  color: var(--text-3);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.qm-cmap-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.qm-cmap-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 6px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+
+.qm-topic-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
+}
+
+.qm-topic-cell:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-1);
+}
+
+.qm-topic-cell.is-selected {
+  box-shadow: 0 0 0 2px var(--primary);
+  border-color: var(--primary);
+}
+
+.qm-topic-cell.is-mastered {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+}
+
+.qm-topic-cell.is-learning {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.qm-topic-cell.is-weak {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+}
+
+.qm-topic-cell.is-untouched {
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.qm-topic-cell-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.qm-topic-cell-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}

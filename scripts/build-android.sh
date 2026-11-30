@@ -6,11 +6,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/env.sh"
 
 PREBUILT_WEB=""
+REFRESH_ICONS=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --prebuilt)
       PREBUILT_WEB="$2"
       shift 2
+      ;;
+    --refresh-icons)
+      REFRESH_ICONS=1
+      shift
       ;;
     *)
       echo "Unknown option: $1" >&2
@@ -25,9 +30,11 @@ ASSETS_WWW="$ANDROID_DIR/app/src/main/assets/www"
 
 mkdir -p "$DIST_DIR"
 
-if [[ ! -f "$QM_ROOT/web/public/icons/icon-1024.png" ]] || [[ ! -f "$ANDROID_DIR/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" ]]; then
-  echo "==> Generating Questmark icons..."
-  python3 "$QM_ROOT/scripts/generate-icons.py" --root "$QM_ROOT"
+if [[ "$REFRESH_ICONS" -eq 1 ]] \
+  || [[ ! -f "$ANDROID_DIR/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" ]] \
+  || [[ ! -f "$ANDROID_DIR/app/src/main/res/drawable/ic_launcher_monochrome.xml" ]]; then
+  echo "==> Generating Questmark Android adaptive icons & mipmaps..."
+  python3 "$QM_ROOT/scripts/generate-icons.py" --root "$QM_ROOT" --android-only
 fi
 
 if [[ -n "$PREBUILT_WEB" ]]; then
@@ -55,28 +62,55 @@ cp -R "$WEB_OUT" "$ASSETS_WWW"
 echo "==> Writing android/local.properties (read-only SDK reference)..."
 printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > "$ANDROID_DIR/local.properties"
 
-echo "==> Building Android Debug & Release APKs via Gradle..."
+if [[ -n "${QM_KEYSTORE_PATH:-}" ]]; then
+  echo "==> Release signing: custom keystore ($QM_KEYSTORE_PATH, alias=${QM_KEY_ALIAS:-unset})"
+else
+  echo "==> Release signing: local fallback (~/.android/debug.keystore)"
+fi
+
+echo "==> Building Android Debug APK, Release APK (R8), and Google Play AAB via Gradle..."
 (
   cd "$ANDROID_DIR"
-  ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
+  ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:bundleRelease
 )
 
 DEBUG_APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 RELEASE_APK="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"
+RELEASE_AAB="$ANDROID_DIR/app/build/outputs/bundle/release/app-release.aab"
 
 cp "$DEBUG_APK" "$DIST_DIR/Questmark-Android-debug.apk"
 cp "$RELEASE_APK" "$DIST_DIR/Questmark-Android.apk"
+cp "$RELEASE_AAB" "$DIST_DIR/Questmark-Android.aab"
 
 echo "==> Verifying APK manifests via apkanalyzer..."
 DEBUG_APP_ID="$(apkanalyzer manifest application-id "$DIST_DIR/Questmark-Android-debug.apk")"
 RELEASE_APP_ID="$(apkanalyzer manifest application-id "$DIST_DIR/Questmark-Android.apk")"
+RELEASE_VER_NAME="$(apkanalyzer manifest version-name "$DIST_DIR/Questmark-Android.apk")"
+RELEASE_VER_CODE="$(apkanalyzer manifest version-code "$DIST_DIR/Questmark-Android.apk")"
 
 echo "  Debug APK:   $DIST_DIR/Questmark-Android-debug.apk ($(du -h "$DIST_DIR/Questmark-Android-debug.apk" | awk '{print $1}')) [applicationId=$DEBUG_APP_ID]"
-echo "  Release APK: $DIST_DIR/Questmark-Android.apk ($(du -h "$DIST_DIR/Questmark-Android.apk" | awk '{print $1}')) [applicationId=$RELEASE_APP_ID]"
+echo "  Release APK: $DIST_DIR/Questmark-Android.apk ($(du -h "$DIST_DIR/Questmark-Android.apk" | awk '{print $1}')) [applicationId=$RELEASE_APP_ID, v${RELEASE_VER_NAME} (${RELEASE_VER_CODE})]"
+echo "  Release AAB: $DIST_DIR/Questmark-Android.aab ($(du -h "$DIST_DIR/Questmark-Android.aab" | awk '{print $1}'))"
 
 if [[ "$DEBUG_APP_ID" != "com.questmark.app" ]] || [[ "$RELEASE_APP_ID" != "com.questmark.app" ]]; then
   echo "ERROR: Unexpected applicationId!" >&2
   exit 1
 fi
 
-echo "==> Android build succeeded."
+APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+if [[ -n "$APKSIGNER" && -x "$APKSIGNER" ]]; then
+  echo "==> Verifying APK signatures via apksigner..."
+  "$APKSIGNER" verify --print-certs "$DIST_DIR/Questmark-Android.apk" | head -n 6
+  "$APKSIGNER" verify "$DIST_DIR/Questmark-Android-debug.apk"
+fi
+
+echo "==> Verifying Google Play AAB archive structure via jar..."
+AAB_LIST="$(jar tf "$DIST_DIR/Questmark-Android.aab")"
+for required in "BundleConfig.pb" "base/manifest/AndroidManifest.xml" "base/dex/classes.dex"; do
+  if ! printf '%s\n' "$AAB_LIST" | grep -qx "$required"; then
+    echo "ERROR: AAB missing required entry: $required" >&2
+    exit 1
+  fi
+done
+
+echo "==> Android v${RELEASE_VER_NAME} (${RELEASE_VER_CODE}) APK + Play Store AAB build succeeded."

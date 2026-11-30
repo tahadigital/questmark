@@ -177,8 +177,9 @@ final class LocalServer {
         }
 
         let mime = mimeType(for: fileURL.pathExtension.lowercased())
-        let cacheHeader = fileURL.lastPathComponent == "index.html"
-            ? "no-cache"
+        let noCacheNames: Set<String> = ["index.html", "sw.js", "registerSW.js", "manifest.webmanifest"]
+        let cacheHeader = noCacheNames.contains(fileURL.lastPathComponent)
+            ? "no-cache, no-store, must-revalidate"
             : "public, max-age=31536000"
 
         var header = "HTTP/1.1 200 OK\r\n"

@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from './Icon';
 
 export type ChipTone = 'neutral' | 'success' | 'danger' | 'warning' | 'info' | 'violet';
 
-export interface ChipProps {
+export interface ChipProps extends Omit<HTMLAttributes<HTMLElement>, 'onClick'> {
   selected?: boolean;
   tone?: ChipTone;
   onClick?: () => void;
@@ -21,6 +21,7 @@ export function Chip({
   disabled = false,
   className = '',
   children,
+  ...rest
 }: ChipProps) {
   const classes = [
     'qm-chip',
@@ -33,7 +34,7 @@ export function Chip({
 
   if (onRemove) {
     return (
-      <span className={classes}>
+      <span className={classes} {...rest}>
         <span onClick={onClick}>{children}</span>
         <button
           type="button"
@@ -55,6 +56,7 @@ export function Chip({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={selected}
+      {...rest}
     >
       {children}
     </button>

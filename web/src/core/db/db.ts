@@ -5,6 +5,7 @@ import type {
   Deneme,
   ErrorLogEntry,
   KvEntry,
+  MiniExamRecord,
   Question,
   ReviewLog,
   ScanDoc,
@@ -12,7 +13,7 @@ import type {
   StoredBlob,
 } from '../types';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export class QuestmarkDB extends Dexie {
   questions!: EntityTable<Question, 'id'>;
@@ -24,11 +25,13 @@ export class QuestmarkDB extends Dexie {
   errorLog!: EntityTable<ErrorLogEntry, 'id'>;
   aiCache!: EntityTable<AiHintPack, 'id'>;
   sessions!: EntityTable<Session, 'id'>;
+  miniExams!: EntityTable<MiniExamRecord, 'id'>;
   kv!: EntityTable<KvEntry, 'key'>;
 
   constructor(name = 'questmark-db') {
     super(name);
-    this.version(SCHEMA_VERSION).stores({
+    // v1.0 schema — kept intact so Dexie upgrades v1 databases seamlessly without data loss
+    this.version(1).stores({
       questions:
         'id, exam, subjectId, topicId, intent, denemeId, createdAt, updatedAt, srs.due, srs.state, bookmarked, favorite, archived, mastery.lastUnderstanding, mastery.blindSpotDueAt, *errorTypes, *tags, deletedAt',
       reviewLogs: 'id, questionId, sessionId, at, [questionId+at]',
@@ -40,6 +43,11 @@ export class QuestmarkDB extends Dexie {
       aiCache: 'id, questionId',
       sessions: 'id, startedAt',
       kv: 'key',
+    });
+
+    // v2.0 schema — adds `miniExams` table while preserving all v1 stores & rows untouched
+    this.version(2).stores({
+      miniExams: 'id, examType, createdAt, updatedAt, deletedAt',
     });
   }
 }

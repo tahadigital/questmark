@@ -157,8 +157,11 @@ export interface QuestmarkDbSnapshot {
     intent: string;
     denemeId: string | null;
     questionNo: number | null;
+    correctAnswer: string | null;
     note: string;
     aiNote: string;
+    goldenRule?: string;
+    audioNoteId: string | null;
     bookmarked: number;
     errorTypes: string[];
     deletedAt: number | null;
@@ -174,11 +177,28 @@ export interface QuestmarkDbSnapshot {
   reviewLogs: Array<{ id: string; questionId: string; outcome: string; isBlindSpot: number }>;
   errorLog: Array<{ id: string; questionId: string; errorType: string; note: string }>;
   books: Array<{ id: string; title: string; deletedAt: number | null }>;
+  miniExams: Array<{
+    id: string;
+    title: string;
+    examType: string;
+    questionIds: string[];
+    choices: Record<string, string | null>;
+    timeLimitSec: number;
+    elapsedSec: number;
+    correctCount: number;
+    wrongCount: number;
+    blankCount: number;
+    net: number;
+    wrongQuestionIds: string[];
+    createdAt: number;
+    deletedAt: number | null;
+  }>;
+  blobsMeta: Array<{ id: string; kind: string; mime: string; size: number }>;
   blobsCount: number;
 }
 
 /**
- * Reads live record counts & details straight from Questmark's IndexedDB ("QuestmarkDB").
+ * Reads live record counts & details straight from Questmark's IndexedDB ("questmark-db").
  */
 export async function readQuestmarkDb(page: Page): Promise<QuestmarkDbSnapshot> {
   return (await page.evaluate(async () => {
@@ -188,33 +208,66 @@ export async function readQuestmarkDb(page: Page): Promise<QuestmarkDbSnapshot> 
       openReq.onerror = () => reject(openReq.error);
     });
 
-    const readAll = <T>(storeName: string): Promise<T[]> =>
-      new Promise((resolve, reject) => {
+    const hasStore = (name: string) => db.objectStoreNames.contains(name);
+
+    const readAll = <T>(storeName: string): Promise<T[]> => {
+      if (!hasStore(storeName)) return Promise.resolve([]);
+      return new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readonly');
         const req = tx.objectStore(storeName).getAll();
         req.onsuccess = () => resolve(req.result as T[]);
         req.onerror = () => reject(req.error);
       });
+    };
 
-    const countStore = (storeName: string): Promise<number> =>
-      new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, 'readonly');
-        const req = tx.objectStore(storeName).count();
-        req.onsuccess = () => resolve(req.result);
+    const readBlobsMeta = (): Promise<Array<{ id: string; kind: string; mime: string; size: number }>> => {
+      if (!hasStore('blobs')) return Promise.resolve([]);
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('blobs', 'readonly');
+        const req = tx.objectStore('blobs').getAll();
+        req.onsuccess = () => {
+          const rows = req.result as Array<{
+            id: string;
+            kind: string;
+            mime: string;
+            size?: number;
+            data?: Blob;
+          }>;
+          resolve(
+            rows.map((r) => ({
+              id: r.id,
+              kind: r.kind,
+              mime: r.mime,
+              size: typeof r.size === 'number' ? r.size : (r.data?.size ?? 0),
+            })),
+          );
+        };
         req.onerror = () => reject(req.error);
       });
+    };
 
-    const [questions, denemeler, reviewLogs, errorLog, books, blobsCount] = await Promise.all([
-      readAll<Record<string, unknown>>('questions'),
-      readAll<Record<string, unknown>>('denemeler'),
-      readAll<Record<string, unknown>>('reviewLogs'),
-      readAll<Record<string, unknown>>('errorLog'),
-      readAll<Record<string, unknown>>('books'),
-      countStore('blobs'),
-    ]);
+    const [questions, denemeler, reviewLogs, errorLog, books, miniExams, blobsMeta] =
+      await Promise.all([
+        readAll<Record<string, unknown>>('questions'),
+        readAll<Record<string, unknown>>('denemeler'),
+        readAll<Record<string, unknown>>('reviewLogs'),
+        readAll<Record<string, unknown>>('errorLog'),
+        readAll<Record<string, unknown>>('books'),
+        readAll<Record<string, unknown>>('miniExams'),
+        readBlobsMeta(),
+      ]);
     db.close();
 
-    return { questions, denemeler, reviewLogs, errorLog, books, blobsCount };
+    return {
+      questions,
+      denemeler,
+      reviewLogs,
+      errorLog,
+      books,
+      miniExams,
+      blobsMeta,
+      blobsCount: blobsMeta.length,
+    };
   })) as QuestmarkDbSnapshot;
 }
 

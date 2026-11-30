@@ -2,17 +2,24 @@
   "id": "./",
   "name": "Questmark — YKS Hata Defteri",
   "short_name": "Questmark",
-  "description": "Yerel-öncelikli YKS (TYT/AYT/YDT) aktif tekrar, belge tarayıcı, Sokratik AI rehberi ve kişisel soru kitabı atölyesi.",
+  "description": "Sorularını işaretle, eksiklerini kitaba dönüştür. %100 yerel, aboneliksiz ve reklamsız YKS (TYT/AYT/YDT) aktif tekrar, belge tarayıcı, Sokratik AI rehberi ve kişisel PDF soru kitabı atölyesi.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#F6F5F1",
   "theme_color": "#2F7A6B",
-  "categories": ["education", "productivity"],
+  "categories": ["education", "productivity", "books"],
   "icons": [
+    {
+      "src": "./icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "./icons/icon-192.png",
       "sizes": "192x192",
@@ -36,6 +43,60 @@
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tekrar Başlat",
+      "short_name": "Tekrar",
+      "description": "FSRS ve Kör Nokta tekrar kuyruğunu aç",
+      "url": "./#/review",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Soru Ekle",
+      "short_name": "Ekle",
+      "description": "Kamera veya galeriden hızlı soru kaydet",
+      "url": "./#/capture",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Belge Tara",
+      "short_name": "Tara",
+      "description": "Perspektif düzeltmeli belge ve PDF tarayıcı",
+      "url": "./#/scanner",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Kitap Atölyesi",
+      "short_name": "Kitap",
+      "description": "Kişisel baskıya hazır YKS soru kitabı oluştur",
+      "url": "./#/books",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

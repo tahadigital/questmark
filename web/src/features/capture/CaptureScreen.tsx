@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
-import { getBlob, putBlob } from '../../core/db/blobs';
+import {
+  deleteBlobIfUnreferenced,
+  getBlob,
+  putAudioBlob,
+  putBlob,
+} from '../../core/db/blobs';
 import { ErrorLog, Questions, ScanDocs } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { downscale, getImageDimensions } from '../../core/image/imageUtils';
+import { consumeIncomingShare, subscribeIncomingShare } from '../../core/incomingShare';
 import { platform } from '../../core/platform';
 import type { ErrorType } from '../../core/types';
-import { Badge, Button, Card, Icon, IconButton, Modal } from '../../ui';
+import { Badge, Button, Card, Icon, IconButton, Modal, VoiceNoteControl } from '../../ui';
 import { setPendingPdfFile } from '../scanner/pendingPdf';
 import { CropEditor } from './CropEditor';
 import { advanceStickyMeta, MetaForm, recordRecentSubject, useStickyMeta } from './MetaForm';
@@ -15,7 +21,6 @@ import './capture.css';
 interface DraftImage {
   id: string;
   blob: Blob;
-  url: string;
   name?: string;
 }
 
@@ -28,9 +33,34 @@ function makeDraftImage(blob: Blob, name?: string): DraftImage {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     blob,
-    url: URL.createObjectURL(blob),
     name,
   };
+}
+
+/**
+ * StrictMode-safe object URL renderer for draft question/solution images.
+ */
+function DraftBlobImg({
+  blob,
+  alt,
+  onClick,
+}: {
+  blob: Blob;
+  alt: string;
+  onClick?: () => void;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(blob);
+    setUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [blob]);
+
+  if (!url) return null;
+  return <img src={url} alt={alt} onClick={onClick} />;
 }
 
 async function normalizeImageForStorage(blob: Blob): Promise<{
@@ -59,6 +89,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
   const [questionImages, setQuestionImages] = useState<DraftImage[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [solutionImages, setSolutionImages] = useState<DraftImage[]>([]);
+  const [draftAudioBlobId, setDraftAudioBlobId] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<{ kind: 'question' | 'solution'; index: number } | null>(null);
 
   const [dragOver, setDragOver] = useState(false);
@@ -69,24 +100,18 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const solCameraInputRef = useRef<HTMLInputElement | null>(null);
   const solGalleryInputRef = useRef<HTMLInputElement | null>(null);
-  const allUrlsRef = useRef<Set<string>>(new Set());
+  const unsavedAudioRef = useRef<string | null>(null);
 
   const trackAndMake = useCallback((blob: Blob, name?: string) => {
-    const item = makeDraftImage(blob, name);
-    allUrlsRef.current.add(item.url);
-    return item;
-  }, []);
-
-  const revokeDraft = useCallback((item: DraftImage) => {
-    URL.revokeObjectURL(item.url);
-    allUrlsRef.current.delete(item.url);
+    return makeDraftImage(blob, name);
   }, []);
 
   useEffect(() => {
-    const urls = allUrlsRef.current;
     return () => {
-      for (const u of urls) URL.revokeObjectURL(u);
-      urls.clear();
+      const dangling = unsavedAudioRef.current;
+      if (dangling) {
+        void deleteBlobIfUnreferenced(dangling);
+      }
     };
   }, []);
 
@@ -173,10 +198,31 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
     return () => window.removeEventListener('paste', onPaste);
   }, [addFiles]);
 
+  // Incoming OS / Native Share-Target images (Android ACTION_SEND, macOS share, or CustomEvent)
+  const drainIncomingImages = useCallback(() => {
+    const shared = consumeIncomingShare('image');
+    if (shared.length > 0) {
+      addFiles(shared, 'question');
+      toast(
+        shared.length === 1
+          ? 'Paylaşılan görsel yüklendi'
+          : `${shared.length} paylaşılan görsel yüklendi`,
+        'success',
+      );
+    }
+  }, [addFiles]);
+
+  useEffect(() => {
+    drainIncomingImages();
+    return subscribeIncomingShare((batch) => {
+      if (batch.kind === 'image') {
+        drainIncomingImages();
+      }
+    });
+  }, [drainIncomingImages]);
+
   const removeQuestionImage = (idx: number) => {
     setQuestionImages((prev) => {
-      const target = prev[idx];
-      if (target) revokeDraft(target);
       const next = prev.filter((_, i) => i !== idx);
       setActiveIdx((cur) => Math.max(0, Math.min(cur, next.length - 1)));
       return next;
@@ -184,11 +230,28 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
   };
 
   const removeSolutionImage = (idx: number) => {
-    setSolutionImages((prev) => {
-      const target = prev[idx];
-      if (target) revokeDraft(target);
-      return prev.filter((_, i) => i !== idx);
-    });
+    setSolutionImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSaveDraftAudio = async (blob: Blob) => {
+    const stored = await putAudioBlob(blob);
+    const prevId = unsavedAudioRef.current;
+    unsavedAudioRef.current = stored.id;
+    setDraftAudioBlobId(stored.id);
+    if (prevId && prevId !== stored.id) {
+      await deleteBlobIfUnreferenced(prevId);
+    }
+    toast('Sesli çözüm notu eklendi', 'success');
+  };
+
+  const handleDeleteDraftAudio = async () => {
+    const prevId = unsavedAudioRef.current;
+    unsavedAudioRef.current = null;
+    setDraftAudioBlobId(null);
+    if (prevId) {
+      await deleteBlobIfUnreferenced(prevId);
+    }
+    toast('Sesli çözüm notu kaldırıldı', 'info');
   };
 
   const handleSave = async (andNew: boolean) => {
@@ -217,6 +280,8 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         solutionImageIds.push(stored.id);
       }
 
+      const goldenRuleClean = meta.goldenRule?.trim();
+
       const created = await Questions.create({
         exam: meta.exam,
         subjectId: meta.subjectId,
@@ -227,9 +292,11 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         source: meta.source,
         imageIds,
         solutionImageIds,
+        audioNoteId: draftAudioBlobId,
         correctAnswer: meta.correctAnswer,
         userAnswer: meta.userAnswer,
         note: meta.note.trim(),
+        ...(goldenRuleClean ? { goldenRule: goldenRuleClean } : {}),
         tags: meta.tags,
         errorTypes,
         difficulty: meta.difficulty,
@@ -250,9 +317,9 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
       recordRecentSubject(meta.subjectId);
       platform.haptic('success');
 
-      // Clean up draft object URLs
-      questionImages.forEach(revokeDraft);
-      solutionImages.forEach(revokeDraft);
+      // Reset drafts (audio blob is now referenced by created question — do not delete it)
+      unsavedAudioRef.current = null;
+      setDraftAudioBlobId(null);
       setQuestionImages([]);
       setSolutionImages([]);
       setActiveIdx(0);
@@ -277,6 +344,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
           correctAnswer: null,
           userAnswer: null,
           note: '',
+          goldenRule: '',
           tags: [],
           difficulty: null,
         });
@@ -446,7 +514,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
                     }
                   }}
                 >
-                  <img src={activeImage.url} alt="Soru görseli önizlemesi" />
+                  <DraftBlobImg blob={activeImage.blob} alt="Soru görseli önizlemesi" />
                   <span className="qm-preview-crop-pill">
                     <Icon name="crop" size={14} />
                     <span>Kırp / Döndür</span>
@@ -489,7 +557,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
                           className="qm-multipart-thumb-btn"
                           onClick={() => setActiveIdx(i)}
                         >
-                          <img src={img.url} alt={`Parça ${i + 1}`} />
+                          <DraftBlobImg blob={img.blob} alt={`Parça ${i + 1}`} />
                           <span className="qm-multipart-idx">{i + 1}</span>
                         </button>
                         <button
@@ -559,8 +627,8 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
               <div className="qm-solution-thumbs">
                 {solutionImages.map((img, i) => (
                   <div key={img.id} className="qm-solution-thumb">
-                    <img
-                      src={img.url}
+                    <DraftBlobImg
+                      blob={img.blob}
                       alt={`Çözüm görseli ${i + 1}`}
                       onClick={() => setCropTarget({ kind: 'solution', index: i })}
                     />
@@ -584,6 +652,17 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
                 ))}
               </div>
             )}
+          </Card>
+
+          {/* Optional Feynman Voice Solution Note draft recorder (v2.0) */}
+          <Card className="qm-capture-voice-card">
+            <VoiceNoteControl
+              blobId={draftAudioBlobId}
+              onSaveAudio={handleSaveDraftAudio}
+              onDeleteAudio={handleDeleteDraftAudio}
+              title="Sesli Çözüm Notu (İsteğe Bağlı)"
+              compact
+            />
           </Card>
         </div>
 
@@ -639,19 +718,11 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
               const updated = trackAndMake(blob);
               if (cropTarget.kind === 'question') {
                 setQuestionImages((prev) =>
-                  prev.map((it, idx) => {
-                    if (idx !== cropTarget.index) return it;
-                    revokeDraft(it);
-                    return updated;
-                  }),
+                  prev.map((it, idx) => (idx === cropTarget.index ? updated : it)),
                 );
               } else {
                 setSolutionImages((prev) =>
-                  prev.map((it, idx) => {
-                    if (idx !== cropTarget.index) return it;
-                    revokeDraft(it);
-                    return updated;
-                  }),
+                  prev.map((it, idx) => (idx === cropTarget.index ? updated : it)),
                 );
               }
               setCropTarget(null);

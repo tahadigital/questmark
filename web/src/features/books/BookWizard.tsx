@@ -1,5 +1,7 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { putBlob } from '../../core/db/blobs';
+import { db } from '../../core/db/db';
 import {
   countActiveFilters,
   defaultPriorityOf,
@@ -189,6 +191,21 @@ export function BookWizard({
     [allQuestions, denemeNameMap],
   );
 
+  const aiPacks = useLiveQuery(() => db.aiCache.toArray(), [], []) ?? [];
+
+  const aiTakeawayMap = useMemo(() => {
+    const map = new Map<string, { createdAt: number; takeaway: string }>();
+    for (const pack of aiPacks) {
+      const t = pack.takeaway?.trim();
+      if (!t) continue;
+      const prev = map.get(pack.questionId);
+      if (!prev || pack.createdAt > prev.createdAt) {
+        map.set(pack.questionId, { createdAt: pack.createdAt, takeaway: t });
+      }
+    }
+    return new Map<string, string>(Array.from(map.entries()).map(([k, v]) => [k, v.takeaway]));
+  }, [aiPacks]);
+
   // Live WYSIWYG LayoutPlan (pure, sync, zero pdf-lib overhead!)
   const previewPlan = useMemo(() => {
     const inputs: LayoutQuestionInput[] = selectedQuestions.map((q) => ({
@@ -196,18 +213,19 @@ export function BookWizard({
       imageDims: q.imageIds.map(() => ({ width: 840, height: 500 })),
       solutionDims: q.solutionImageIds.map(() => ({ width: 840, height: 380 })),
       denemeName: q.denemeId ? (denemeNameMap.get(q.denemeId) ?? null) : null,
+      aiTakeaway: aiTakeawayMap.get(q.id) ?? null,
     }));
     return planBookLayout(inputs, config, {
       tonerSaver,
       answerUnderQuestion,
     });
-  }, [selectedQuestions, config, denemeNameMap, tonerSaver, answerUnderQuestion]);
+  }, [selectedQuestions, config, denemeNameMap, aiTakeawayMap, tonerSaver, answerUnderQuestion]);
 
   const applyRecipe = (recipe: BookRecipe) => {
     const picked = recipe.selectQuestions(allQuestions);
     setSelectedIds(picked.map((q) => q.id));
     setConfig((prev) => ({
-      ...prev,
+      ...DEFAULT_BOOK_CONFIG,
       ...recipe.configPatch,
       author: prev.author || settings.deviceName || '',
     }));
@@ -706,6 +724,30 @@ export function BookWizard({
                   <h3 className="qm-section-title" style={{ marginBottom: 6 }}>
                     İçerik & Kırtasiye Seçenekleri
                   </h3>
+                  <div data-testid="toggle-optic-form">
+                    <Switch
+                      label="ÖSYM Optik Cevap Formu Ekle"
+                      description="Kitap sonuna basılabilir A–E kabarcıklı optik form ve net tablosu ekler"
+                      checked={Boolean(config.includeOpticForm)}
+                      onChange={(v) => patchConfig('includeOpticForm', v)}
+                    />
+                  </div>
+                  <div data-testid="toggle-golden-rules-appendix">
+                    <Switch
+                      label="Altın Kurallar Eki Ekle"
+                      description="Sorulara eklediğin altın kuralları ve kritik notları ders bazında ek bölümde listeler"
+                      checked={Boolean(config.includeGoldenRulesAppendix)}
+                      onChange={(v) => patchConfig('includeGoldenRulesAppendix', v)}
+                    />
+                  </div>
+                  <div data-testid="toggle-pocket-rules">
+                    <Switch
+                      label="Son 48 Saat Cep Özet Modu (2 Sütun)"
+                      description="Soru görselleri yerine yalnızca altın kurallar, tuzaklar ve notlardan oluşan kompakt cep özeti üretir"
+                      checked={config.presetKind === 'pocket_rules'}
+                      onChange={(v) => patchConfig('presetKind', v ? 'pocket_rules' : 'standard')}
+                    />
+                  </div>
                   <Switch
                     label="Toner Tasarrufu (Gri Ton / Düşük Mürekkep)"
                     description="Görselleri gri tona çevirir ve koyu kapak dolgusunu sadeleştirir"
@@ -792,8 +834,9 @@ export function BookWizard({
                   <div className="qm-fsrs-stat">
                     <span>Düzen</span>
                     <strong>
-                      {config.mode === 'calisma' ? 'Çalışma' : 'İnceleme'} · {config.columns} Sütun ·{' '}
-                      {config.paper}
+                      {config.presetKind === 'pocket_rules'
+                        ? `Cep Özet · 2 Sütun · ${config.paper}`
+                        : `${config.mode === 'calisma' ? 'Çalışma' : 'İnceleme'} · ${config.columns} Sütun · ${config.paper}`}
                     </strong>
                   </div>
                   <div className="qm-fsrs-stat">

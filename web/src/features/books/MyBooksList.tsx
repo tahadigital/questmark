@@ -126,9 +126,17 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
                       </Badge>
                     )}
                     <Badge tone="neutral">
-                      {book.config.mode === 'calisma' ? 'Çalışma' : 'İnceleme'}
+                      {book.config.presetKind === 'pocket_rules'
+                        ? 'Cep Özet'
+                        : book.config.mode === 'calisma'
+                          ? 'Çalışma'
+                          : 'İnceleme'}
                     </Badge>
-                    {book.config.columns === 2 && <Badge tone="info">2 Sütun</Badge>}
+                    {book.config.columns === 2 && book.config.presetKind !== 'pocket_rules' && (
+                      <Badge tone="info">2 Sütun</Badge>
+                    )}
+                    {book.config.includeOpticForm && <Badge tone="success">Optik Form</Badge>}
+                    {book.config.includeGoldenRulesAppendix && <Badge tone="warning">Altın Kurallar</Badge>}
                   </div>
                   <div className="qm-book-card-date">
                     {formatTrDate(book.updatedAt, 'long')} · {book.config.paper}

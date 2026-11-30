@@ -139,4 +139,73 @@ describe('Native Platform Bridge (Android & macOS)', () => {
 
     offShell();
   });
+
+  it('delivers base64 items via window.__qmNative.dispatchShare to onIncomingShare subscribers', async () => {
+    window.QuestmarkNative = { postMessage: vi.fn() };
+    const adapter = createNativePlatform('android');
+    const received: File[][] = [];
+
+    const unsubscribe = adapter.onIncomingShare!((files) => {
+      received.push(files);
+    });
+
+    const pdfBytes = '%PDF-1.4\n';
+    const imgBytes = 'IMGDATA';
+    window.__qmNative?.dispatchShare([
+      { name: 'tyt-deneme.pdf', mime: 'application/pdf', b64: btoa(pdfBytes) },
+      { name: 'soru.jpg', mime: 'image/jpeg', b64: btoa(imgBytes) },
+    ]);
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).toHaveLength(2);
+    expect(received[0][0].name).toBe('tyt-deneme.pdf');
+    expect(received[0][0].type).toBe('application/pdf');
+    expect(received[0][0].size).toBe(pdfBytes.length);
+    expect(received[0][1].name).toBe('soru.jpg');
+    expect(received[0][1].type).toBe('image/jpeg');
+
+    unsubscribe();
+
+    // After unsubscribe, future shares are buffered instead of invoking the detached handler
+    window.__qmNative?.dispatchShare([
+      { name: 'sonraki.png', mime: 'image/png', b64: btoa('PNG') },
+    ]);
+    expect(received).toHaveLength(1);
+
+    // Drain buffered batch so it does not leak to subsequent tests
+    const drained: File[][] = [];
+    const offDrain = adapter.onIncomingShare!((files) => drained.push(files));
+    expect(drained).toHaveLength(1);
+    expect(drained[0][0].name).toBe('sonraki.png');
+    offDrain();
+  });
+
+  it('buffers cold-start shares received before any onIncomingShare subscriber attaches (including __qmPendingShares)', () => {
+    // Simulate Android injecting share payload even before JS bridge module initializes
+    window.__qmPendingShares = [
+      [{ name: 'cold-start-pdf.pdf', mime: 'application/pdf', b64: btoa('%PDF-1.7') }],
+    ];
+    window.QuestmarkNative = { postMessage: vi.fn() };
+    const adapter = createNativePlatform('android');
+
+    // Also dispatch another share while React Shell has not yet mounted
+    window.__qmNative?.dispatchShare(
+      JSON.stringify([{ name: 'cold-start-img.jpg', mime: 'image/jpeg', b64: btoa('JPG') }]),
+    );
+
+    const firstBatches: File[][] = [];
+    const off1 = adapter.onIncomingShare!((files) => firstBatches.push(files));
+
+    expect(firstBatches).toHaveLength(2);
+    expect(firstBatches[0][0].name).toBe('cold-start-pdf.pdf');
+    expect(firstBatches[1][0].name).toBe('cold-start-img.jpg');
+
+    // A second subscriber attaching later must NOT receive already-flushed cold-start shares
+    const secondBatches: File[][] = [];
+    const off2 = adapter.onIncomingShare!((files) => secondBatches.push(files));
+    expect(secondBatches).toHaveLength(0);
+
+    off1();
+    off2();
+  });
 });

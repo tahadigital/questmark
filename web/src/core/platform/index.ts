@@ -1,3 +1,4 @@
+import { filesFromIncomingShareEvent } from '../incomingShare';
 import { createNativePlatform } from './native';
 import { createWebPlatform } from './web';
 
@@ -19,6 +20,12 @@ export interface PlatformAdapter {
   setTheme(mode: 'light' | 'dark', bg: string): void;
   onBack(handler: () => boolean): () => void;
   exitApp(): void;
+  /**
+   * Optional v2.0 listener for OS Share-Target / drag-in files (`qm-incoming-share`).
+   * Backwards-compatible: `subscribePlatformIncomingShare` falls back to window events
+   * when an adapter (e.g., native.ts prior to Wave 2) omits this method.
+   */
+  onIncomingShare?: (cb: (files: File[]) => void) => () => void;
 }
 
 declare global {
@@ -49,3 +56,25 @@ function detectPlatform(): PlatformAdapter {
 }
 
 export const platform: PlatformAdapter = detectPlatform();
+
+/**
+ * Subscribes to incoming shared files across Web, Android Share-Target, and macOS.
+ * Delegates to `platform.onIncomingShare` if provided, otherwise attaches a safe
+ * `window` listener for `qm-incoming-share` CustomEvents.
+ */
+export function subscribePlatformIncomingShare(cb: (files: File[]) => void): () => void {
+  if (typeof platform.onIncomingShare === 'function') {
+    return platform.onIncomingShare(cb);
+  }
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+  const listener = (event: Event) => {
+    const files = filesFromIncomingShareEvent(event);
+    if (files.length > 0) {
+      cb(files);
+    }
+  };
+  window.addEventListener('qm-incoming-share', listener);
+  return () => window.removeEventListener('qm-incoming-share', listener);
+}

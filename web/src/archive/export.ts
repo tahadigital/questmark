@@ -120,6 +120,8 @@ export async function exportArchive(
   const includeBookPdfs = preset === 'full';
   const includeScanRaw = preset === 'full';
   const includeAiCache = preset !== 'questions_only';
+  const includeMiniExams = preset !== 'questions_only';
+  const includeAudioNotes = true;
   const includeSecondaryTables = preset !== 'questions_only';
 
   onProgress?.({ phase: 'collect', done: 0, total: 10, label: 'Veriler okunuyor…' });
@@ -133,6 +135,7 @@ export async function exportArchive(
     scanDocs,
     sessions,
     aiCache,
+    miniExams,
     allBlobs,
     kvMeta,
   ] = await Promise.all([
@@ -144,11 +147,13 @@ export async function exportArchive(
     includeSecondaryTables ? targetDb.scanDocs.toArray() : Promise.resolve([]),
     includeSecondaryTables ? targetDb.sessions.toArray() : Promise.resolve([]),
     includeAiCache ? targetDb.aiCache.toArray() : Promise.resolve([]),
+    includeMiniExams ? targetDb.miniExams.toArray() : Promise.resolve([]),
     targetDb.blobs.toArray(),
     readSettingsFromDb(targetDb),
   ]);
 
   // Determine which blobs belong in this export preset
+  // Audio blobs referenced by question.audioNoteId are included in full, compact, AND questions_only.
   let selectedBlobs: StoredBlob[];
   if (preset === 'questions_only') {
     const qBlobIds = new Set<string>();
@@ -177,6 +182,13 @@ export async function exportArchive(
     { path: 'data/settings.json', bytes: textEncoder.encode(JSON.stringify(exportSettings)) },
     { path: 'data/aiCache.json', bytes: textEncoder.encode(JSON.stringify(aiCache)) },
   ];
+
+  if (includeMiniExams) {
+    jsonPayloads.push({
+      path: 'data/miniExams.json',
+      bytes: textEncoder.encode(JSON.stringify(miniExams)),
+    });
+  }
 
   if (kvMeta.customTopics.length > 0) {
     jsonPayloads.push({
@@ -219,6 +231,7 @@ export async function exportArchive(
       scanDocs: scanDocs.length,
       sessions: sessions.length,
       aiCache: aiCache.length,
+      miniExams: miniExams.length,
       blobs: manifestBlobs.length,
     },
     blobs: manifestBlobs,
@@ -228,6 +241,8 @@ export async function exportArchive(
       scanRaw: includeScanRaw,
       aiCache: includeAiCache,
       apiKeys: includeApiKeys,
+      audioNotes: includeAudioNotes,
+      miniExams: includeMiniExams,
     },
     checksums,
   };

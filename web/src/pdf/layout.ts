@@ -3,9 +3,20 @@ import { SUBJECTS, subjectById } from '../core/taxonomy/subjects';
 import { topicById } from '../core/taxonomy/topics';
 import type { BookConfig, Intent, Question } from '../core/types';
 import { buildCompactHeaderBanner, buildCoverBoxes, type LayoutBox } from './covers';
+import { buildOpticFormPages } from './opticForm';
+import { buildGoldenRulesAppendixPages, buildPocketRulesLayout } from './pocketRules';
 import { createStubMeasurer, truncateLine, wrapText, type TextMeasurer } from './text';
 
-export type PageKind = 'cover' | 'toc' | 'section' | 'questions' | 'solutions' | 'answers';
+export type PageKind =
+  | 'cover'
+  | 'toc'
+  | 'section'
+  | 'questions'
+  | 'solutions'
+  | 'answers'
+  | 'golden_rules'
+  | 'optic_form'
+  | 'pocket_rules';
 
 export interface TocEntry {
   title: string;
@@ -69,6 +80,7 @@ export interface LayoutQuestionInput {
   subjectColor?: string;
   topicName?: string | null;
   denemeName?: string | null;
+  aiTakeaway?: string | null;
 }
 
 export interface LayoutOptions {
@@ -124,6 +136,7 @@ interface EnrichedItem {
   subjectColor: string;
   topicName: string | null;
   denemeName: string | null;
+  aiTakeaway: string | null;
 }
 
 interface SectionGroup {
@@ -145,6 +158,7 @@ function enrichItem(raw: LayoutQuestionInput): EnrichedItem {
     subjectColor: raw.subjectColor ?? subj?.color ?? '#2F7A6B',
     topicName: raw.topicName !== undefined ? raw.topicName : (top?.name ?? null),
     denemeName: raw.denemeName ?? null,
+    aiTakeaway: raw.aiTakeaway ?? null,
   };
 }
 
@@ -1211,6 +1225,64 @@ function layoutBodyPass(
     }
   }
 
+  // v2.0 Golden Rules Appendix ("ALTIN KURALLAR & KRİTİK NOTLAR EKİ")
+  if (config.includeGoldenRulesAppendix && numberedItems.length > 0) {
+    const appendixPages = buildGoldenRulesAppendixPages(
+      numberedItems.map(({ num, item }) => ({
+        question: item.question,
+        num,
+        subjectName: item.subjectName,
+        subjectShort: item.subjectShort,
+        subjectColor: item.subjectColor,
+        topicName: item.topicName,
+        denemeName: item.denemeName,
+        aiTakeaway: item.aiTakeaway,
+      })),
+      config,
+      nextPageNo,
+      measure,
+      options,
+    );
+    if (appendixPages.length > 0) {
+      toc.push({
+        title: 'Altın Kurallar & Kritik Notlar Eki',
+        subtitle: `${appendixPages.length} sayfa`,
+        pageNo: appendixPages[0].pageNo,
+        level: 0,
+      });
+      pages.push(...appendixPages);
+      nextPageNo += appendixPages.length;
+    }
+  }
+
+  // v2.0 Printable ÖSYM A–E Optical Answer Sheet ("ÖSYM Optik Cevap Formu")
+  if (config.includeOpticForm && totalQuestionCount > 0) {
+    const subjectLabels = Array.from(
+      new Set(numberedItems.map(({ item }) => `${item.question.exam} ${item.subjectShort}`)),
+    );
+    const opticPages = buildOpticFormPages({
+      config,
+      width: paper.width,
+      height: paper.height,
+      questionCount: totalQuestionCount,
+      subjectLabels,
+      startPageNo: nextPageNo,
+      generatedAt,
+      measure,
+      tonerSaver: options.tonerSaver,
+    });
+    if (opticPages.length > 0) {
+      toc.push({
+        title: 'ÖSYM Optik Cevap Formu',
+        subtitle: `${totalQuestionCount} soru`,
+        pageNo: opticPages[0].pageNo,
+        level: 0,
+      });
+      pages.push(...opticPages);
+      nextPageNo += opticPages.length;
+    }
+  }
+
   return { pages, toc, answerKey, placements };
 }
 
@@ -1335,6 +1407,10 @@ export function planBookLayout(
   config: BookConfig,
   options: LayoutOptions = {},
 ): LayoutPlan {
+  if (config.presetKind === 'pocket_rules') {
+    return buildPocketRulesLayout(rawItems, config, options);
+  }
+
   const measure = options.measure ?? createStubMeasurer();
   const generatedAt = options.generatedAt ?? Date.now();
   const paper = PAPER_SIZES[config.paper];
@@ -1347,7 +1423,11 @@ export function planBookLayout(
   // Estimate TOC page count before Pass 1
   const perTocPage = config.paper === 'A5' ? 20 : 28;
   const estimatedTocEntries =
-    groups.length + (config.solutions === 'book_end' ? 1 : 0) + (config.answerKey === 'book_end' ? 1 : 0);
+    groups.length +
+    (config.solutions === 'book_end' ? 1 : 0) +
+    (config.answerKey === 'book_end' ? 1 : 0) +
+    (config.includeGoldenRulesAppendix ? 1 : 0) +
+    (config.includeOpticForm ? 1 : 0);
   let tocPageCount = config.toc && items.length > 0 ? Math.max(1, Math.ceil(estimatedTocEntries / perTocPage)) : 0;
 
   // Pass 1: compute body with estimated start page
