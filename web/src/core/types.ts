@@ -1,6 +1,6 @@
 // ============================================================================
-// Questmark Frozen Code Contracts v2.0 (ARCHITECTURE.md §4 + V2_PLAN.md)
-// Changes only via @v2-core / @architect.
+// Questmark Frozen Code Contracts v3.0 (ARCHITECTURE.md §4 + V3_PLAN.md)
+// Changes only via @v3-core / @architect.
 // ============================================================================
 
 // ===== Enums (string unions; Turkish labels live in core/taxonomy/labels.ts) =====
@@ -54,7 +54,7 @@ export interface Question {
   deletedAt: number | null; // tombstone for merge
   exam: Exam;
   subjectId: string; // e.g. 'tyt-mat' (core/taxonomy/subjects.ts)
-  topicId: string | null; // e.g. 'tyt-mat-problemler' or 'custom:<uuid>'
+  topicId: string | null; // e.g. 'tyt-mat-sayi-kesir-problemleri' or 'custom:<uuid>'
   intent: Intent;
   denemeId: string | null;
   questionNo: number | null; // number in the deneme booklet
@@ -235,6 +235,45 @@ export type NewMiniExamInput = Omit<
   deletedAt?: number | null;
 };
 
+// ===== Instants & YKS Mini-Games (v3.0, DB table `gameScores`) =====
+export type GameMode = 'instants' | 'trap_blitz' | 'memory_match' | 'flash_hunt';
+
+export interface GameScoreRecord {
+  id: string;
+  mode: GameMode;
+  score: number;
+  accuracy: number; // 0..100 percentage
+  bestStreak: number;
+  totalCards: number;
+  durationSec: number;
+  detail?: string;
+  createdAt: number;
+}
+
+export type NewGameScoreInput = Omit<GameScoreRecord, 'id' | 'createdAt'> & {
+  id?: string;
+  createdAt?: number;
+};
+
+// ===== Odak & Sınav Kronometresi (v3.0, DB table `focusSessions`) =====
+export type FocusPreset = 'pomodoro_25' | 'deep_50' | 'tyt_165' | 'ayt_180' | 'custom';
+
+export interface FocusSessionRecord {
+  id: string;
+  preset: FocusPreset;
+  label: string;
+  plannedMin: number;
+  actualSec: number;
+  subjectId?: string;
+  completed: boolean;
+  completedAt: number;
+}
+
+export type NewFocusSessionInput = Omit<FocusSessionRecord, 'id' | 'completedAt'> & {
+  id?: string;
+  completedAt?: number;
+};
+
 // ===== Filtering (shared by Review setup, Vault, Books picker) =====
 export type DeckMode = 'standard' | 'due' | 'blindspot' | 'last48' | 'deneme' | 'cram' | 'leech';
 // leech = Kronik Hatalar (lapses >= 4 or >= 3 stuck outcomes)
@@ -302,6 +341,8 @@ export interface Settings {
   targetTytNet?: number; // 0..120, default 85
   targetAytNet?: number; // 0..80, default 55
   dailyStudyMinutes?: number; // 15..600, default 90
+  // v3.0 Community Beta optional nickname preference
+  communityNickname?: string;
 }
 
 // ===== Books (§9.1 + §14 A14 + v2.0) =====
@@ -348,7 +389,7 @@ export interface Book {
 export interface QmarkManifest {
   format: 'questmark-archive';
   formatVersion: 1;
-  schemaVersion: number; // Dexie version (1 or 2)
+  schemaVersion: number; // Dexie version (1, 2, or 3)
   appVersion: string;
   createdAt: string; // ISO
   deviceId: string;

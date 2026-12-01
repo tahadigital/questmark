@@ -172,7 +172,7 @@ export const SUBJECT_HINT_BANK: Record<string, OfflineHintTemplate> = {
       },
       {
         title: 'Adım 3: Kesinlik tuzağını ele',
-        body: 'Biyoloji istisna sever: bakteri, arkebakteri, mantar ve memeli alyuvarı gibi uç örnekleri kontrol et.',
+        body: 'Biyoloji istisna sever: bakteri, arke, mantar ve memeli alyuvarı gibi uç örnekleri kontrol et.',
       },
     ],
     distractorNote:
@@ -386,7 +386,7 @@ export const SUBJECT_HINT_BANK: Record<string, OfflineHintTemplate> = {
     ],
     distractorNote:
       'AYT Kimyada hacim/basınç değişiminin Kc değerini değiştirdiği yanılgısı en sık çeldiricidir.',
-    takeaway: 'Denge sabitleri (Kc, Kp, Ka, Kçç) yalnızca sıcaklıkla değişir; katı ve sıvılar denge bağıntısına yazılmaz.',
+    takeaway: 'Denge sabitleri (Kc, Kp, Ka, Kçç) yalnızca sıcaklıkla değişir; saf katı ve saf sıvılar denge bağıntısına yazılmaz.',
     concepts: ['Kimyasal denge', 'Elektrokimya', 'Organik kimya'],
     likelyErrors: ['kavram', 'islem'],
   },

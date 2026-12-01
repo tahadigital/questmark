@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Açık Beta Topluluk &amp; PDF Paylaşım Alanı — Questmark</title>
+  <meta name="description" content="Questmark Açık Beta Topluluk: YKS (TYT · AYT · YDT) öğrencileri için hesapsız blog, soru tartışması, görsel ve PDF çalışma notu paylaşım alanı." />
+  <meta name="author" content="Taha Yasin Altaş" />
+  <meta name="theme-color" content="#2F7A6B" />
+  <link rel="canonical" href="https://questmark.pages.dev/topluluk" />
+  <meta property="og:title" content="Questmark Açık Beta Topluluk — YKS Blog, Soru &amp; PDF Havuzu" />
+  <meta property="og:description" content="Hesap açmadan YKS stratejilerini yaz, takıldığın soruları paylaş, PDF çalışma notları yükle ve birlikte çöz." />
+  <meta property="og:image" content="https://questmark.pages.dev/assets/og-banner.svg" />
+  <meta property="og:url" content="https://questmark.pages.dev/topluluk" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('qm_site_theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="ambient-aura" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="header-pill">
+      <a class="brand-link" href="/" aria-label="Questmark Ana Sayfa">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="var(--primary)" />
+          <path d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z" fill="var(--accent)" />
+        </svg>
+        <span><span class="brand-word-q">Quest</span><span class="brand-word-m">mark</span></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Ana menü">
+        <a href="/">Ana Sayfa</a>
+        <a href="/topluluk" class="active"><span class="nav-beta-dot" aria-hidden="true"></span>Topluluk · Beta</a>
+        <a href="/#ozellikler">Özellikler</a>
+        <a href="/#indir">İndir</a>
+        <a href="/privacy.html">Gizlilik</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Tema değiştir" title="Aydınlık / Karanlık tema">◐</button>
+        <a class="btn btn-secondary btn-sm" href="/">← Ana Sayfa</a>
+      </div>
+    </div>
+
+    <nav class="mobile-subnav" aria-label="Mobil hızlı menü">
+      <a href="/">Ana Sayfa</a>
+      <a href="/topluluk" class="active">Topluluk · Beta</a>
+      <a href="/#ozellikler">Özellikler</a>
+      <a href="/privacy.html">Gizlilik</a>
+    </nav>
+  </header>
+
+  <main class="community-shell">
+    <div class="container">
+      <!-- Prominent Beta Glass Banner -->
+      <section class="beta-banner" aria-label="Açık Beta Topluluk duyurusu">
+        <div class="beta-banner-copy">
+          <div class="beta-pill-row">
+            <span class="chip chip-amber">BETA · HESAPSIZ ORTAK ALAN</span>
+            <span class="chip chip-emerald">Herkes Yazabilir &amp; Görebilir</span>
+            <span class="chip chip-neutral">PDF ≤ 5 MB · Görsel ≤ 3 MB</span>
+          </div>
+          <h1>YKS Öğrenci Blogu, Soru &amp; PDF Paylaşım Alanı</h1>
+          <p>
+            Giriş veya üyelik gerektirmez. Çalışma stratejilerini, takıldığın YKS sorularını, ders notu PDF'lerini ve soru görsellerini anında paylaş; tüm paylaşımlar anında herkese açık görünür. Kendi paylaşımını yalnızca bu tarayıcıda saklanan gizli silme anahtarıyla dilediğin an silebilirsin. Geri bildirim ve destek: <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>.
+          </p>
+        </div>
+
+        <div class="beta-stats">
+          <div class="beta-stat-pill">
+            <strong id="statTotalPosts">—</strong>
+            <span>Canlı Paylaşım</span>
+          </div>
+          <div class="beta-stat-pill">
+            <strong>0 Üyelik</strong>
+            <span>Anında Paylaşım</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Two-Column Layout: Composer + Live Feed -->
+      <div class="community-grid">
+        <!-- Instant Account-Free Composer -->
+        <aside class="composer-card" aria-label="Yeni paylaşım oluştur">
+          <div class="composer-head">
+            <h2>Yeni Paylaşım Oluştur</h2>
+            <span class="chip chip-emerald">Üyeliksiz</span>
+          </div>
+
+          <form id="composerForm" novalidate>
+            <div class="form-field">
+              <div class="form-label-row">
+                <label for="postAuthor">Takma Ad (isteğe bağlı)</label>
+              </div>
+              <input id="postAuthor" class="qm-input" type="text" maxlength="48" placeholder="Anonim Öğrenci" autocomplete="nickname" />
+            </div>
+
+            <div class="form-field">
+              <span class="form-group-label" style="margin-bottom:6px;">Kategori</span>
+              <div class="chip-picker" role="group" aria-label="Kategori seç">
+                <button type="button" class="pick-chip active" data-composer-cat="blog">Blog / Deneyim</button>
+                <button type="button" class="pick-chip" data-composer-cat="soru">Soru Paylaşımı</button>
+                <button type="button" class="pick-chip" data-composer-cat="pdf">PDF / Not</button>
+                <button type="button" class="pick-chip" data-composer-cat="strateji">Strateji</button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <span class="form-group-label" style="margin-bottom:6px;">Sınav Türü</span>
+              <div class="chip-picker" role="group" aria-label="Sınav türü seç">
+                <button type="button" class="pick-chip active" data-composer-exam="TYT">TYT</button>
+                <button type="button" class="pick-chip" data-composer-exam="AYT">AYT</button>
+                <button type="button" class="pick-chip" data-composer-exam="YDT">YDT</button>
+                <button type="button" class="pick-chip" data-composer-exam="Genel">Genel</button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <div class="form-label-row">
+                <label for="postSubject">Ders / Konu Alanı</label>
+              </div>
+              <select id="postSubject" class="qm-select">
+                <option value="Genel">Genel</option>
+                <option value="TYT Türkçe">TYT Türkçe</option>
+                <option value="TYT Matematik" selected>TYT Matematik</option>
+                <option value="TYT Geometri">TYT Geometri</option>
+                <option value="TYT Fizik">TYT Fizik</option>
+                <option value="TYT Kimya">TYT Kimya</option>
+                <option value="TYT Biyoloji">TYT Biyoloji</option>
+                <option value="TYT Tarih">TYT Tarih</option>
+                <option value="TYT Coğrafya">TYT Coğrafya</option>
+                <option value="TYT Felsefe">TYT Felsefe</option>
+                <option value="TYT Din Kültürü">TYT Din Kültürü</option>
+                <option value="AYT Matematik">AYT Matematik</option>
+                <option value="AYT Geometri">AYT Geometri</option>
+                <option value="AYT Fizik">AYT Fizik</option>
+                <option value="AYT Kimya">AYT Kimya</option>
+                <option value="AYT Biyoloji">AYT Biyoloji</option>
+                <option value="AYT Edebiyat">AYT Edebiyat</option>
+                <option value="AYT Tarih">AYT Tarih</option>
+                <option value="AYT Coğrafya">AYT Coğrafya</option>
+                <option value="YDT İngilizce">YDT İngilizce</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <div class="form-label-row">
+                <label for="postTitle">Başlık *</label>
+                <span class="char-counter" id="titleCounter">0 / 140</span>
+              </div>
+              <input id="postTitle" class="qm-input" type="text" maxlength="140" required placeholder="Örn: AYT Türev özet PDF veya takıldığım soru..." />
+            </div>
+
+            <div class="form-field">
+              <div class="form-label-row">
+                <label for="postBody">İçerik / Açıklama *</label>
+                <span class="char-counter" id="bodyCounter">0 / 6000</span>
+              </div>
+              <textarea id="postBody" class="qm-textarea" maxlength="6000" required placeholder="Deneyimini, çalışma planını, soru açıklamanı veya PDF içeriğini buraya yaz..."></textarea>
+            </div>
+
+            <div class="form-field">
+              <div class="form-label-row">
+                <label for="postFile">PDF veya Soru Görseli Ekle (isteğe bağlı)</label>
+              </div>
+              <div class="dropzone" id="fileDropzone">
+                <input id="postFile" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" aria-label="PDF veya görsel seç" />
+                <div class="dropzone-title">Dosyayı buraya bırak veya seç</div>
+                <div class="dropzone-sub">PDF (en fazla 5 MB) · PNG, JPEG, WebP (en fazla 3 MB)</div>
+              </div>
+              <div class="file-preview-pill" id="filePreviewBox" style="display:none;"></div>
+              <div class="upload-progress-wrap" id="uploadProgressWrap" aria-live="polite">
+                <div class="upload-progress-track">
+                  <div class="upload-progress-bar" id="uploadProgressBar"></div>
+                </div>
+                <div class="upload-progress-text" id="uploadProgressText"></div>
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="postSubmitBtn" type="submit" style="width:100%;">
+              Hemen Yayınla
+            </button>
+
+            <div class="form-status" id="composerStatus" role="status" aria-live="polite"></div>
+          </form>
+        </aside>
+
+        <!-- Live Community Feed -->
+        <section aria-label="Canlı topluluk akışı">
+          <div class="feed-toolbar">
+            <div class="toolbar-search-row">
+              <input id="feedSearch" class="qm-input" type="search" placeholder="Başlık, konu, ders veya yazar ara..." aria-label="Paylaşımlarda ara" />
+              <button class="btn btn-secondary btn-sm" id="feedRefreshBtn" type="button" title="Akışı yenile">Yenile</button>
+            </div>
+
+            <div class="toolbar-filter-row">
+              <div class="chip-picker" role="group" aria-label="Kategori filtresi">
+                <button type="button" class="pick-chip active" data-filter-cat="">Tümü</button>
+                <button type="button" class="pick-chip" data-filter-cat="blog">Blog / Deneyim</button>
+                <button type="button" class="pick-chip" data-filter-cat="soru">Soru Paylaşımı</button>
+                <button type="button" class="pick-chip" data-filter-cat="pdf">PDF / Not</button>
+                <button type="button" class="pick-chip" data-filter-cat="strateji">Strateji</button>
+              </div>
+
+              <div class="chip-picker" role="group" aria-label="Sınav filtresi">
+                <button type="button" class="pick-chip active" data-filter-exam="">Tüm Sınavlar</button>
+                <button type="button" class="pick-chip" data-filter-exam="TYT">TYT</button>
+                <button type="button" class="pick-chip" data-filter-exam="AYT">AYT</button>
+                <button type="button" class="pick-chip" data-filter-exam="YDT">YDT</button>
+                <button type="button" class="pick-chip" data-filter-exam="Genel">Genel</button>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-3);">
+              <span id="feedCountBadge">Yükleniyor...</span>
+              <span>Kişisel bilgi (telefon, T.C. kimlik vb.) paylaşma.</span>
+            </div>
+          </div>
+
+          <div class="post-list" id="postList" aria-live="polite">
+            <div class="feed-loading">Paylaşımlar yükleniyor...</div>
+          </div>
+
+          <div class="load-more-wrap" id="loadMoreWrap" style="display:none;">
+            <button class="btn btn-secondary" id="loadMoreBtn" type="button">Daha Fazla Paylaşım Yükle</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Image Lightbox Modal -->
+  <div class="lightbox-backdrop" id="qmLightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Görsel önizleme">
+    <div class="lightbox-content">
+      <img id="qmLightboxImg" alt="Paylaşılan soru görseli" />
+      <div class="lightbox-bar">
+        <span id="qmLightboxCaption">Görsel önizleme</span>
+        <div style="display:flex;gap:8px;">
+          <a class="btn btn-secondary btn-xs" id="qmLightboxDownload" href="#" target="_blank" rel="noopener noreferrer">Yeni Sekmede Aç</a>
+          <button class="btn btn-primary btn-xs" id="qmLightboxClose" type="button">Kapat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="qm-toast" id="qmToast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div><strong>Questmark 3.0 · Açık Beta Topluluk</strong> — Hesapsız YKS paylaşım ve dayanışma alanı.</div>
+        <div class="footer-dev">
+          Geliştirici: <strong>Taha Yasin Altaş</strong> · İletişim &amp; Moderasyon: <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="/">Ana Sayfa</a>
+        <a href="/topluluk">Topluluk · Beta</a>
+        <a href="/privacy.html">Gizlilik Politikası</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('themeToggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme');
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var next = cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('qm_site_theme', next); } catch (e) {}
+      });
+    })();
+  </script>
+  <script src="/community.js" defer></script>
+</body>
+</html>

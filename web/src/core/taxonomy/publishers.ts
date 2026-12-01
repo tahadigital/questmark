@@ -7,8 +7,8 @@ export interface PublisherGroup {
 export const PUBLISHER_GROUPS: PublisherGroup[] = [
   {
     id: 'osym',
-    label: 'Resmi & ÖSYM',
-    items: ['ÖSYM Çıkmış', 'MEB 3 Adım', 'MEB OGM Materyal'],
+    label: 'Resmî & ÖSYM',
+    items: ['ÖSYM Çıkmış', 'MEB 3 Adım', 'MEB OGM Materyal', 'MEB Dört Dörtlük'],
   },
   {
     id: 'tg',
@@ -67,6 +67,7 @@ export const PUBLISHER_GROUPS: PublisherGroup[] = [
       'Limit',
       'Kronometre',
       'Modadil',
+      'YDS Publishing',
     ],
   },
   {

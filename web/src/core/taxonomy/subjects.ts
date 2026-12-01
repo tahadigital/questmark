@@ -209,6 +209,7 @@ export const SUBJECTS: Subject[] = [
     color: '#5A714F',
     order: 22,
     questionCount: 6,
+    note: 'Din dersinden muaf adaylar için ek 6 Felsefe Grubu sorusu sorulur.',
   },
 
   // ===== YDT (1) =====

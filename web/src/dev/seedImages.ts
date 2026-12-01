@@ -91,9 +91,9 @@ function drawDiagram(
     ctx.fillText('C', cx + 6, cy + 4);
     ctx.fillText('D', dx - 5, by + 16);
     ctx.fillStyle = accent;
-    ctx.fillText('α = ?', ax - 18, ay + 42);
+    ctx.fillText('α = ?', ax + 12, ay + 48);
     ctx.fillStyle = '#4E5561';
-    ctx.fillText('40°', bx + 28, by - 10);
+    ctx.fillText('60°', bx + 28, by - 10);
   } else if (kind === 'graph') {
     const ox = x + 44;
     const oy = y + h - 32;

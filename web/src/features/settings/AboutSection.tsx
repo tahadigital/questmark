@@ -1,6 +1,13 @@
 import { navigate } from '../../app/router';
+import { COMMUNITY_WEB_URL } from '../../core/communityConfig';
 import { platform } from '../../core/platform';
-import { QUESTMARK_RELEASE_LABEL, QUESTMARK_VERSION } from '../../core/version';
+import {
+  QUESTMARK_DEVELOPER_EMAIL,
+  QUESTMARK_DEVELOPER_NAME,
+  QUESTMARK_RELEASE_LABEL,
+  QUESTMARK_SITE_URL,
+  QUESTMARK_VERSION,
+} from '../../core/version';
 import { Badge, BrandWordmark, Button, Card, Icon } from '../../ui';
 
 const PLATFORM_LABELS: Record<typeof platform.kind, string> = {
@@ -11,7 +18,7 @@ const PLATFORM_LABELS: Record<typeof platform.kind, string> = {
 
 export function AboutSection() {
   return (
-    <Card>
+    <Card glass>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
         <div
           style={{
@@ -36,13 +43,75 @@ export function AboutSection() {
           </div>
         </div>
 
+        {/* Developer Attribution & Live Links */}
+        <div
+          style={{
+            padding: 'var(--space-3)',
+            borderRadius: 'var(--radius-m)',
+            background: 'var(--glass-bg-subtle)',
+            border: '1px solid var(--glass-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--space-2)',
+          }}
+          data-testid="about-developer-card"
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 'var(--space-2)',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)', fontWeight: 600 }}>
+                Geliştirici &amp; İletişim
+              </span>
+              <span style={{ fontSize: 'var(--fs-s)', fontWeight: 700, color: 'var(--text)' }}>
+                {QUESTMARK_DEVELOPER_NAME}{' '}
+                <span style={{ color: 'var(--text-3)', fontWeight: 500 }}>·</span>{' '}
+                <a
+                  href={`mailto:${QUESTMARK_DEVELOPER_EMAIL}`}
+                  style={{ fontWeight: 600 }}
+                >
+                  {QUESTMARK_DEVELOPER_EMAIL}
+                </a>
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <a
+                href={QUESTMARK_SITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="qm-btn qm-btn-secondary qm-btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                <Icon name="globe" size={14} />
+                <span>questmark.pages.dev</span>
+              </a>
+              <a
+                href={COMMUNITY_WEB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="qm-btn qm-btn-secondary qm-btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                <Icon name="users" size={14} />
+                <span>Topluluk Web (Beta)</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
         {/* Privacy & Local-First Summary */}
         <div
           style={{
             padding: 'var(--space-3)',
             borderRadius: 'var(--radius-m)',
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
+            background: 'var(--glass-bg-subtle)',
+            border: '1px solid var(--glass-border)',
             display: 'flex',
             flexDirection: 'column',
             gap: 'var(--space-2)',
@@ -74,8 +143,8 @@ export function AboutSection() {
             }}
           >
             <li>
-              Tüm soruların, görsellerin, sesli çözüm notların ve mini deneme kayıtların yalnızca bu
-              cihazdaki IndexedDB veritabanında saklanır.
+              Tüm soruların, görsellerin, sesli çözüm notların, odak oturumların ve mini deneme
+              kayıtların yalnızca bu cihazdaki IndexedDB veritabanında saklanır.
             </li>
             <li>
               Hesap, abonelik, reklam veya kullanım takibi (analitik/telemetri) yoktur.
@@ -85,14 +154,38 @@ export function AboutSection() {
               cihaz içinde kullanılır.
             </li>
             <li>
-              İsteğe bağlı AI Rehberi yalnızca kendi girdiğin API anahtarıyla doğrudan seçtiğin
-              sağlayıcıya bağlanır; dışa aktarılan .qmark yedeklerine anahtarların varsayılan olarak
-              eklenmez.
+              İsteğe bağlı AI Rehberi kendi girdiğin API anahtarıyla doğrudan seçtiğin sağlayıcıya
+              bağlanır; Topluluk (Beta) ise yalnızca açıkça paylaştığın gönderi ve notları
+              hesapsız ortak alana iletir.
             </li>
           </ul>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="gamepad"
+            onClick={() => navigate('#/play')}
+          >
+            Instants &amp; Oyunlar
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="calculator"
+            onClick={() => navigate('#/tools')}
+          >
+            YKS Araçları
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="users"
+            onClick={() => navigate('#/community')}
+          >
+            Topluluk (Beta)
+          </Button>
           <Button
             variant="secondary"
             size="sm"

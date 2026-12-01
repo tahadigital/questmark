@@ -4,11 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gizlilik Politikası / Privacy Policy — Questmark</title>
-  <meta name="description" content="Questmark Gizlilik Politikası ve Google Play Veri Güvenliği açıklaması. %100 yerel depolama, sıfır izleme, sıfır reklam." />
+  <meta name="description" content="Questmark Gizlilik Politikası ve Google Play Veri Güvenliği açıklaması. %100 yerel çekirdek depolama, isteğe bağlı hesapsız Açık Beta Topluluk, sıfır izleme, sıfır reklam." />
+  <meta name="author" content="Taha Yasin Altaş" />
   <meta name="theme-color" content="#2F7A6B" />
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="canonical" href="https://questmark.pages.dev/privacy.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
   <script>
     (function () {
       try {
@@ -21,9 +23,11 @@
   </script>
 </head>
 <body>
+  <div class="ambient-aura" aria-hidden="true"></div>
+
   <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand-link" href="./index.html" aria-label="Questmark Ana Sayfa">
+    <div class="header-pill">
+      <a class="brand-link" href="/" aria-label="Questmark Ana Sayfa">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="var(--primary)" />
           <path d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z" fill="var(--accent)" />
@@ -32,7 +36,8 @@
       </a>
 
       <nav class="nav-links" aria-label="Sayfa menüsü">
-        <a href="./index.html">← Ana Sayfa</a>
+        <a href="/">← Ana Sayfa</a>
+        <a href="/topluluk"><span class="nav-beta-dot" aria-hidden="true"></span>Topluluk · Beta</a>
         <a href="#tr">Türkçe</a>
         <a href="#en">English</a>
       </nav>
@@ -41,6 +46,13 @@
         <button class="theme-btn" id="themeToggle" type="button" aria-label="Tema değiştir" title="Aydınlık / Karanlık tema">◐</button>
       </div>
     </div>
+
+    <nav class="mobile-subnav" aria-label="Mobil hızlı menü">
+      <a href="/">Ana Sayfa</a>
+      <a href="/topluluk">Topluluk · Beta</a>
+      <a href="#tr" class="active">Türkçe</a>
+      <a href="#en">English</a>
+    </nav>
   </header>
 
   <main class="doc-shell">
@@ -54,33 +66,42 @@
         <section id="tr" lang="tr">
           <h1>Questmark Gizlilik Politikası</h1>
           <div class="doc-meta">
-            Uygulama: <strong>Questmark</strong> (<code>com.questmark.app</code>) · Son Güncelleme: <strong>30 Kasım 2026</strong> · İletişim: <a href="mailto:privacy@questmark.app">privacy@questmark.app</a>
+            Uygulama: <strong>Questmark</strong> (<code>com.questmark.app</code>) · Geliştirici: <strong>Taha Yasin Altaş</strong> · Web: <a href="https://questmark.pages.dev">https://questmark.pages.dev</a> · Son Güncelleme: <strong>2 Aralık 2026</strong> · İletişim: <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>
           </div>
 
           <div class="summary-callout">
-            <strong>Kısa Özet:</strong> Questmark %100 cihaz içi (local-first) çalışır. Hesap açma gerektirmez, kişisel verilerinizi geliştirici sunucularına göndermez, reklam göstermez ve hiçbir analitik veya izleme SDK'sı içermez.
+            <strong>Kısa Özet:</strong> Questmark'ın temel çalışma stüdyosu %100 cihaz içi (local-first) çalışır. Hesap açma gerektirmez, kişisel çalışma verilerinizi geliştirici sunucularına göndermez, reklam göstermez ve hiçbir analitik veya izleme SDK'sı içermez. İsteğe bağlı Açık Beta Topluluk alanında gönüllü paylaştığınız gönderiler herkese açık olarak yayımlanır.
           </div>
 
           <h2>1. Cihazınızda Saklanan Veriler</h2>
-          <p>Uygulama içinde oluşturduğunuz tüm veriler yalnızca kendi cihazınızdaki yerel veritabanında (<code>IndexedDB</code>) tutulur:</p>
+          <p>Uygulama içinde oluşturduğunuz tüm kişisel çalışma verileri yalnızca kendi cihazınızdaki yerel veritabanında (<code>IndexedDB</code>) tutulur:</p>
           <ul>
             <li>Taradığınız veya içe aktardığınız soru fotoğrafları ve kırpılmış PDF bölgeleri</li>
             <li>Ders, konu, kaynak, deneme neti, hata türü ve "Altın Kural" notları</li>
-            <li>FSRS aralıklı tekrar geçmişi, Kör Nokta doğrulamaları ve Mini Deneme sonuçları</li>
+            <li>FSRS aralıklı tekrar geçmişi, Kör Nokta doğrulamaları, Mini Deneme, Instants mini oyun ve odak kronometresi kayıtları</li>
             <li>İsteğe bağlı olarak kaydettiğiniz sesli çözüm notları (yalnızca cihaz içi ses verisi)</li>
-            <li>Tema, hedef net ve çalışma süresi tercihleri</li>
+            <li>Tema, hedef net, OBP ve çalışma süresi tercihleri</li>
           </ul>
-          <p>Bu verilere Questmark geliştiricilerinin erişimi yoktur ve veriler hiçbir geliştirici sunucusuna aktarılmaz.</p>
+          <p>Bu yerel verilere Questmark geliştiricisinin erişimi yoktur ve veriler hiçbir geliştirici sunucusuna aktarılmaz.</p>
 
-          <h2>2. Cihaz İzinlerinin Kullanım Amacı</h2>
+          <h2>2. İsteğe Bağlı Açık Beta Topluluk Alanı (<code>/topluluk</code>)</h2>
+          <p>Questmark, öğrencilerin hesap açmadan YKS stratejisi, soru ve PDF ders notu paylaşabilmesi için isteğe bağlı bir <strong>Açık Beta Topluluk</strong> alanı sunar (<a href="https://questmark.pages.dev/topluluk">questmark.pages.dev/topluluk</a>):</p>
+          <ul>
+            <li><strong>Gönüllü ve herkese açık paylaşım:</strong> Topluluğa bir yazı, yorum, soru görseli veya PDF yüklemeyi kendiniz seçtiğinizde, gönderdiğiniz başlık, metin, isteğe bağlı takma ad ve ek dosya Cloudflare D1 / KV altyapısında saklanır ve diğer ziyaretçilere açık şekilde gösterilir.</li>
+            <li><strong>Hesap ve kişisel bilgi yok:</strong> E-posta, telefon numarası veya üyelik istenmez. Lütfen gönderilerinizde kişisel kimlik bilgisi paylaşmayınız.</li>
+            <li><strong>Silme anahtarı &amp; moderasyon:</strong> Paylaşım oluşturduğunuzda yalnızca kendi tarayıcınızda/cihazınızda saklanan tek seferlik bir silme anahtarı (<code>deleteToken</code>) üretilir; sunucuda yalnızca SHA-256 özeti tutulur. Gönderinizi bu anahtarla istediğiniz zaman silebilir veya moderasyon için <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a> adresine yazabilirsiniz.</li>
+            <li><strong>Spam koruması:</strong> Kötüye kullanımı önlemek amacıyla bağlantı adresinin geri döndürülemez tek yönlü kriptografik özeti (ham IP adresi saklanmadan) geçici hız sınırı için en fazla 24 saat bellekte tutulur. Reklam veya izleme çerezi kullanılmaz.</li>
+          </ul>
+
+          <h2>3. Cihaz İzinlerinin Kullanım Amacı</h2>
           <ul>
             <li><strong>Kamera (<code>CAMERA</code>):</strong> Yalnızca belge tarama veya soru fotoğrafı çekme işlemini başlattığınızda kullanılır. Perspektif düzeltme ve görüntü temizleme tamamen cihaz içinde yapılır.</li>
             <li><strong>Mikrofon (<code>RECORD_AUDIO</code>):</strong> Yalnızca bir soruya sesli çözüm anlatımı kaydetmek için kayıt düğmesine dokunduğunuzda kullanılır. Ses kayıtları cihaz içi yerel veritabanında saklanır ve sunucuya yüklenmez.</li>
-            <li><strong>İnternet (<code>INTERNET</code>):</strong> Temel özelliklerin tamamı internetsiz çalışır. İnternet izni yalnızca isteğe bağlı Sokratik AI Rehberi için kendi API anahtarınızı girdiğinizde, doğrudan seçtiğiniz yapay zekâ sağlayıcısına istek göndermek amacıyla kullanılır.</li>
-            <li><strong>Titreşim (<code>VIBRATE</code>):</strong> Tekrar kartları ve mini denemelerde hafif dokunsal geri bildirim için kullanılır.</li>
+            <li><strong>İnternet (<code>INTERNET</code>):</strong> Temel çalışma özelliklerinin tamamı internetsiz çalışır. İnternet izni yalnızca (a) isteğe bağlı Sokratik AI Rehberi için kendi API anahtarınızı girdiğinizde doğrudan seçtiğiniz yapay zekâ sağlayıcısına istek göndermek ve (b) isteğe bağlı Açık Beta Topluluk alanını açtığınızda paylaşımları almak/göndermek için kullanılır.</li>
+            <li><strong>Titreşim (<code>VIBRATE</code>):</strong> Tekrar kartları, Instants oyunları ve mini denemelerde hafif dokunsal geri bildirim için kullanılır.</li>
           </ul>
 
-          <h2>3. İsteğe Bağlı Sokratik AI Rehberi (BYOK — Kendi Anahtarınla)</h2>
+          <h2>4. İsteğe Bağlı Sokratik AI Rehberi (BYOK — Kendi Anahtarınla)</h2>
           <p>Ayarlar bölümünden isteğe bağlı olarak bir yapay zekâ sağlayıcısı (Google Gemini, OpenAI, Anthropic, OpenRouter veya yerel Ollama / özel uç nokta) tanımlarsanız:</p>
           <ul>
             <li>API anahtarınız yalnızca cihazınızın yerel depolamasında saklanır.</li>
@@ -88,18 +109,18 @@
             <li>Bu istekler ilgili sağlayıcının gizlilik politikasına tabidir. Yapay zekâ anahtarı girmeden Questmark'ı %100 çevrimdışı kullanabilirsiniz.</li>
           </ul>
 
-          <h2>4. Veri Paylaşımı, Dışa Aktarma ve Silme</h2>
+          <h2>5. Veri Paylaşımı, Dışa Aktarma ve Silme</h2>
           <ul>
-            <li><strong>Üçüncü taraf paylaşımı yok:</strong> Questmark kullanıcı verilerini toplamaz, satmaz veya üçüncü taraflarla paylaşmaz.</li>
+            <li><strong>Üçüncü taraf satış/profilleme yok:</strong> Questmark kullanıcı verilerini satmaz, kiralamaz veya reklam/analitik ağlarıyla paylaşmaz.</li>
             <li><strong>Kullanıcı kontrollü yedekler:</strong> Oluşturduğunuz <code>.qmark</code> yedek dosyaları, paylaşılabilir soru kartları ve PDF soru kitapçıkları yalnızca sizin seçtiğiniz konuma kaydedilir.</li>
             <li><strong>Kalıcı silme:</strong> Uygulama içinde <strong>Ayarlar → Veriler → Tüm Verileri Temizle</strong> seçeneğiyle veya uygulamayı cihazınızdan kaldırarak tüm yerel verilerinizi anında ve kalıcı olarak silebilirsiniz.</li>
           </ul>
 
-          <h2>5. Öğrenci ve Genç Kullanıcı Gizliliği</h2>
+          <h2>6. Öğrenci ve Genç Kullanıcı Gizliliği</h2>
           <p>Questmark kimlik bilgisi, konum, rehber, reklam kimliği veya davranışsal profil toplamaz; sınav hazırlığındaki öğrencilerin dikkat dağıtıcı reklam ve izleme olmadan güvenle çalışması için tasarlanmıştır.</p>
 
-          <h2>6. İletişim</h2>
-          <p>Gizlilik politikasıyla ilgili sorularınız için <a href="mailto:privacy@questmark.app">privacy@questmark.app</a> adresinden bize ulaşabilirsiniz.</p>
+          <h2>7. İletişim</h2>
+          <p>Gizlilik politikası, veri silme veya topluluk moderasyonu talepleriniz için geliştirici <strong>Taha Yasin Altaş</strong> ile <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a> adresinden iletişime geçebilirsiniz.</p>
         </section>
 
         <hr class="doc-divider" />
@@ -107,33 +128,42 @@
         <section id="en" lang="en">
           <h1>Questmark Privacy Policy</h1>
           <div class="doc-meta">
-            Application: <strong>Questmark</strong> (<code>com.questmark.app</code>) · Last Updated: <strong>November 30, 2026</strong> · Contact: <a href="mailto:privacy@questmark.app">privacy@questmark.app</a>
+            Application: <strong>Questmark</strong> (<code>com.questmark.app</code>) · Developer: <strong>Taha Yasin Altaş</strong> · Web: <a href="https://questmark.pages.dev">https://questmark.pages.dev</a> · Last Updated: <strong>December 2, 2026</strong> · Contact: <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>
           </div>
 
           <div class="summary-callout">
-            <strong>Plain-English Summary:</strong> Questmark is 100% local-first. It requires no account, collects zero user data on developer servers, displays zero ads, and includes zero third-party analytics or tracking SDKs.
+            <strong>Plain-English Summary:</strong> Questmark's core study studio is 100% local-first. It requires no account, sends zero personal study records to developer servers, shows zero ads, and contains zero third-party analytics or tracking SDKs. Content you voluntarily submit to the optional Open Beta Community Hub is published publicly.
           </div>
 
           <h2>1. Data Stored Locally on Your Device</h2>
-          <p>All study records you create stay strictly inside local storage (<code>IndexedDB</code>) on your device:</p>
+          <p>All personal study records you create stay strictly inside local storage (<code>IndexedDB</code>) on your device:</p>
           <ul>
             <li>Scanned exam photos and cropped PDF question images</li>
             <li>Subject/topic metadata, practice exam scores, mistake categories, and Golden Rules notes</li>
-            <li>FSRS spaced-repetition logs, Blind-Spot verification history, and Mini-Exam results</li>
+            <li>FSRS spaced-repetition logs, Blind-Spot verification history, Mini-Exam records, Instants game scores, and focus timer sessions</li>
             <li>Optional voice self-explanation recordings (stored locally as audio blobs on-device)</li>
-            <li>Theme and study goal preferences</li>
+            <li>Theme, target net, OBP, and study preferences</li>
           </ul>
-          <p>Questmark developers have zero access to this data.</p>
+          <p>The developer has zero access to your local study library.</p>
 
-          <h2>2. Device Permissions Explained</h2>
+          <h2>2. Optional Open Beta Community Hub (<code>/topluluk</code>)</h2>
+          <p>Questmark offers an optional, account-free <strong>Open Beta Community Hub</strong> (<a href="https://questmark.pages.dev/topluluk">questmark.pages.dev/topluluk</a>) where students can share study strategies, questions, images, and PDF notes:</p>
+          <ul>
+            <li><strong>Voluntary public posts:</strong> Only content you explicitly submit (title, body, optional nickname, comments, and attached PDF/image files) is stored in Cloudflare D1 / KV and made publicly visible to other visitors.</li>
+            <li><strong>No accounts or PII required:</strong> No sign-up, email, or phone number is collected. Please avoid posting personally identifiable information.</li>
+            <li><strong>Creator deletion &amp; moderation:</strong> Creating a post returns a random local <code>deleteToken</code> stored only in your browser/device (the server stores only its SHA-256 hash) so you can delete your post anytime. For takedown requests, email <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>.</li>
+            <li><strong>Anti-abuse rate limiting:</strong> A non-reversible cryptographic hash of the requester IP (never the raw IP) is stored transiently for up to 24 hours solely to prevent spam and duplicate abuse reports. No advertising or tracking cookies are used.</li>
+          </ul>
+
+          <h2>3. Device Permissions Explained</h2>
           <ul>
             <li><strong>Camera (<code>CAMERA</code>):</strong> Used only when you actively capture or scan a question page. Perspective correction and cleanup run 100% on-device.</li>
             <li><strong>Microphone (<code>RECORD_AUDIO</code>):</strong> Used only when you explicitly press Record on a question to save a local voice self-explanation note. Recordings never leave your device.</li>
-            <li><strong>Internet (<code>INTERNET</code>):</strong> All core functionality works 100% offline. Network access is used exclusively if you opt in to the Bring-Your-Own-Key (BYOK) Socratic AI Tutor to send requests directly to your chosen provider.</li>
-            <li><strong>Vibration (<code>VIBRATE</code>):</strong> Used solely for subtle haptic feedback during swipe reviews and mini-exams.</li>
+            <li><strong>Internet (<code>INTERNET</code>):</strong> All core study features work 100% offline. Network access is used exclusively if you opt in to the Bring-Your-Own-Key (BYOK) Socratic AI Tutor or open the optional Beta Community Hub.</li>
+            <li><strong>Vibration (<code>VIBRATE</code>):</strong> Used solely for subtle haptic feedback during swipe reviews, Instants mini-games, and mini-exams.</li>
           </ul>
 
-          <h2>3. Optional BYOK Socratic AI Tutor</h2>
+          <h2>4. Optional BYOK Socratic AI Tutor</h2>
           <p>If you manually enter an API key in Settings (Google Gemini, OpenAI, Anthropic, OpenRouter, or self-hosted Ollama / custom endpoint):</p>
           <ul>
             <li>Your API key is stored locally on your device only.</li>
@@ -141,15 +171,15 @@
             <li>External provider requests are governed by that provider's privacy policy. You may keep AI unconfigured and use Questmark completely offline.</li>
           </ul>
 
-          <h2>4. Data Sharing, Export &amp; Deletion</h2>
+          <h2>5. Data Sharing, Export &amp; Deletion</h2>
           <ul>
-            <li><strong>No third-party data sharing:</strong> We do not collect, sell, rent, or transfer user data.</li>
+            <li><strong>No third-party data sales:</strong> We never sell, rent, or transfer your data to advertisers or analytics networks.</li>
             <li><strong>User-controlled exports:</strong> Portable <code>.qmark</code> archives and printable PDF study books are generated locally and saved only where you choose.</li>
             <li><strong>Data deletion:</strong> Erase all local data at any time via <strong>Settings → Data → Clear All Data</strong> or by uninstalling the app.</li>
           </ul>
 
-          <h2>5. Contact</h2>
-          <p>For any privacy questions, please email <a href="mailto:privacy@questmark.app">privacy@questmark.app</a>.</p>
+          <h2>6. Contact</h2>
+          <p>For privacy, support, or moderation inquiries, contact developer <strong>Taha Yasin Altaş</strong> at <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>.</p>
         </section>
       </article>
     </div>
@@ -157,9 +187,15 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div><strong>Questmark</strong> (<code>com.questmark.app</code>) — Local-First YKS Study Studio</div>
+      <div>
+        <div><strong>Questmark</strong> (<code>com.questmark.app</code>) — Local-First YKS Study Studio</div>
+        <div class="footer-dev">
+          Developer: <strong>Taha Yasin Altaş</strong> · <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>
+        </div>
+      </div>
       <div class="footer-links">
-        <a href="./index.html">Ana Sayfa / Home</a>
+        <a href="/">Ana Sayfa / Home</a>
+        <a href="/topluluk">Topluluk · Beta</a>
         <a href="#tr">Türkçe</a>
         <a href="#en">English</a>
       </div>

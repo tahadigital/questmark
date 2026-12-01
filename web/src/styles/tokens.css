@@ -1,4 +1,4 @@
-/* Questmark Design Tokens — ARCHITECTURE.md §11.1 */
+/* Questmark Design Tokens — Editorial Liquid Glass v3.0 */
 
 :root {
   /* Light — warm paper, eye-friendly */
@@ -24,6 +24,24 @@
   --muted: #8A8F98;
   --violet: #9A5EB8;
   --violet-soft: #EFE3F5;
+
+  /* Editorial Liquid Glass — Light (Warm Paper Refraction) */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-bg-subtle: rgba(246, 245, 241, 0.62);
+  --glass-border: rgba(30, 34, 39, 0.09);
+  --glass-border-outer: rgba(30, 34, 39, 0.09);
+  --glass-border-strong: rgba(255, 255, 255, 0.85);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(30, 34, 39, 0.04);
+  --glass-shadow: 0 8px 28px rgba(30, 34, 39, 0.08), 0 1px 3px rgba(30, 34, 39, 0.05);
+  --glass-shadow-float: 0 14px 36px rgba(30, 34, 39, 0.14), 0 2px 6px rgba(30, 34, 39, 0.06);
+  --glass-blur: 18px;
+  --glass-blur-heavy: 20px;
+  --glass-saturate: 160%;
+  --glass-accent-ink: #8E5E0E;
+  --ambient-emerald: rgba(47, 122, 107, 0.10);
+  --ambient-amber: rgba(201, 138, 30, 0.08);
+  --ambient-info: rgba(79, 116, 207, 0.05);
 
   /* Semantic */
   --swipe-right: var(--success);
@@ -77,7 +95,7 @@
   /* Layout metrics */
   --tap: 48px;
   --nav-h: 64px;
-  --rail-w: 232px;
+  --rail-w: 244px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -108,6 +126,25 @@
   --muted: #8E949C;
   --violet: #B98AD3;
   --violet-soft: #2E2138;
+
+  /* Editorial Liquid Glass — Dark (Deep Graphite Refraction) */
+  --glass-bg: rgba(24, 27, 30, 0.72);
+  --glass-bg-strong: rgba(24, 27, 30, 0.88);
+  --glass-bg-subtle: rgba(32, 36, 40, 0.60);
+  --glass-border: rgba(231, 229, 223, 0.11);
+  --glass-border-outer: rgba(231, 229, 223, 0.11);
+  --glass-border-strong: rgba(255, 255, 255, 0.17);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --glass-shadow-float: 0 18px 46px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.34);
+  --glass-blur: 20px;
+  --glass-blur-heavy: 20px;
+  --glass-saturate: 150%;
+  --glass-accent-ink: #E0A63F;
+  --ambient-emerald: rgba(93, 181, 161, 0.12);
+  --ambient-amber: rgba(224, 166, 63, 0.09);
+  --ambient-info: rgba(124, 155, 230, 0.07);
+
   --u-tam: #5DB585;
   --u-kismen: #E0A63F;
   --u-ezber: #B98AD3;
@@ -120,4 +157,32 @@
   --err-diger: #8E949C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+
+/* Crisp solid fallback when browser lacks backdrop-filter support */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  [data-theme="dark"] {
+    --glass-bg: var(--surface);
+    --glass-bg-strong: var(--surface);
+    --glass-bg-subtle: var(--surface-2);
+    --glass-border: var(--border);
+  }
+}
+
+/* Accessibility: Reduced Transparency */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="dark"] {
+    --glass-bg: var(--surface);
+    --glass-bg-strong: var(--surface);
+    --glass-bg-subtle: var(--surface-2);
+    --glass-border: var(--border);
+    --glass-highlight: none;
+    --glass-blur: 0px;
+    --glass-blur-heavy: 0px;
+    --ambient-emerald: transparent;
+    --ambient-amber: transparent;
+    --ambient-info: transparent;
+  }
 }

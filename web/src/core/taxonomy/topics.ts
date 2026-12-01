@@ -74,7 +74,7 @@ export const TOPICS: Topic[] = [
   t('tyt-geo', 'eslik-benzerlik', 'Üçgende Eşlik ve Benzerlik', 5),
   t('tyt-geo', 'ucgende-alan', 'Üçgende Alan', 6),
   t('tyt-geo', 'cokgenler', 'Çokgenler', 7),
-  t('tyt-geo', 'dortgenler', 'Dörtgenler (Yamuk, Paralelkenar, Kare, Dikdörtgen, Deltoid)', 8),
+  t('tyt-geo', 'dortgenler', 'Dörtgenler (Yamuk, Paralelkenar, Eşkenar Dörtgen, Kare, Dikdörtgen, Deltoid)', 8),
   t('tyt-geo', 'cember-daire', 'Çember ve Daire (Açı, Uzunluk, Alan)', 9),
   t('tyt-geo', 'kati-cisimler', 'Katı Cisimler (Prizma, Piramit, Silindir, Koni, Küre)', 10),
   t('tyt-geo', 'analitik-temel', 'Analitik Geometri (Temel)', 11),
@@ -157,7 +157,7 @@ export const TOPICS: Topic[] = [
 
   // ===== 10. TYT Din Kültürü (9) =====
   t('tyt-din', 'bilgi-inanc', 'Bilgi ve İnanç', 1),
-  t('tyt-din', 'din-islam', 'Din ve İslam (İbadetler)', 2),
+  t('tyt-din', 'din-islam', 'Din ve İslam', 2),
   t('tyt-din', 'ahlak-degerler', 'İslam ve İbadet / Ahlak ve Değerler', 3),
   t('tyt-din', 'hz-muhammed', "Kur'an'a Göre Hz. Muhammed", 4),
   t('tyt-din', 'vahiy-akil', "Vahiy ve Akıl / Kur'an'da Bazı Kavramlar", 5),
@@ -282,7 +282,7 @@ export const TOPICS: Topic[] = [
   t('ayt-cog1', 'sehirler-yerlesme', "Şehirlerin Fonksiyonları ve Türkiye'de Yerleşme", 3),
   t('ayt-cog1', 'ekonomik-dogal-kaynaklar', 'Ekonomik Faaliyetler ve Doğal Kaynaklar', 4),
   t('ayt-cog1', 'turkiye-ekonomisi', 'Türkiye Ekonomisi (Tarım, Maden, Sanayi, Ulaşım, Turizm)', 5),
-  t('ayt-cog1', 'kalkinma-projeleri', 'Bölgesel Kalkınma Projeleri (GAP, KOP, DOKAP, DAP, ZBK)', 6),
+  t('ayt-cog1', 'kalkinma-projeleri', 'Bölgesel Kalkınma Projeleri (GAP, KOP, DOKAP, DAP, ZBK, YHGP)', 6),
   t('ayt-cog1', 'kuresel-ortam', 'Küresel Ortam: Bölgeler, Ülkeler ve Uluslararası Örgütler', 7),
   t('ayt-cog1', 'cevre-iklim', 'Çevre, Doğal Afetler ve Küresel İklim Değişikliği', 8),
 
@@ -310,7 +310,7 @@ export const TOPICS: Topic[] = [
   t('ayt-cog2', 'jeopolitik-catisma', 'Jeopolitik Konum, Stratejik Su Yolları ve Çatışma Bölgeleri', 8),
   t('ayt-cog2', 'surdurulebilir-kalkinma', 'Çevre Sorunları, Atık Yönetimi ve Sürdürülebilir Kalkınma', 9),
 
-  // ===== 21. AYT Felsefe Grubu (16) =====
+  // ===== 21. AYT Felsefe Grubu (14) =====
   t('ayt-fel', 'felsefe-bilgi-varlik', 'Felsefe: Felsefenin Alanı, Bilgi ve Varlık Felsefesi', 1),
   t('ayt-fel', 'felsefe-ahlak-sanat', 'Felsefe: Ahlak ve Sanat Felsefesi', 2),
   t('ayt-fel', 'felsefe-din-siyaset-bilim', 'Felsefe: Din, Siyaset ve Bilim Felsefesi', 3),
@@ -332,7 +332,7 @@ export const TOPICS: Topic[] = [
   t('ayt-din', 'itikadi-siyasi-fikhi', 'İslam Düşüncesinde İtikadi, Siyasi ve Fıkhi Yorumlar', 3),
   t('ayt-din', 'islam-bilim-tasavvuf', "İslam ve Bilim / Anadolu'da İslam ve Tasavvuf", 4),
   t('ayt-din', 'guncel-dini-meseleler', "İslam'da Güncel Dini Meseleler", 5),
-  t('ayt-din', 'yasayan-dinler', 'Hint, Çin, Yahudilik ve Hristiyanlık Dinleri', 6),
+  t('ayt-din', 'yasayan-dinler', 'Yaşayan Dinler (Yahudilik, Hristiyanlık, Hint ve Çin Dinleri)', 6),
 
   // ===== 23. YDT İngilizce (16) =====
   t('ydt-ing', 'vocabulary', 'Vocabulary (Kelime Bilgisi, Phrasal Verbs, Collocations)', 1),
@@ -369,7 +369,19 @@ export async function loadCustomTopics(): Promise<Topic[]> {
 
 export async function addCustomTopic(subjectId: string, name: string): Promise<Topic> {
   const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error('Konu adı boş olamaz.');
+  }
   const existing = await loadCustomTopics();
+  const normalizedTarget = trimmed.toLocaleLowerCase('tr-TR');
+  const duplicate = [...TOPICS, ...existing].find(
+    (item) =>
+      item.subjectId === subjectId &&
+      item.name.toLocaleLowerCase('tr-TR') === normalizedTarget,
+  );
+  if (duplicate) {
+    return duplicate;
+  }
   const order = TOPICS.filter((item) => item.subjectId === subjectId).length +
     existing.filter((item) => item.subjectId === subjectId).length +
     1;

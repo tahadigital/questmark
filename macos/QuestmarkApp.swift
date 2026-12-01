@@ -239,6 +239,10 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         reviewMenu.addItem(makeItem("ÖSYM Mini Deneme", action: #selector(menuMiniExam), key: "d", mods: [.command, .shift]))
         reviewMenu.addItem(makeItem("Altın Kurallar", action: #selector(menuGoldenRules), key: "k", mods: [.command, .shift]))
         reviewMenu.addItem(makeItem("Müfredat Haritası", action: #selector(menuCurriculumMap), key: "m", mods: [.command, .shift]))
+        reviewMenu.addItem(NSMenuItem.separator())
+        reviewMenu.addItem(makeItem("Instants & Mini Oyunlar", action: #selector(menuPlayArcade), key: "o", mods: [.command, .shift]))
+        reviewMenu.addItem(makeItem("YKS Araçları", action: #selector(menuYksTools), key: "t", mods: [.command, .shift]))
+        reviewMenu.addItem(makeItem("Topluluk · Beta", action: #selector(menuCommunity), key: "b", mods: [.command, .shift]))
         reviewMenuItem.submenu = reviewMenu
         mainMenu.addItem(reviewMenuItem)
 
@@ -307,6 +311,9 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
     @objc private func menuMiniExam() { navigateHash("#/review/exam") }
     @objc private func menuGoldenRules() { navigateHash("#/vault/rules") }
     @objc private func menuCurriculumMap() { navigateHash("#/vault/map") }
+    @objc private func menuPlayArcade() { navigateHash("#/play") }
+    @objc private func menuYksTools() { navigateHash("#/tools") }
+    @objc private func menuCommunity() { navigateHash("#/community") }
     @objc private func menuThemeLight() { setWebTheme("light") }
     @objc private func menuThemeDark() { setWebTheme("dark") }
     @objc private func menuThemeSystem() { setWebTheme("system") }

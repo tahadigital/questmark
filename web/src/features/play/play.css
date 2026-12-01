@@ -1,0 +1,1302 @@
+/* Questmark v3.0 — Instants & YKS Mini-Games (Editorial Liquid Glass) */
+
+.qm-play-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-x: clip;
+}
+
+.qm-play-header {
+  flex-wrap: wrap;
+}
+
+.qm-play-header-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.qm-play-loading-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 180px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.qm-accent-ink {
+  color: var(--glass-accent-ink);
+}
+
+/* ===== Arcade Hub: Featured Instants Hero + 3 Mini-Games ===== */
+.qm-play-hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(220px, 0.85fr);
+  gap: var(--space-5);
+  align-items: center;
+  background:
+    radial-gradient(460px circle at 6% 0%, var(--ambient-emerald), transparent 64%),
+    radial-gradient(420px circle at 96% 100%, var(--ambient-amber), transparent 64%),
+    var(--glass-bg);
+}
+
+@media (max-width: 780px) {
+  .qm-play-hero-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+.qm-play-hero-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.qm-play-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.qm-play-hero-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.qm-play-hero-desc {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+  line-height: 1.55;
+}
+
+.qm-play-hero-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.qm-play-gesture-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.qm-gesture-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.qm-gesture-pill.is-left {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+}
+
+.qm-gesture-pill.is-right {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 28%, transparent);
+}
+
+.qm-play-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 860px) {
+  .qm-play-mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.qm-play-mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.qm-play-mode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-play-mode-icon,
+.qm-play-summary-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+.qm-play-summary-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}
+
+.qm-tone-emerald {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.qm-tone-amber {
+  background: var(--accent-soft);
+  color: var(--glass-accent-ink);
+}
+
+.qm-tone-info {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.qm-tone-violet {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.qm-play-mode-title {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.qm-play-mode-desc {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.qm-mode-best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 9px 12px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-mode-best.is-empty {
+  justify-content: flex-start;
+  color: var(--text-2);
+}
+
+.qm-mode-best-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--glass-accent-ink);
+}
+
+.qm-mode-best-meta {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+/* Recent Scores Strip */
+.qm-play-recent-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-play-recent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.qm-play-section-heading {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-play-recent-sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-play-recent-empty {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+}
+
+.qm-play-recent-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .qm-play-recent-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.qm-play-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  min-width: 0;
+}
+
+.qm-play-recent-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.qm-play-recent-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.qm-play-recent-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.qm-play-recent-info strong {
+  font-size: var(--fs-s);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-play-recent-info span {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-play-recent-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-play-recent-score {
+  font-size: var(--fs-s);
+  color: var(--glass-accent-ink);
+}
+
+/* ===== Shared Active Game Stage & HUD ===== */
+.qm-play-stage {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-x: clip;
+}
+
+.qm-instants-shell {
+  max-width: 520px;
+}
+
+.qm-play-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.qm-play-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.qm-play-hud-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-play-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-play-hud-accent {
+  background: var(--accent-soft);
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--glass-accent-ink) 28%, transparent);
+}
+
+.qm-play-hud-pill.is-warn {
+  background: var(--accent-soft);
+  color: var(--glass-accent-ink);
+}
+
+.qm-play-hud-pill.is-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+/* ===== Instagram Instants Segmented Story Bars ===== */
+.qm-story-segments {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.qm-story-seg-track {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  overflow: hidden;
+}
+
+.qm-story-seg-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  transition: width 120ms linear;
+}
+
+.qm-story-seg-fill.is-right {
+  background: var(--success);
+}
+
+.qm-story-seg-fill.is-left {
+  background: var(--danger);
+}
+
+.qm-story-seg-fill.is-active {
+  background: var(--primary);
+}
+
+.qm-instants-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ===== Swipeable Instants & Trap Blitz Card Stage ===== */
+.qm-instants-card-stage {
+  position: relative;
+  width: 100%;
+  padding: 6px 2px 14px;
+  overflow: hidden;
+}
+
+.qm-instants-card-peek {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 18px;
+  bottom: 4px;
+  border-radius: var(--radius-l);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  transform: scale(0.96);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.qm-instants-card {
+  position: relative;
+  z-index: 2;
+  min-height: 360px;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  user-select: none;
+  cursor: grab;
+  background:
+    radial-gradient(360px circle at 10% 0%, var(--ambient-emerald), transparent 60%),
+    radial-gradient(320px circle at 90% 100%, var(--ambient-amber), transparent 62%),
+    var(--glass-bg-strong);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-float);
+}
+
+.qm-instants-card:active {
+  cursor: grabbing;
+}
+
+.qm-instants-card.glow-left {
+  border-color: var(--danger);
+  box-shadow:
+    var(--glass-highlight),
+    0 12px 34px color-mix(in srgb, var(--danger) 28%, transparent);
+}
+
+.qm-instants-card.glow-right {
+  border-color: var(--success);
+  box-shadow:
+    var(--glass-highlight),
+    0 12px 34px color-mix(in srgb, var(--success) 28%, transparent);
+}
+
+.qm-trap-card {
+  min-height: 270px;
+}
+
+.qm-play-stamp {
+  position: absolute;
+  top: 18px;
+  z-index: 6;
+  padding: 6px 14px;
+  border-radius: var(--radius-s);
+  border: 2.5px solid currentColor;
+  font-size: var(--fs-s);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  background: var(--glass-bg-strong);
+}
+
+.qm-play-stamp.stamp-right {
+  left: 18px;
+  color: var(--success);
+  transform: rotate(-8deg);
+}
+
+.qm-play-stamp.stamp-left {
+  right: 18px;
+  color: var(--danger);
+  transform: rotate(8deg);
+}
+
+.qm-instants-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-play-subject-badge {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--glass-border);
+  padding: 3px 10px;
+}
+
+.qm-play-subject-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.qm-instants-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: auto 0;
+}
+
+.qm-instants-prompt-kicker {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+}
+
+.qm-instants-front-text,
+.qm-trap-statement {
+  margin: 0;
+  font-size: clamp(18px, 3.6vw, 22px);
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.qm-instants-front-hint {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.qm-instants-tap-cue {
+  margin-top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  padding: 8px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-subtle);
+  border: 1px dashed var(--border);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.qm-instants-answer-box {
+  margin-top: var(--space-1);
+  padding: 14px 16px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: qm-play-reveal 180ms var(--ease);
+}
+
+.qm-instants-answer-box.answer-true {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+}
+
+.qm-instants-answer-box.answer-trap {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.qm-instants-answer-box.answer-neutral {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.qm-instants-answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--text);
+}
+
+.qm-instants-answer-box.answer-true .qm-instants-answer-head {
+  color: var(--success);
+}
+
+.qm-instants-answer-box.answer-trap .qm-instants-answer-head {
+  color: var(--danger);
+}
+
+.qm-instants-answer-box.answer-neutral .qm-instants-answer-head {
+  color: var(--primary);
+}
+
+.qm-instants-tag-pill {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.qm-instants-answer-text {
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.qm-instants-swipe-hint-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--glass-border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.qm-hint-left {
+  color: var(--danger);
+}
+
+.qm-hint-right {
+  color: var(--success);
+}
+
+/* ===== Tactile Decision Buttons (Instants & Trap Blitz) ===== */
+.qm-instants-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.qm-instants-flip-btn {
+  min-height: 58px;
+  padding-inline: 14px;
+}
+
+.qm-trap-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.qm-play-decision-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 10px 14px;
+  border-radius: var(--radius-l);
+  border: 1.5px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+  box-shadow: var(--glass-highlight), var(--shadow-1);
+  color: var(--text);
+  text-align: left;
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+
+.qm-play-decision-btn:active {
+  transform: scale(0.97);
+}
+
+.qm-play-decision-btn.is-left {
+  background: color-mix(in srgb, var(--danger-soft) 85%, var(--glass-bg-strong));
+  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+  color: var(--danger);
+}
+
+.qm-play-decision-btn.is-left:hover {
+  border-color: var(--danger);
+}
+
+.qm-play-decision-btn.is-right {
+  background: color-mix(in srgb, var(--success-soft) 85%, var(--glass-bg-strong));
+  border-color: color-mix(in srgb, var(--success) 42%, transparent);
+  color: var(--success);
+}
+
+.qm-play-decision-btn.is-right:hover {
+  border-color: var(--success);
+}
+
+.qm-trap-big-btn {
+  min-height: 66px;
+  padding: 14px 16px;
+}
+
+.qm-play-decision-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.qm-play-decision-copy strong {
+  font-size: var(--fs-s);
+  font-weight: 800;
+}
+
+.qm-play-decision-copy small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+@media (max-width: 440px) {
+  .qm-instants-card {
+    padding: var(--space-4);
+    min-height: 330px;
+  }
+
+  .qm-instants-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qm-instants-flip-btn {
+    grid-column: 1 / -1;
+    order: -1;
+    min-height: 44px;
+  }
+}
+
+/* ===== Trap Blitz Controls & Instant Explanation Banner ===== */
+.qm-trap-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.qm-trap-feedback {
+  padding: 11px 14px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--border);
+  background: var(--glass-bg-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: qm-play-reveal 160ms var(--ease);
+}
+
+.qm-trap-feedback.is-correct {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 48%, transparent);
+}
+
+.qm-trap-feedback.is-wrong {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.qm-trap-feedback-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+.qm-trap-feedback.is-correct .qm-trap-feedback-head {
+  color: var(--success);
+}
+
+.qm-trap-feedback.is-wrong .qm-trap-feedback-head {
+  color: var(--danger);
+}
+
+.qm-trap-feedback-text {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* ===== Memory Match (5-Pair Board) ===== */
+.qm-match-deck-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-match-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-match-deck-title {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-match-deck-sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-match-last-pill {
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.qm-match-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.qm-match-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.qm-match-col-head {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  padding: 0 4px;
+}
+
+.qm-match-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 62px;
+  width: 100%;
+  padding: 12px 13px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-highlight), var(--shadow-1);
+  color: var(--text);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.35;
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+
+.qm-match-tile:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--glass-border));
+  transform: translateY(-1px);
+}
+
+.qm-match-tile.is-selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.qm-match-tile.is-matched {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+  opacity: 0.8;
+  cursor: default;
+}
+
+.qm-match-tile.is-mismatch {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+  animation: qm-play-shake 320ms ease-in-out;
+}
+
+.qm-match-tile-text {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.qm-match-summary-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+}
+
+.qm-match-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fs-s);
+  color: var(--text);
+}
+
+.qm-match-arrow {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* ===== Flash Hunt (4-Choice Fast Recall) ===== */
+.qm-flash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-flash-thumb-frame {
+  max-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qm-flash-thumb-frame img {
+  max-height: 212px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.qm-flash-subtitle {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.qm-flash-prompt {
+  margin: 0;
+  font-size: clamp(18px, 3.5vw, 22px);
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.qm-flash-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.qm-flash-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 11px 14px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--glass-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  text-align: left;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.qm-flash-option:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.qm-flash-option-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.qm-flash-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.qm-flash-option.is-correct {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.qm-flash-option.is-correct .qm-flash-option-letter {
+  background: var(--success);
+  color: #ffffff;
+}
+
+.qm-flash-option.is-wrong {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.qm-flash-option.is-wrong .qm-flash-option-letter {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.qm-flash-option.is-muted {
+  opacity: 0.56;
+}
+
+.qm-flash-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border);
+}
+
+.qm-flash-feedback.is-correct {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+}
+
+.qm-flash-feedback.is-wrong {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.qm-flash-feedback-copy {
+  flex: 1;
+  min-width: 200px;
+}
+
+.qm-flash-feedback-copy strong {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-flash-feedback-copy p {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text);
+  line-height: 1.45;
+}
+
+/* ===== Shared Summary & Missed Review ===== */
+.qm-play-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-play-summary-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qm-play-summary-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-play-summary-sub {
+  margin: 4px 0 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+}
+
+.qm-play-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 560px) {
+  .qm-play-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qm-play-kpi {
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qm-play-kpi-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.qm-play-kpi-val {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.qm-play-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.qm-play-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-play-missed-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-play-missed-item {
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qm-play-missed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-play-missed-stmt {
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-play-missed-exp {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+/* ===== Keyframes & Accessibility Fallbacks ===== */
+@keyframes qm-play-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qm-play-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .qm-play-decision-btn,
+  .qm-instants-card,
+  .qm-play-hero-card {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .qm-play-decision-btn,
+  .qm-instants-card,
+  .qm-play-hero-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qm-match-tile.is-mismatch,
+  .qm-instants-answer-box,
+  .qm-trap-feedback {
+    animation: none !important;
+  }
+}
+
+[data-reduce-motion="true"] .qm-match-tile.is-mismatch,
+[data-reduce-motion="true"] .qm-instants-answer-box,
+[data-reduce-motion="true"] .qm-trap-feedback {
+  animation: none !important;
+}

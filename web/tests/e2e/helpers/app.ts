@@ -193,6 +193,28 @@ export interface QuestmarkDbSnapshot {
     createdAt: number;
     deletedAt: number | null;
   }>;
+  gameScores: Array<{
+    id: string;
+    mode: string;
+    score: number;
+    accuracy: number;
+    bestStreak: number;
+    totalCards: number;
+    durationSec: number;
+    detail?: string;
+    createdAt: number;
+  }>;
+  focusSessions: Array<{
+    id: string;
+    preset: string;
+    label: string;
+    plannedMin: number;
+    actualSec: number;
+    subjectId?: string;
+    completed: boolean;
+    completedAt: number;
+  }>;
+  kv: Array<{ key: string; value: unknown }>;
   blobsMeta: Array<{ id: string; kind: string; mime: string; size: number }>;
   blobsCount: number;
 }
@@ -246,16 +268,29 @@ export async function readQuestmarkDb(page: Page): Promise<QuestmarkDbSnapshot> 
       });
     };
 
-    const [questions, denemeler, reviewLogs, errorLog, books, miniExams, blobsMeta] =
-      await Promise.all([
-        readAll<Record<string, unknown>>('questions'),
-        readAll<Record<string, unknown>>('denemeler'),
-        readAll<Record<string, unknown>>('reviewLogs'),
-        readAll<Record<string, unknown>>('errorLog'),
-        readAll<Record<string, unknown>>('books'),
-        readAll<Record<string, unknown>>('miniExams'),
-        readBlobsMeta(),
-      ]);
+    const [
+      questions,
+      denemeler,
+      reviewLogs,
+      errorLog,
+      books,
+      miniExams,
+      gameScores,
+      focusSessions,
+      kv,
+      blobsMeta,
+    ] = await Promise.all([
+      readAll<Record<string, unknown>>('questions'),
+      readAll<Record<string, unknown>>('denemeler'),
+      readAll<Record<string, unknown>>('reviewLogs'),
+      readAll<Record<string, unknown>>('errorLog'),
+      readAll<Record<string, unknown>>('books'),
+      readAll<Record<string, unknown>>('miniExams'),
+      readAll<Record<string, unknown>>('gameScores'),
+      readAll<Record<string, unknown>>('focusSessions'),
+      readAll<Record<string, unknown>>('kv'),
+      readBlobsMeta(),
+    ]);
     db.close();
 
     return {
@@ -265,6 +300,9 @@ export async function readQuestmarkDb(page: Page): Promise<QuestmarkDbSnapshot> 
       errorLog,
       books,
       miniExams,
+      gameScores,
+      focusSessions,
+      kv,
       blobsMeta,
       blobsCount: blobsMeta.length,
     };

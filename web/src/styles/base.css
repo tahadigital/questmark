@@ -28,10 +28,51 @@ html[data-theme="dark"] {
 }
 
 body {
+  position: relative;
   background-color: var(--bg);
   color: var(--text);
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Subtle editorial ambient emerald & amber mesh glow for tactile Liquid Glass refraction */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(640px circle at 12% -6%, var(--ambient-emerald), transparent 62%),
+    radial-gradient(560px circle at 92% 14%, var(--ambient-amber), transparent 60%),
+    radial-gradient(520px circle at 78% 92%, var(--ambient-emerald), transparent 64%),
+    radial-gradient(460px circle at 10% 88%, var(--ambient-info), transparent 65%);
+}
+
+/* Liquid Glass utility classes */
+.qm-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+
+.qm-glass-strong {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-float);
+}
+
+.qm-glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
 }
 
 button,
@@ -103,9 +144,11 @@ a:hover {
 
 /* App Shell Layout */
 .qm-shell {
+  position: relative;
+  z-index: 1;
   display: flex;
   min-height: 100%;
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
 }
 
@@ -117,7 +160,7 @@ a:hover {
   flex: 1;
   min-width: 0;
   padding-top: var(--safe-top);
-  padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--space-4));
+  padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--space-6));
 }
 
 .qm-main.qm-main-fullscreen {
@@ -153,21 +196,24 @@ a:hover {
   color: var(--text-2);
 }
 
-/* Mobile Bottom Nav */
+/* Mobile Floating Liquid Glass Bottom Dock */
 .qm-bottom-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(var(--nav-h) + var(--safe-bottom));
-  padding: 0 var(--space-2) var(--safe-bottom);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
+  left: 10px;
+  right: 10px;
+  bottom: calc(8px + var(--safe-bottom));
+  height: var(--nav-h);
+  padding: 0 var(--space-2);
+  border-radius: 24px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
   z-index: 40;
-  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.04);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-float);
 }
 
 .qm-nav-item {
@@ -182,9 +228,10 @@ a:hover {
   color: var(--text-3);
   font-size: 11px;
   font-weight: 600;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
   padding: 4px;
-  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
 }
 
 .qm-nav-item:hover {
@@ -193,22 +240,30 @@ a:hover {
 
 .qm-nav-item.active {
   color: var(--primary);
+  background: color-mix(in srgb, var(--primary-soft) 72%, transparent);
 }
 
 .qm-nav-fab {
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
   margin: 0 auto;
   border-radius: var(--radius-pill);
-  border: none;
-  background: var(--primary);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--primary) 86%, #ffffff 18%),
+    var(--primary)
+  );
   color: var(--primary-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-2);
-  transform: translateY(-6px);
-  transition: transform var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 8px 22px color-mix(in srgb, var(--primary) 36%, transparent);
+  transform: translateY(-8px);
+  transition: transform var(--dur-1) var(--ease-spring), filter var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
 }
 
 .qm-nav-fab:hover {
@@ -216,18 +271,24 @@ a:hover {
 }
 
 .qm-nav-fab:active {
-  transform: translateY(-4px) scale(0.96);
+  transform: translateY(-5px) scale(0.95);
 }
 
-/* Mobile Compact Brand Topbar (< 900px) */
+/* Mobile Compact Liquid Glass Brand Topbar (< 900px) */
 .qm-mobile-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 10px var(--space-4);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: 9px var(--space-3);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
 }
 
 .qm-mobile-brand-btn {
@@ -237,12 +298,14 @@ a:hover {
   background: transparent;
   padding: 2px 0;
   color: var(--text);
+  flex-shrink: 0;
 }
 
 .qm-mobile-quick-links {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
 }
 
 .qm-mobile-quick-pill {
@@ -250,26 +313,47 @@ a:hover {
   align-items: center;
   gap: 4px;
   min-height: 32px;
-  padding: 4px 10px;
+  padding: 4px 9px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-subtle);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: var(--glass-highlight);
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
+    color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 .qm-mobile-quick-pill.active,
 .qm-mobile-quick-pill:hover {
   background: var(--primary-soft);
-  border-color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
   color: var(--primary);
 }
 
-/* Desktop Left Rail >= 900px */
+.qm-mobile-quick-pill:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 390px) {
+  .qm-mobile-topbar {
+    padding: 8px 10px;
+  }
+
+  .qm-mobile-quick-links {
+    gap: 4px;
+  }
+
+  .qm-mobile-quick-pill {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+}
+
+/* Desktop Left Liquid Glass Rail >= 900px */
 @media (min-width: 900px) {
   .qm-bottom-nav,
   .qm-mobile-topbar {
@@ -282,13 +366,21 @@ a:hover {
     left: 0;
     bottom: 0;
     width: var(--rail-w);
-    background: var(--surface);
-    border-right: 1px solid var(--border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    border-right: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 4px 0 24px rgb(30 34 39 / 0.04);
     display: flex;
     flex-direction: column;
     padding: var(--space-4) var(--space-3);
-    gap: var(--space-2);
+    gap: 6px;
+    overflow-y: auto;
     z-index: 40;
+  }
+
+  [data-theme="dark"] .qm-rail {
+    box-shadow: var(--glass-highlight), 6px 0 32px rgb(0 0 0 / 0.36);
   }
 
   .qm-main {
@@ -305,7 +397,7 @@ a:hover {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-2) var(--space-2);
     border: none;
     background: transparent;
     text-align: left;
@@ -313,9 +405,9 @@ a:hover {
   }
 
   .qm-rail-section-label {
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
     padding: var(--space-2) var(--space-3) 2px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--glass-border);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -328,32 +420,36 @@ a:hover {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    min-height: 44px;
+    min-height: 42px;
     padding: 0 var(--space-3);
     border-radius: var(--radius-m);
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
     color: var(--text-2);
     font-size: var(--fs-s);
     font-weight: 600;
     text-align: left;
-    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
   }
 
   .qm-rail-sublink {
-    min-height: 38px;
+    min-height: 36px;
     padding: 0 10px;
     font-size: 13px;
   }
 
   .qm-rail-link:hover {
-    background: var(--surface-2);
+    background: var(--glass-bg-subtle);
+    border-color: var(--glass-border);
     color: var(--text);
   }
 
   .qm-rail-link.active {
-    background: var(--primary-soft);
+    background: color-mix(in srgb, var(--primary-soft) 84%, var(--surface));
+    border-color: color-mix(in srgb, var(--primary) 30%, transparent);
     color: var(--primary);
+    box-shadow: var(--glass-highlight);
   }
 
   .qm-rail-link-left {
@@ -377,8 +473,8 @@ a:hover {
     font-size: 11px;
     font-weight: 500;
     color: var(--text-3);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+    background: var(--glass-bg-subtle);
+    border: 1px solid var(--glass-border);
     border-radius: 5px;
     padding: 1px 5px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -389,12 +485,31 @@ a:hover {
   .qm-rail-footer {
     margin-top: auto;
     padding-top: var(--space-3);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--glass-border);
     font-size: var(--fs-xs);
     color: var(--text-3);
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+}
+
+/* Reduced transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  body::before {
+    display: none;
+  }
+
+  .qm-glass,
+  .qm-glass-strong,
+  .qm-glass-card,
+  .qm-rail,
+  .qm-bottom-nav,
+  .qm-mobile-topbar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
   }
 }
 

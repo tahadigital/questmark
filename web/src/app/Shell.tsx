@@ -66,7 +66,7 @@ interface QuickToolLink {
   matches(path: string): boolean;
 }
 
-const V2_TOOL_LINKS: QuickToolLink[] = [
+const STUDY_TOOL_LINKS: QuickToolLink[] = [
   {
     id: 'mini-exam',
     label: 'Mini Deneme',
@@ -91,6 +91,30 @@ const V2_TOOL_LINKS: QuickToolLink[] = [
     shortcut: 'g m',
     matches: (p) => p === '/vault/map',
   },
+  {
+    id: 'play-arcade',
+    label: 'Instants & Oyunlar',
+    href: '#/play',
+    icon: 'gamepad',
+    shortcut: 'g o',
+    matches: (p) => p === '/play',
+  },
+  {
+    id: 'yks-tools',
+    label: 'YKS Araçları',
+    href: '#/tools',
+    icon: 'calculator',
+    shortcut: 'g t',
+    matches: (p) => p === '/tools',
+  },
+  {
+    id: 'community-beta',
+    label: 'Topluluk · Beta',
+    href: '#/community',
+    icon: 'users',
+    shortcut: 'g c',
+    matches: (p) => p === '/community',
+  },
 ];
 
 const ROOT_PATHS = new Set(['/review', '/vault', '/books', '/settings']);
@@ -113,7 +137,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
   const lastBackRef = useRef<number>(0);
   const chordRef = useRef<{ key: string; at: number } | null>(null);
 
-  // Desktop keyboard chords: g r / g d / g k / g a / g m / g e / g b / g s
+  // Desktop keyboard chords: g r / g d / g k / g a / g m / g o / g t / g c / g e / g b / g s
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return;
@@ -126,6 +150,9 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
         else if (key === 'k') navigate('#/vault');
         else if (key === 'a') navigate('#/vault/rules');
         else if (key === 'm') navigate('#/vault/map');
+        else if (key === 'o') navigate('#/play');
+        else if (key === 't') navigate('#/tools');
+        else if (key === 'c') navigate('#/community');
         else if (key === 'e') navigate('#/capture');
         else if (key === 'b') navigate('#/books');
         else if (key === 's') navigate('#/settings');
@@ -241,7 +268,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             aria-label="Çalışma araçları"
             style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}
           >
-            {V2_TOOL_LINKS.map((tool) => {
+            {STUDY_TOOL_LINKS.map((tool) => {
               const active = tool.matches(route.path);
               return (
                 <button
@@ -249,6 +276,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
                   type="button"
                   className={`qm-rail-link qm-rail-sublink ${active ? 'active' : ''}`}
                   aria-current={active ? 'page' : undefined}
+                  data-testid={`rail-tool-${tool.id}`}
                   onClick={() => navigate(tool.href)}
                 >
                   <span className="qm-rail-link-left">
@@ -284,19 +312,30 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             <div className="qm-mobile-quick-links">
               <button
                 type="button"
-                className={`qm-mobile-quick-pill ${route.path === '/review/exam' ? 'active' : ''}`}
-                onClick={() => navigate('#/review/exam')}
+                className={`qm-mobile-quick-pill ${route.path === '/play' ? 'active' : ''}`}
+                data-testid="mobile-pill-play"
+                onClick={() => navigate('#/play')}
               >
-                <Icon name="clipboard" size={14} />
-                <span>Deneme</span>
+                <Icon name="gamepad" size={14} />
+                <span>Oyun</span>
               </button>
               <button
                 type="button"
-                className={`qm-mobile-quick-pill ${route.path === '/vault/rules' ? 'active' : ''}`}
-                onClick={() => navigate('#/vault/rules')}
+                className={`qm-mobile-quick-pill ${route.path === '/tools' ? 'active' : ''}`}
+                data-testid="mobile-pill-tools"
+                onClick={() => navigate('#/tools')}
               >
-                <Icon name="award" size={14} />
-                <span>Kurallar</span>
+                <Icon name="calculator" size={14} />
+                <span>Araçlar</span>
+              </button>
+              <button
+                type="button"
+                className={`qm-mobile-quick-pill ${route.path === '/community' ? 'active' : ''}`}
+                data-testid="mobile-pill-community"
+                onClick={() => navigate('#/community')}
+              >
+                <Icon name="users" size={14} />
+                <span>Topluluk</span>
               </button>
             </div>
           </header>
@@ -412,6 +451,24 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
               </div>
             </div>
           </button>
+
+          <div className="qm-action-section-label">Hızlı Çalışma Araçları</div>
+          <div className="qm-action-quick-grid">
+            {STUDY_TOOL_LINKS.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                className={`qm-action-quick-btn ${tool.matches(route.path) ? 'active' : ''}`}
+                onClick={() => {
+                  setAddOpen(false);
+                  navigate(tool.href);
+                }}
+              >
+                <Icon name={tool.icon} size={16} />
+                <span>{tool.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </Sheet>
 

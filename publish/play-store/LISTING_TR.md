@@ -1,6 +1,11 @@
 # Google Play Store — Türkçe Mağaza Metni (`tr-TR`)
 
 > **Paket Kimliği:** `com.questmark.app`  
+> **Geliştirici:** Taha Yasin Altaş  
+> **Destek E-Postası:** `tahayasinaltas25@gmail.com`  
+> **Web Sitesi:** `https://questmark.pages.dev` (Yedek: `https://questmark.mavie.workers.dev`)  
+> **Gizlilik Politikası:** `https://questmark.pages.dev/privacy.html`  
+> **Açık Beta Topluluk:** `https://questmark.pages.dev/topluluk`  
 > **Kategori:** Eğitim (`EDUCATION`)  
 > **İçerik Derecelendirmesi:** Herkes / PEGI 3  
 > **Fiyatlandırma:** Ücretsiz · Reklam Yok · Uygulama İçi Satın Alma Yok · Abonelik Yok
@@ -19,9 +24,9 @@ Questmark: YKS Hata Defteri
 ## Kısa Açıklama (maks. 80 karakter)
 
 ```text
-Yanlışlarını tara, FSRS ile kavra, kendi YKS PDF soru kitabını bas. %100 yerel.
+Yanlışlarını tara, FSRS & Instants ile kavra, kendi YKS PDF kitabını bas.
 ```
-*(79 / 80 karakter)*
+*(73 / 80 karakter)*
 
 ---
 
@@ -30,43 +35,44 @@ Yanlışlarını tara, FSRS ile kavra, kendi YKS PDF soru kitabını bas. %100 y
 ```text
 Sorularını işaretle, eksiklerini kitaba dönüştür.
 
-Questmark, YKS (TYT · AYT · YDT) hazırlık sürecindeki yanlış ve boş sorularını yalnızca biriktirmekle kalmayıp gerçekten öğrenmeni sağlayan, %100 cihazında çalışan (local-first), aboneliksiz ve reklamsız bir aktif tekrar ve kişisel soru kitabı atölyesidir.
+Questmark 3.0, YKS (TYT · AYT · YDT) hazırlık sürecindeki yanlış ve boş sorularını yalnızca biriktirmekle kalmayıp gerçekten öğrenmeni sağlayan, %100 cihazında çalışan (local-first), aboneliksiz ve reklamsız bir aktif tekrar, mini oyun ve kişisel soru kitabı atölyesidir.
 
 Neden Questmark?
-Çoğu hata defteri uygulaması fotoğrafları klasörlere yığar, internet bağlantısı veya aylık abonelik ister ve bir daha açılmayan yüzlerce ekran görüntüsü üretir. Questmark ise her yanlış soruyu bilimsel tekrar takvimine bağlar, sahte kavramayı yakalar ve sınavdan önce masana koyabileceğin kendi baskıya hazır PDF kitapçığına dönüştürür.
+Çoğu hata defteri uygulaması fotoğrafları klasörlere yığar, aylık abonelik ister ve bir daha açılmayan yüzlerce ekran görüntüsü üretir. Questmark ise her yanlış soruyu bilimsel FSRS tekrar takvimine bağlar, Kör Nokta ile sahte kavramayı yakalar, teneffüslerde hızlı Instants oyunlarıyla pekiştirir ve sınavdan önce masana koyabileceğin kendi baskıya hazır PDF kitapçığına dönüştürür.
 
 ÖNE ÇIKAN ÖZELLİKLER
 
 • Tekrar Stüdyosu — Kaydırmalı Kartlar, FSRS ve Kör Nokta
-  Anki'nin modern FSRS aralıklı tekrar algoritmasıyla soruları tam unutmak üzereyken karşına çıkarır. Kartları tek parmakla kaydır, A–E hızlı şık kontrolü yap, kart üstü karalama tahtasında çözümünü dene. "Biliyorum" dediğin sorular belirli aralıklarla "Kör Nokta" kontrolüne girer; böylece ezber ile gerçek kavrama net biçimde ayrılır.
+  Modern FSRS aralıklı tekrar algoritmasıyla soruları tam unutmak üzereyken karşına çıkarır. Kartları tek parmakla kaydır, A–E hızlı şık kontrolü yap, kart üstü karalama tahtasında çözümünü dene. "Biliyorum" dediğin sorular "Kör Nokta" kontrolüne girerek ezber ile gerçek kavramayı ayırır.
+
+• Instants & YKS Mini Oyunları (Yeni · v3.0)
+  Instagram akışı rahatlığında dikey mikro tekrar kartları, "Doğru mu Tuzak mı?" ÖSYM tuzak avı ve Edebiyat eser–yazar / formül eşleştirme mini oyunlarıyla otobüste veya molalarda net topla.
+
+• YKS Puan Hesaplayıcı & Odak Kronometresi (Yeni · v3.0)
+  Güncel ÖSYM katsayılarıyla TYT, AYT (SAY/EA/SÖZ) ve YDT puan + tahmini sıralama bandı (OBP ve kırık OBP dahil), 25/50 dk Pomodoro, 165/180 dk gerçek sınav dayanıklılık kronometresi ve sınav haftası kontrol listesi.
 
 • Mini Deneme Modu (Süre Baskılı Karma Tekrar)
-  Kendi yanlışlarından 5, 10 veya 20 soruluk süreli mini denemeler oluştur. ÖSYM temposunda optik işaretleme ile kendini test et; süre sonunda net, doğruluk ve konu bazlı performans raporunu incele.
+  Kendi yanlışlarından 5, 10 veya 20 soruluk süreli mini denemeler oluştur. ÖSYM temposunda optik işaretleme yap, süre sonunda net ve konu analizini incele.
 
-• Belge Tarayıcı ve PDF Deneme Kırpıcı
-  Deneme kitapçığındaki sayfayı fotoğrafla; 4 köşe perspektif düzeltme, gölge temizleme ve uyarlamalı siyah-beyaz filtrelerle kâğıdı matbaa netliğine getir. Tek sayfadan birden fazla soruyu hızla böl veya PDF denemelerden doğrudan soru kırp. Diğer uygulamalardan Paylaş menüsüyle fotoğraf/PDF gönder.
+• 4-Köşe Belge Tarayıcı ve PDF Deneme Kırpıcı
+  Deneme kitapçığındaki sayfayı fotoğrafla; perspektif düzeltme, gölge temizleme ve uyarlamalı siyah-beyaz filtrelerle matbaa netliğine getir. Tek sayfadan çoklu soru böl veya PDF denemelerden kırp. Android Paylaş menüsünden tek dokunuşla al.
 
-• Sesli Kendine Anlatım (Feynman Tekniği)
-  Bir sorunun mantığını 90 saniyeye kadar kendi sesinle kaydet ve soruya ekle. Haftalar sonra tekrar ederken kendi sesinden çözüm stratejini dinle. Ses kayıtları yalnızca cihazında saklanır.
-
-• Altın Kurallar Defteri ve Son 48 Saat Cep Özeti
-  Her sorudan çıkardığın kritik formülü veya tuzağı "Altın Kural" olarak işaretle. Sınav haftasında tüm derslerin altın kurallarını tek ekranda tara ya da tek dokunuşla yazdırılabilir "Son 48 Saat Cep Özet PDF"i oluştur.
+• Sesli Kendine Anlatım (Feynman) & Altın Kurallar
+  Çözüm mantığını 90 saniyeye kadar kendi sesinle kaydet (yalnızca cihazında saklanır), tek cümlelik kritik formülleri işaretle ve tek dokunuşla "Son 48 Saat Cep Özet PDF"i oluştur.
 
 • Kitap Atölyesi — Kendi ÖSYM Tarzı PDF Soru Kitabın
-  Seçtiğin ders, konu veya hata türüne göre baskıya hazır kişisel PDF soru kitapçıkları üret. ÖSYM 2-sütun sınav düzeni veya 1-sütun çalışma düzeni, gömülü Türkçe karakter desteği, kapak sayfası, cevap anahtarı, yazdırılabilir ÖSYM A–E optik formu ve Altın Kurallar eki tek dokunuşla hazır.
+  Seçtiğin ders, konu veya hata türüne göre baskıya hazır kişisel PDF soru kitapçıkları üret. ÖSYM 2-sütun veya 1-sütun düzen, gömülü Türkçe yazı tipi, kapak, cevap anahtarı, yazdırılabilir A–E optik formu ve Altın Kurallar eki hazır.
 
-• 23 Derslik YKS Müfredat Hakimiyet Haritası
-  Güncel TYT, AYT ve YDT konu taksonomisi üzerinde zayıf halkalarını ısı haritasında gör, hedef TYT/AYT netlerine göre otomatik 7 günlük akıllı çalışma planı al.
+• Açık Beta Topluluk & PDF Paylaşım Alanı (İsteğe Bağlı)
+  Hesap açmadan YKS çalışma stratejilerini paylaş, takıldığın soruları yükle, PDF ders notlarını indir ve yorumlarda diğer öğrencilerle birlikte çöz.
 
-• Sokratik AI Rehberi (İsteğe Bağlı, Kendi Anahtarınla)
-  Cevabı doğrudan söylemek yerine 4 kademeli ipucuyla (mikro ipucu → strateji → adım adım çözüm → hata yansıması) düşünmeni destekler. İstersen kendi Gemini, OpenAI, Anthropic, OpenRouter veya yerel Ollama anahtarını bağla; istersen tamamen internetsiz çevrimdışı rehber modunu kullan.
+• %100 Yerel Gizlilik ve Bulutsuz Taşınabilirlik (.qmark)
+  Kişisel çalışma verilerin tamamen cihazında kalır; reklam, izleyici veya abonelik yoktur. Tek dosya (.qmark) yedeğiyle Android ve macOS arasında saniyeler içinde geçiş yap.
 
-• %100 Yerel Gizlilik ve Bulutsuz Taşınabilirlik
-  Hesap açmak yok, sunucuya veri yüklemek yok, reklam veya izleyici yok. Tüm soruların, ses notların ve deneme kayıtların cihazında saklanır. Tek dosya (.qmark) yedeğiyle Android telefonun ile macOS bilgisayarın arasında verilerini saniyeler içinde taşı.
-
-Sınav yolunda gürültüyü azalt, yanlışlarını kalıcı puana çevir.
+Geliştirici & İletişim: Taha Yasin Altaş · tahayasinaltas25@gmail.com
+Web & Topluluk: https://questmark.pages.dev
 ```
-*(3.440 / 4.000 karakter — kontrol edildi)*
+*(3.368 / 4.000 karakter — kontrol edildi)*
 
 ---
 
@@ -80,15 +86,14 @@ Sınav yolunda gürültüyü azalt, yanlışlarını kalıcı puana çevir.
 
 ---
 
-## Sürüm Notları — "Yenilikler" v2.0 (maks. 500 karakter)
+## Sürüm Notları — "Yenilikler" v3.0 (maks. 500 karakter)
 
 ```text
-Questmark 2.0 ile YKS çalışman tam kapsamlı bir stüdyoya dönüşüyor:
-• Mini Deneme Modu: Yanlışlarından 5/10/20 soruluk süreli karma denemeler
-• Sesli Anlatım: Sorulara cihaz içi 90 sn sesli çözüm notu ekleme
-• Altın Kurallar & Son 48 Saat Cep Özet PDF'i
-• 23 Derslik YKS Hakimiyet Haritası ve 7 Günlük Akıllı Çalışma Planı
-• Kitap Atölyesi v2: Yazdırılabilir ÖSYM optik formu ve paylaşılabilir soru kartı
-• Android Paylaş menüsünden doğrudan fotoğraf/PDF alma ve yenilenen marka tasarımı
+Questmark 3.0 — Liquid Glass & YKS Süper Stüdyo:
+• Yeni Liquid Glass sakin arayüz (Aydınlık & Karanlık tema)
+• Instants & YKS Mini Oyunları: Dikey mikro tekrar, ÖSYM tuzak avı ve formül/eser eşleştirme
+• YKS Puan & Sıralama Hesaplayıcı (OBP / kırık OBP) + 165/180 dk Odak Kronometresi
+• İsteğe bağlı Açık Beta Topluluk: Hesapsız YKS blog, soru ve PDF not paylaşımı (questmark.pages.dev/topluluk)
+• Geliştirici iletişim: tahayasinaltas25@gmail.com
 ```
-*(487 / 500 karakter)*
+*(474 / 500 karakter)*

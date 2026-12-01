@@ -68,8 +68,8 @@ describe('Questmark v2.0 Core Contract, DB v2, Audio Blobs, Golden Rules, Incomi
     }
   });
 
-  it('cleanly upgrades an existing v1 IndexedDB to v2 preserving all v1 rows and enabling miniExams', async () => {
-    expect(SCHEMA_VERSION).toBe(2);
+  it('cleanly upgrades an existing v1 IndexedDB to v2+ preserving all v1 rows and enabling miniExams', async () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(2);
     const dbName = `qm-v1-upgrade-test-${Math.random().toString(36).slice(2)}`;
 
     // 1. Create and populate a v1 database using the exact v1.0 schema
@@ -121,12 +121,12 @@ describe('Questmark v2.0 Core Contract, DB v2, Audio Blobs, Golden Rules, Incomi
     await v1.table('kv').put({ key: 'settings', value: { theme: 'dark', dailyGoal: 25 } });
     v1.close();
 
-    // 2. Reopen same database using QuestmarkDB (version 2)
+    // 2. Reopen same database using QuestmarkDB (latest schema)
     const v2 = new QuestmarkDB(dbName);
     tempDbs.push(v2);
     await v2.open();
 
-    expect(v2.verno).toBe(2);
+    expect(v2.verno).toBe(SCHEMA_VERSION);
     const preservedQ = await v2.questions.get('v1-q-1');
     expect(preservedQ?.note).toBe('v1 kaydı korunmalı');
     expect(preservedQ?.source).toBe('Özdebir');

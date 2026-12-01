@@ -7,9 +7,9 @@ plugins {
 
 fun readWebPackageVersion(): String {
     val pkg = rootProject.file("../web/package.json")
-    if (!pkg.exists()) return "2.0.0"
+    if (!pkg.exists()) return "3.0.0"
     val match = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(pkg.readText())
-    return match?.groupValues?.getOrNull(1) ?: "2.0.0"
+    return match?.groupValues?.getOrNull(1) ?: "3.0.0"
 }
 
 val envKeystorePath = System.getenv("QM_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
@@ -34,7 +34,7 @@ android {
         applicationId = "com.questmark.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         versionName = readWebPackageVersion()
     }
 

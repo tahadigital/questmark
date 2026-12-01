@@ -1,10 +1,12 @@
-import type { Settings } from './types';
+import type { FocusPreset, GameMode, Settings } from './types';
 
 export type QmEvents = {
   'question:saved': { id: string; isNew: boolean };
   'review:logged': { questionId: string; logId: string; isBlindSpot: boolean; caught: boolean };
   'session:ended': { sessionId: string };
   'miniExam:saved': { id: string };
+  'gameScore:saved': { id: string; mode: GameMode; score: number };
+  'focusSession:saved': { id: string; preset: FocusPreset; actualSec: number };
   'archive:imported': { mode: 'merge' | 'replace'; counts: Record<string, number> };
   'settings:changed': { keys: (keyof Settings)[] };
   toast: {

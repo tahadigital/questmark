@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Questmark — Sorularını işaretle, eksiklerini kitaba dönüştür.</title>
-  <meta name="description" content="YKS (TYT · AYT · YDT) için %100 yerel, aboneliksiz ve reklamsız aktif tekrar stüdyosu, belge tarayıcı, Sokratik AI rehberi ve kişisel ÖSYM PDF soru kitabı atölyesi." />
+  <title>Questmark 3.0 — Sorularını işaretle, eksiklerini kitaba dönüştür.</title>
+  <meta name="description" content="YKS (TYT · AYT · YDT) için %100 yerel, aboneliksiz ve reklamsız aktif tekrar stüdyosu, Instagram tarzı Instants & mini oyunlar, YKS puan/odak araçları, belge tarayıcı, kişisel ÖSYM PDF kitap atölyesi ve hesapsız Açık Beta Topluluk." />
+  <meta name="author" content="Taha Yasin Altaş" />
   <meta name="theme-color" content="#2F7A6B" />
-  <meta property="og:title" content="Questmark — YKS Hata Defteri &amp; Kitap Atölyesi" />
-  <meta property="og:description" content="Yanlışlarını tara, FSRS + Kör Nokta ile kavra, kendi baskıya hazır ÖSYM PDF soru kitabını bas. %100 yerel." />
-  <meta property="og:image" content="./assets/og-banner.png" />
+  <link rel="canonical" href="https://questmark.pages.dev/" />
+  <meta property="og:title" content="Questmark 3.0 — YKS Hata Defteri, Instants &amp; Kitap Atölyesi" />
+  <meta property="og:description" content="Yanlışlarını tara, FSRS + Instants ile kavra, YKS puanını hesapla, kendi ÖSYM PDF soru kitabını bas ve Açık Beta Topluluk'ta PDF/soru paylaş." />
+  <meta property="og:image" content="https://questmark.pages.dev/assets/og-banner.svg" />
+  <meta property="og:url" content="https://questmark.pages.dev/" />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
   <script>
     (function () {
       try {
@@ -25,9 +28,11 @@
   </script>
 </head>
 <body>
+  <div class="ambient-aura" aria-hidden="true"></div>
+
   <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand-link" href="./index.html" aria-label="Questmark Ana Sayfa">
+    <div class="header-pill">
+      <a class="brand-link" href="/" aria-label="Questmark Ana Sayfa">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="var(--primary)" />
           <path d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z" fill="var(--accent)" />
@@ -37,16 +42,25 @@
 
       <nav class="nav-links" aria-label="Ana menü">
         <a href="#ozellikler">Özellikler</a>
+        <a href="/topluluk"><span class="nav-beta-dot" aria-hidden="true"></span>Topluluk · Beta</a>
         <a href="#karsilastirma">Karşılaştırma</a>
         <a href="#indir">İndir</a>
-        <a href="./privacy.html">Gizlilik Politikası</a>
+        <a href="/privacy.html">Gizlilik</a>
       </nav>
 
       <div class="header-actions">
         <button class="theme-btn" id="themeToggle" type="button" aria-label="Tema değiştir" title="Aydınlık / Karanlık tema">◐</button>
-        <a class="btn btn-primary btn-sm" href="#indir">Ücretsiz İndir</a>
+        <a class="btn btn-primary btn-sm" href="/topluluk">Topluluk (Beta)</a>
       </div>
     </div>
+
+    <nav class="mobile-subnav" aria-label="Mobil hızlı menü">
+      <a href="/" class="active">Ana Sayfa</a>
+      <a href="/topluluk">Topluluk · Beta</a>
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#indir">İndir</a>
+      <a href="/privacy.html">Gizlilik</a>
+    </nav>
   </header>
 
   <main>
@@ -56,63 +70,148 @@
         <div>
           <div class="eyebrow-pill">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            QUESTMARK 2.0 · YKS (TYT · AYT · YDT)
+            QUESTMARK 3.0 · LIQUID GLASS · YKS (TYT · AYT · YDT)
           </div>
-          <h1>Yanlışlarını tara.<br />Swipe ile kavra.<br /><em>Kendi kitabını bas.</em></h1>
+          <h1>Yanlışlarını tara.<br />Hızlı tekrarlarla kavra.<br /><em>Kendi kitabını bas.</em></h1>
           <p class="hero-lead">
-            Fotoğrafları galeride unutulan klasörlere yığma. Questmark her yanlış soruyu bilimsel FSRS tekrar takvimine bağlar, Kör Nokta ile sahte kavramayı yakalar ve eksiklerini baskıya hazır kişisel PDF soru kitabına dönüştürür.
+            Sakin, aboneliksiz ve %100 cihaz içi YKS çalışma stüdyosu. FSRS + Kör Nokta tekrarları, Instagram tarzı <strong>Instants &amp; Mini Oyunlar</strong>, YKS puan/odak araçları, baskıya hazır ÖSYM PDF kitap atölyesi ve hesapsız <strong>Açık Beta Topluluk</strong> tek yerde.
           </p>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#indir">Android İndir (Play / APK)</a>
-            <a class="btn btn-secondary" href="#indir">macOS Masaüstü (.dmg)</a>
+            <a class="btn btn-primary" href="/topluluk">Açık Beta Topluluğa Gir →</a>
+            <a class="btn btn-secondary" href="#indir">Android &amp; macOS İndir</a>
           </div>
           <div class="trust-strip">
-            <span class="trust-item">%100 Çevrimdışı &amp; Yerel</span>
+            <span class="trust-item">%100 Çevrimdışı Çekirdek</span>
             <span class="trust-item amber">Aboneliksiz &amp; Reklamsız</span>
             <span class="trust-item">Hesap Gerektirmez</span>
             <span class="trust-item amber">.qmark Taşınabilir Yedek</span>
           </div>
         </div>
 
-        <div class="hero-stage" aria-label="Questmark Tekrar Stüdyosu önizlemesi">
-          <div class="stage-card">
-            <div class="stage-card-top">
-              <div class="stage-pills">
-                <span class="chip chip-emerald">AYT Matematik</span>
-                <span class="chip chip-amber">Kör Nokta</span>
+        <!-- Interactive Liquid Glass v3.0 Showcase Stage -->
+        <div class="hero-stage" aria-label="Questmark 3.0 etkileşimli önizleme">
+          <div class="stage-tabs" role="tablist" aria-label="Özellik önizlemeleri">
+            <button class="stage-tab active" type="button" role="tab" aria-selected="true" data-stage-tab="review">Tekrar</button>
+            <button class="stage-tab" type="button" role="tab" aria-selected="false" data-stage-tab="instants">Instants</button>
+            <button class="stage-tab" type="button" role="tab" aria-selected="false" data-stage-tab="tools">YKS Araç</button>
+            <button class="stage-tab" type="button" role="tab" aria-selected="false" data-stage-tab="community">Topluluk</button>
+          </div>
+
+          <!-- Panel 1: Tekrar Stüdyosu -->
+          <div class="stage-panel active" data-stage-panel="review">
+            <div class="stage-card">
+              <div class="stage-card-top">
+                <div class="stage-pills">
+                  <span class="chip chip-emerald">AYT Matematik</span>
+                  <span class="chip chip-amber">Kör Nokta</span>
+                </div>
+                <span class="stage-due">FSRS · 14 gün</span>
               </div>
-              <span class="stage-due">FSRS · 14g</span>
+
+              <div class="stage-diagram">
+                <svg viewBox="0 0 280 116" aria-hidden="true">
+                  <line x1="46" y1="12" x2="46" y2="100" stroke="#CFC9BC" stroke-width="1.2" />
+                  <line x1="22" y1="88" x2="256" y2="88" stroke="#CFC9BC" stroke-width="1.2" />
+                  <path d="M 43 17 L 46 11 L 49 17" fill="none" stroke="#8A8F98" stroke-width="1.3" stroke-linecap="round" />
+                  <path d="M 251 85 L 257 88 L 251 91" fill="none" stroke="#8A8F98" stroke-width="1.3" stroke-linecap="round" />
+                  <path d="M 38 94 Q 124 4 232 84" fill="none" stroke="#2F7A6B" stroke-width="2.8" stroke-linecap="round" />
+                  <line x1="82" y1="42" x2="216" y2="56" stroke="#C98A1E" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" />
+                  <line x1="146" y1="49" x2="146" y2="88" stroke="#C98A1E" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7" />
+                  <circle cx="146" cy="49" r="5.5" fill="#C98A1E" stroke="#FFFFFF" stroke-width="2" />
+                  <text x="172" y="31" font-family="Georgia, serif" font-style="italic" font-size="13" font-weight="700" fill="#2F7A6B">f(x)</text>
+                  <text x="146" y="104" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#464E59">x₀ = 2</text>
+                </svg>
+              </div>
+
+              <div class="stage-q-title">Türev · Teğet Denklemi &amp; Eğim</div>
+              <div class="stage-q-rule">Altın Kural: f'(x₀) eğimi, f(x₀) teğet noktasını verir.</div>
+
+              <div class="stage-choices" aria-label="Örnek şık seçici">
+                <button class="choice-bubble" type="button" data-demo-choice="A">A</button>
+                <button class="choice-bubble" type="button" data-demo-choice="B">B</button>
+                <button class="choice-bubble active" type="button" data-demo-choice="C">C</button>
+                <button class="choice-bubble" type="button" data-demo-choice="D">D</button>
+                <button class="choice-bubble" type="button" data-demo-choice="E">E</button>
+              </div>
+
+              <div class="stage-swipe-bar">
+                <span class="left">← Tekrar Et</span>
+                <span class="right">Kavradım →</span>
+              </div>
             </div>
+          </div>
 
-            <div class="stage-diagram">
-              <svg viewBox="0 0 280 124" aria-hidden="true">
-                <line x1="46" y1="14" x2="46" y2="108" stroke="#CFC9BC" stroke-width="1.2" />
-                <line x1="22" y1="94" x2="256" y2="94" stroke="#CFC9BC" stroke-width="1.2" />
-                <path d="M 43 19 L 46 13 L 49 19" fill="none" stroke="#8A8F98" stroke-width="1.3" stroke-linecap="round" />
-                <path d="M 251 91 L 257 94 L 251 97" fill="none" stroke="#8A8F98" stroke-width="1.3" stroke-linecap="round" />
-                <path d="M 38 102 Q 124 4 232 90" fill="none" stroke="#2F7A6B" stroke-width="2.8" stroke-linecap="round" />
-                <line x1="82" y1="45" x2="216" y2="59" stroke="#C98A1E" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" />
-                <line x1="146" y1="51.7" x2="146" y2="94" stroke="#C98A1E" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7" />
-                <circle cx="146" cy="51.7" r="5.5" fill="#C98A1E" stroke="#FFFFFF" stroke-width="2" />
-                <text x="172" y="34" font-family="Georgia, serif" font-style="italic" font-size="13" font-weight="700" fill="#2F7A6B">f(x)</text>
-                <text x="146" y="110" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#4E5561">x₀ = 2</text>
-              </svg>
+          <!-- Panel 2: Instants & Mini Oyunlar -->
+          <div class="stage-panel" data-stage-panel="instants">
+            <div class="stage-card">
+              <div class="stage-card-top">
+                <div class="stage-pills">
+                  <span class="chip chip-amber">Instants · v3.0</span>
+                  <span class="chip chip-emerald">Doğru mu Tuzak mı?</span>
+                </div>
+                <span class="stage-due">AYT Matematik</span>
+              </div>
+              <div class="instants-statement">
+                "f'(x₀) = 0 olan her noktada f fonksiyonunun yerel ekstremumu vardır."
+              </div>
+              <div class="instants-actions">
+                <button class="instants-btn" type="button" data-instant-pick="true">✓ Doğru</button>
+                <button class="instants-btn trap" type="button" data-instant-pick="false">⚠ ÖSYM Tuzağı!</button>
+              </div>
+              <div class="instants-feedback" id="instantsFeedback">
+                Tahminini seç: Otobüste veya teneffüste 30 saniyelik ÖSYM tuzak kontrolü.
+              </div>
             </div>
+          </div>
 
-            <div class="stage-q-title">Türev · Teğet Denklemi &amp; Eğim</div>
-            <div class="stage-q-rule">Altın Kural: f'(x₀) eğimi, f(x₀) teğet noktasını verir.</div>
-
-            <div class="stage-choices" aria-hidden="true">
-              <div class="choice-bubble">A</div>
-              <div class="choice-bubble">B</div>
-              <div class="choice-bubble active">C</div>
-              <div class="choice-bubble">D</div>
-              <div class="choice-bubble">E</div>
+          <!-- Panel 3: YKS Puan & Odak -->
+          <div class="stage-panel" data-stage-panel="tools">
+            <div class="stage-card">
+              <div class="stage-card-top">
+                <div class="stage-pills">
+                  <span class="chip chip-emerald">YKS Puan · v3.0</span>
+                  <span class="chip chip-amber">TYT Hızlı Hesap</span>
+                </div>
+                <span class="stage-due">OBP Dahil</span>
+              </div>
+              <div class="yks-calc-mini">
+                <div class="yks-mini-field">
+                  <label for="miniTytNet">TYT Toplam Net (0–120)</label>
+                  <input id="miniTytNet" type="number" min="0" max="120" step="0.25" value="85" />
+                </div>
+                <div class="yks-mini-field">
+                  <label for="miniObp">Diploma Notu (50–100)</label>
+                  <input id="miniObp" type="number" min="50" max="100" step="0.5" value="90" />
+                </div>
+              </div>
+              <div class="yks-mini-result">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;opacity:0.85;">Tahmini Yerleştirme TYT</div>
+                  <strong id="miniTytScore">437.3 puan</strong>
+                </div>
+                <span class="chip chip-amber">165 dk Kronometre</span>
+              </div>
+              <div class="stage-q-rule" style="margin-top:10px;margin-bottom:0;">
+                Uygulama içinde TYT · AYT SAY/EA/SÖZ · YDT detaylı katsayı, kırık OBP ve 165/180 dk sınav dayanıklılık kronometresi hazır.
+              </div>
             </div>
+          </div>
 
-            <div class="stage-swipe-bar">
-              <span class="left">← Tekrar Et</span>
-              <span class="right">Kavradım →</span>
+          <!-- Panel 4: Live Topluluk Beta -->
+          <div class="stage-panel" data-stage-panel="community">
+            <div class="stage-card">
+              <div class="stage-card-top">
+                <div class="stage-pills">
+                  <span class="chip chip-amber">AÇIK BETA · CANLI</span>
+                  <span class="chip chip-emerald">Hesapsız Paylaşım</span>
+                </div>
+                <span class="stage-due">D1 + KV</span>
+              </div>
+              <div class="stage-q-title">Öğrenci Topluluk &amp; PDF Paylaşım Alanı</div>
+              <div class="stage-q-rule" id="stageCommunitySnippet">
+                Hesap açmadan YKS çalışma stratejini yaz, takıldığın soruyu yükle veya PDF özet notunu diğer öğrencilerle paylaş.
+              </div>
+              <a class="btn btn-primary btn-sm" href="/topluluk" style="width:100%;">Topluluk Akışını Aç →</a>
             </div>
           </div>
 
@@ -126,22 +225,22 @@
               <div class="metric-lbl">Abonelik / Reklam</div>
             </div>
             <div class="metric-box">
-              <div class="metric-val">ÖSYM PDF</div>
-              <div class="metric-lbl">2-Sütun + Optik</div>
+              <div class="metric-val">Açık Beta</div>
+              <div class="metric-lbl">Canlı PDF Topluluk</div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Features -->
+    <!-- Questmark v3.0 Features -->
     <section class="section" id="ozellikler">
       <div class="container">
         <div class="section-head">
-          <div class="section-eyebrow">Questmark 2.0 Stüdyosu</div>
+          <div class="section-eyebrow">Questmark 3.0 Stüdyosu</div>
           <h2>Tek uygulamada eksiksiz YKS çalışma akışı.</h2>
           <p class="section-lead">
-            Soru yakalamadan bilimsel tekrara, sesli anlatımdan baskıya hazır kişisel soru kitapçığına kadar tüm araçlar cihazında, internetsiz ve sıfır gürültüyle çalışır.
+            Sakin Liquid Glass arayüz, %100 yerel veri sahipliği ve sıfır dikkat dağıtıcıyla soru yakalamadan baskıya hazır kişisel soru kitabına kadar her adım elinin altında.
           </p>
         </div>
 
@@ -149,50 +248,65 @@
           <article class="feature-card highlight">
             <span class="feature-badge">FSRS + Kör Nokta</span>
             <h3>Tekrar Stüdyosu</h3>
-            <p>Kart kaydırma (swipe) fiziği, A–E hızlı şık kontrolü ve kart üstü karalama tahtası. "Biliyorum" dediğin sorular Kör Nokta doğrulamasıyla test edilerek sahte kavrama yakalanır.</p>
+            <p>Kaydırmalı (swipe) tekrar kartları, A–E hızlı şık kontrolü, kart üstü karalama tahtası ve 90 sn Feynman sesli anlatım notları. Kör Nokta doğrulaması sahte kavramayı sınavdan önce yakalar.</p>
+          </article>
+
+          <article class="feature-card highlight">
+            <span class="feature-badge amber">Yeni · v3.0</span>
+            <h3>Instants &amp; YKS Mini Oyunlar</h3>
+            <p>Instagram akışı rahatlığında dikey mikro tekrar kartları, "Doğru mu Tuzak mı?" ÖSYM tuzak avı ve Edebiyat eser–yazar / formül eşleştirme oyunlarıyla teneffüsleri puana çevir.</p>
           </article>
 
           <article class="feature-card">
-            <span class="feature-badge amber">Yeni · v2.0</span>
-            <h3>Mini Deneme Modu</h3>
-            <p>Kendi yanlış havuzundan 5, 10 veya 20 soruluk süreli karma denemeler başlat. ÖSYM temposunda optik işaretleme yap, süre sonunda net ve konu analizini gör.</p>
+            <span class="feature-badge amber">Yeni · v3.0</span>
+            <h3>YKS Puan &amp; Odak Araçları</h3>
+            <p>Güncel ÖSYM katsayılarıyla TYT, AYT (SAY/EA/SÖZ) ve YDT puan + tahmini sıralama bandı (OBP / kırık OBP dahil), 25/50 dk Pomodoro ve 165/180 dk gerçek sınav dayanıklılık kronometresi.</p>
           </article>
 
           <article class="feature-card">
             <span class="feature-badge">Belge &amp; PDF</span>
             <h3>4-Köşe Belge Tarayıcı</h3>
-            <p>Perspektif düzeltme, gölge temizleme, uyarlamalı siyah-beyaz filtre, tek sayfadan çoklu soru bölme ve PDF deneme kırpıcı. Android Paylaş menüsünden tek dokunuşla al.</p>
+            <p>Perspektif düzeltme, gölge temizleme, uyarlamalı siyah-beyaz filtre, tek sayfadan çoklu soru bölme ve PDF deneme kırpıcı. Android Paylaş menüsünden tek dokunuşla içeri al.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-badge amber">Baskıya Hazır</span>
+            <h3>Kitap Atölyesi + Optik Form</h3>
+            <p>ÖSYM 2-sütun veya 1-sütun düzeni, gömülü Türkçe karakter desteği, kapak, cevap anahtarı, yazdırılabilir A–E optik cevap formu ve Son 48 Saat Altın Kurallar Cep Özet PDF'i.</p>
           </article>
 
           <article class="feature-card highlight">
-            <span class="feature-badge amber">Baskıya Hazır</span>
-            <h3>Kitap Atölyesi v2</h3>
-            <p>ÖSYM 2-sütun veya 1-sütun çalışma düzeni, gömülü Türkçe yazı tipi, kapak, cevap anahtarı, yazdırılabilir A–E optik formu ve Altın Kurallar ekiyle kendi PDF kitabını bas.</p>
+            <span class="feature-badge amber">Açık Beta · Canlı</span>
+            <h3>Hesapsız Topluluk &amp; PDF Hub</h3>
+            <p>Üyelik veya giriş gerektirmeyen ortak YKS alanı. Çalışma stratejilerini yaz, zorlandığın soruların görsellerini veya PDF ders notlarını (≤5 MB) yükle, yorumlarda birlikte çöz.</p>
+            <a class="feature-card-link" href="/topluluk">Topluluk Alanına Git →</a>
           </article>
+        </div>
+      </div>
+    </section>
 
-          <article class="feature-card">
-            <span class="feature-badge amber">Yeni · v2.0</span>
-            <h3>Sesli Anlatım (Feynman)</h3>
-            <p>Sorunun çözüm mantığını 90 saniyeye kadar kendi sesinle kaydet. Haftalar sonra tekrar ederken kendi sesinden püf noktasını dinle — tamamen cihaz içi saklanır.</p>
-          </article>
+    <!-- Live Beta Community Teaser -->
+    <section class="section" id="topluluk-onizleme">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">Canlı · Açık Beta</div>
+          <h2>Öğrenciler şu an neler paylaşıyor?</h2>
+          <p class="section-lead">
+            Hesap açmadan yazılan YKS stratejileri, soru tartışmaları ve indirilebilir PDF çalışma notları. Hemen oku ya da kendi notunu paylaş.
+          </p>
+        </div>
 
-          <article class="feature-card">
-            <span class="feature-badge amber">Yeni · v2.0</span>
-            <h3>Altın Kurallar &amp; Cep PDF</h3>
-            <p>Her sorunun tek cümlelik kritik formülünü veya tuzağını işaretle. Sınav haftasında tüm dersleri tek listede tara ya da "Son 48 Saat Cep Özet PDF"i dışa aktar.</p>
-          </article>
+        <div class="community-preview-grid" id="landingCommunityGrid">
+          <div class="preview-post-card">
+            <span class="chip chip-emerald" style="width:fit-content;">Canlı Akış</span>
+            <h3>Topluluk paylaşımları yükleniyor...</h3>
+            <p>En güncel YKS blog yazıları, soru tartışmaları ve PDF çalışma notları canlı sunucudan alınıyor.</p>
+          </div>
+        </div>
 
-          <article class="feature-card">
-            <span class="feature-badge">23 YKS Dersi</span>
-            <h3>Hakimiyet Haritası &amp; Plan</h3>
-            <p>Güncel TYT, AYT ve YDT konu taksonomisinde zayıf halkalarını ısı haritasında izle; hedef TYT/AYT netlerine göre otomatik 7 günlük çalışma planı oluştur.</p>
-          </article>
-
-          <article class="feature-card">
-            <span class="feature-badge">İsteğe Bağlı · BYOK</span>
-            <h3>Sokratik AI Rehberi</h3>
-            <p>Cevabı ezberletmeyen 4 aşamalı ipucu akışı. Kendi Gemini, OpenAI, Anthropic, OpenRouter veya yerel Ollama anahtarını bağla — ya da tamamen çevrimdışı kullan.</p>
-          </article>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          <a class="btn btn-primary" href="/topluluk">Tüm Paylaşımları Gör &amp; Sen de Yaz →</a>
+          <span style="font-size:13.5px;color:var(--text-3);">Hesap gerekmez · PDF ≤ 5 MB · Görsel ≤ 3 MB</span>
         </div>
       </div>
     </section>
@@ -204,7 +318,7 @@
           <div class="section-eyebrow">Neden Questmark?</div>
           <h2>Abonelik tuzağına değil, kendi emeğine sahip çık.</h2>
           <p class="section-lead">
-            Sınav senesinde verilerin bir şirketin bulutunda kilitli kalmamalı. Questmark, abonelikli bulut hata defterlerinin aksine tamamen senin cihazında yaşar.
+            Sınav senesinde verilerin bir şirketin bulutunda kilitli kalmamalı. Questmark, abonelikli hata defterlerinin aksine kişisel çalışma verilerini cihazında tutar; topluluk alanı ise tamamen isteğe bağlıdır.
           </p>
         </div>
 
@@ -213,7 +327,7 @@
             <thead>
               <tr>
                 <th>Özellik</th>
-                <th class="qm-col">Questmark 2.0</th>
+                <th class="qm-col">Questmark 3.0</th>
                 <th>Abonelikli Bulut Uygulamaları</th>
               </tr>
             </thead>
@@ -230,12 +344,12 @@
               </tr>
               <tr>
                 <td>İnternetsiz (çevrimdışı) çalışma</td>
-                <td class="qm-col"><span class="tag-yes">%100 çevrimdışı çalışır</span></td>
+                <td class="qm-col"><span class="tag-yes">Tüm temel stüdyo %100 çevrimdışı</span></td>
                 <td class="other-col">Çoğunlukla hesap &amp; internet zorunlu</td>
               </tr>
               <tr>
-                <td>Bilimsel tekrar &amp; sahte kavrama kontrolü</td>
-                <td class="qm-col"><span class="tag-yes">FSRS algoritması + Kör Nokta</span></td>
+                <td>Tekrar &amp; mikro öğrenme</td>
+                <td class="qm-col"><span class="tag-yes">FSRS + Kör Nokta + Instants Oyunları</span></td>
                 <td class="other-col">Yalnızca düz fotoğraf klasörleri</td>
               </tr>
               <tr>
@@ -244,9 +358,9 @@
                 <td class="other-col"><span class="tag-no">Yok veya ücretli filigranlı</span></td>
               </tr>
               <tr>
-                <td>Yapay Zekâ rehberliği</td>
-                <td class="qm-col"><span class="tag-yes">Sokratik 4 adım (BYOK / yerel Ollama)</span></td>
-                <td class="other-col">Kotalı ücretli paketler, direkt cevap</td>
+                <td>Hesapsız Topluluk &amp; PDF Paylaşımı</td>
+                <td class="qm-col"><span class="tag-yes">İsteğe bağlı Açık Beta alan (/topluluk)</span></td>
+                <td class="other-col">Zorunlu üyelik veya ücretli gruplar</td>
               </tr>
               <tr>
                 <td>Veri sahipliği &amp; platform aktarımı</td>
@@ -266,7 +380,7 @@
           <div class="section-eyebrow">İndir &amp; Kur</div>
           <h2>Telefonunda tara, bilgisayarında kitabını hazırla.</h2>
           <p class="section-lead">
-            Questmark hem Android telefonlar hem de macOS bilgisayarlar için yerel paketlerle sunulur. Hesap açmadan hemen başla, dilersen örnek YKS sorularıyla 10 saniyede dene.
+            Questmark hem Android telefonlar hem de macOS bilgisayarlar için yerel paketlerle sunulur. Hesap açmadan hemen başla, dilersen 10 saniyede örnek YKS setiyle dene.
           </p>
         </div>
 
@@ -275,10 +389,10 @@
             <div>
               <div class="dl-top">
                 <span class="dl-platform">Android · Mobil Stüdyo</span>
-                <span class="chip chip-emerald">v2.0.0 · API 26+</span>
+                <span class="chip chip-emerald">v3.0 · API 26+</span>
               </div>
               <h3>Questmark for Android</h3>
-              <p>Deneme kitapçığından hızlı kamera tarama, tek elle swipe tekrar, sesli anlatım kaydı ve diğer uygulamalardan doğrudan Paylaş menüsü desteği.</p>
+              <p>Deneme kitapçığından hızlı kamera tarama, tek elle swipe tekrar, Instants mini oyunları, sesli anlatım kaydı ve diğer uygulamalardan doğrudan Paylaş menüsü desteği.</p>
               <ul class="dl-specs">
                 <li>Android 8.0 – Android 15 (Material You temalı ikon dahil)</li>
                 <li>Tam çevrimdışı yerel veritabanı (IndexedDB)</li>
@@ -286,8 +400,8 @@
               </ul>
             </div>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="#indir" aria-label="Google Play üzerinden indir">Google Play (Yakında)</a>
-              <a class="btn btn-secondary" href="./Questmark-Android.apk" download>Doğrudan APK İndir</a>
+              <a class="btn btn-primary" href="/topluluk">Canlı Topluluk (Web)</a>
+              <a class="btn btn-secondary" href="mailto:tahayasinaltas25@gmail.com?subject=Questmark%20Android%20Test%20Eri%C5%9Fimi">Play Kapalı Test Talep Et</a>
             </div>
           </div>
 
@@ -295,10 +409,10 @@
             <div>
               <div class="dl-top">
                 <span class="dl-platform">macOS · Masaüstü Atölye</span>
-                <span class="chip chip-amber">v2.0.0 · Apple Silicon</span>
+                <span class="chip chip-amber">v3.0 · Apple Silicon</span>
               </div>
               <h3>Questmark for macOS</h3>
-              <p>Geniş ekranda PDF deneme kırpıcı, 23 derslik hakimiyet haritası, klavye kısayolları ve baskıya hazır kişisel PDF soru kitabı yayıncılığı.</p>
+              <p>Geniş ekranda PDF deneme kırpıcı, 23 derslik hakimiyet haritası, klavye kısayolları, YKS puan hesaplayıcı ve baskıya hazır kişisel PDF soru kitabı yayıncılığı.</p>
               <ul class="dl-specs">
                 <li>macOS 14+ yerel uygulama paketi (.app / .dmg)</li>
                 <li>Hızlı klavye navigasyonu ve çoklu soru kırpma</li>
@@ -306,8 +420,8 @@
               </ul>
             </div>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="./Questmark.dmg" download>macOS .dmg İndir</a>
-              <a class="btn btn-secondary" href="./privacy.html">Gizlilik Sözleşmesi</a>
+              <a class="btn btn-primary" href="mailto:tahayasinaltas25@gmail.com?subject=Questmark%20macOS%20DMG">Geliştiriciyle İletişim</a>
+              <a class="btn btn-secondary" href="/privacy.html">Gizlilik Politikası</a>
             </div>
           </div>
         </div>
@@ -317,7 +431,7 @@
             <strong>Bulutsuz Taşınabilirlik (.qmark):</strong>
             <span>Tüm soruların, ses notların, mini deneme geçmişin ve altın kuralların tek bir sıkıştırılmış <code>.qmark</code> arşivinde dışa aktarılır ve cihazlar arasında saniyeler içinde taşınır.</span>
           </div>
-          <a class="btn btn-secondary btn-sm" href="./privacy.html">Gizlilik Detayları →</a>
+          <a class="btn btn-secondary btn-sm" href="/privacy.html">Gizlilik Detayları →</a>
         </div>
       </div>
     </section>
@@ -326,28 +440,159 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>Questmark 2.0</strong> — Sorularını işaretle, eksiklerini kitaba dönüştür.
+        <div><strong>Questmark 3.0</strong> — Sorularını işaretle, eksiklerini kitaba dönüştür.</div>
+        <div class="footer-dev">
+          Geliştirici: <strong>Taha Yasin Altaş</strong> · İletişim: <a href="mailto:tahayasinaltas25@gmail.com">tahayasinaltas25@gmail.com</a>
+        </div>
       </div>
       <div class="footer-links">
         <a href="#ozellikler">Özellikler</a>
+        <a href="/topluluk">Topluluk · Beta</a>
         <a href="#karsilastirma">Karşılaştırma</a>
         <a href="#indir">İndir</a>
-        <a href="./privacy.html">Gizlilik Politikası / Privacy Policy</a>
+        <a href="/privacy.html">Gizlilik Politikası / Privacy Policy</a>
       </div>
     </div>
   </footer>
 
   <script>
     (function () {
+      // Theme toggle
       var btn = document.getElementById('themeToggle');
-      if (!btn) return;
-      btn.addEventListener('click', function () {
-        var cur = document.documentElement.getAttribute('data-theme');
-        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var next = cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark');
-        document.documentElement.setAttribute('data-theme', next);
-        try { localStorage.setItem('qm_site_theme', next); } catch (e) {}
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var cur = document.documentElement.getAttribute('data-theme');
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var next = cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark');
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('qm_site_theme', next); } catch (e) {}
+        });
+      }
+
+      // Interactive hero showcase tabs
+      var tabs = document.querySelectorAll('[data-stage-tab]');
+      var panels = document.querySelectorAll('[data-stage-panel]');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var key = tab.getAttribute('data-stage-tab');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          panels.forEach(function (p) {
+            p.classList.toggle('active', p.getAttribute('data-stage-panel') === key);
+          });
+        });
       });
+
+      // Interactive A-E bubbles in Tekrar card
+      var choices = document.querySelectorAll('[data-demo-choice]');
+      choices.forEach(function (c) {
+        c.addEventListener('click', function () {
+          choices.forEach(function (b) { b.classList.toggle('active', b === c); });
+        });
+      });
+
+      // Interactive Instants mini quiz
+      var fb = document.getElementById('instantsFeedback');
+      document.querySelectorAll('[data-instant-pick]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!fb) return;
+          var pick = b.getAttribute('data-instant-pick');
+          if (pick === 'false') {
+            fb.textContent = 'Doğru yakaladın! f(x) = x³ için f\'(0) = 0 olsa da işaret değişmediği için x = 0 yerel ekstremum değildir.';
+          } else {
+            fb.textContent = 'ÖSYM tuzağı! Türevin sıfır olması tek başına yetmez; işaret değiştirmesi gerekir (ör. f(x) = x³).';
+          }
+        });
+      });
+
+      // Interactive mini TYT score estimator
+      var netIn = document.getElementById('miniTytNet');
+      var obpIn = document.getElementById('miniObp');
+      var out = document.getElementById('miniTytScore');
+      function updateMiniScore() {
+        if (!netIn || !obpIn || !out) return;
+        var net = Math.max(0, Math.min(120, parseFloat(netIn.value) || 0));
+        var diploma = Math.max(50, Math.min(100, parseFloat(obpIn.value) || 85));
+        var raw = 100 + net * 3.333;
+        var placed = raw + diploma * 0.6;
+        out.textContent = placed.toFixed(1) + ' puan';
+      }
+      if (netIn) netIn.addEventListener('input', updateMiniScore);
+      if (obpIn) obpIn.addEventListener('input', updateMiniScore);
+      updateMiniScore();
+
+      // Live community preview (strictly XSS-safe textContent)
+      var grid = document.getElementById('landingCommunityGrid');
+      var snippet = document.getElementById('stageCommunitySnippet');
+      var apiBase = window.location.protocol === 'file:' ? 'https://questmark.pages.dev' : '';
+      var catNames = { blog: 'Blog / Deneyim', soru: 'Soru Paylaşımı', pdf: 'PDF / Not', strateji: 'Strateji' };
+
+      fetch(apiBase + '/api/posts?limit=3')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.posts) || !data.posts.length) return;
+          if (snippet && data.posts[0]) {
+            snippet.textContent = 'Son paylaşım: "' + data.posts[0].title + '" — ' + (data.posts[0].authorName || 'Anonim Öğrenci');
+          }
+          if (!grid) return;
+          grid.textContent = '';
+          data.posts.slice(0, 3).forEach(function (post) {
+            var card = document.createElement('article');
+            card.className = 'preview-post-card';
+
+            var row = document.createElement('div');
+            row.style.display = 'flex';
+            row.style.gap = '6px';
+            row.style.flexWrap = 'wrap';
+            var cChip = document.createElement('span');
+            cChip.className = 'chip ' + (post.category === 'soru' || post.category === 'pdf' ? 'chip-amber' : 'chip-emerald');
+            cChip.textContent = catNames[post.category] || post.category;
+            row.appendChild(cChip);
+            if (post.examType && post.examType !== 'Genel') {
+              var eChip = document.createElement('span');
+              eChip.className = 'chip chip-neutral';
+              eChip.textContent = post.examType;
+              row.appendChild(eChip);
+            }
+            card.appendChild(row);
+
+            var h3 = document.createElement('h3');
+            h3.textContent = post.title;
+            card.appendChild(h3);
+
+            var p = document.createElement('p');
+            p.textContent = post.body;
+            card.appendChild(p);
+
+            var foot = document.createElement('div');
+            foot.className = 'preview-post-foot';
+            var authorSpan = document.createElement('span');
+            authorSpan.textContent = post.authorName || 'Anonim Öğrenci';
+            var statsSpan = document.createElement('span');
+            statsSpan.textContent = '♥ ' + (post.likes || 0) + ' · ' + (post.commentCount || 0) + ' yorum';
+            foot.appendChild(authorSpan);
+            foot.appendChild(statsSpan);
+            card.appendChild(foot);
+
+            grid.appendChild(card);
+          });
+        })
+        .catch(function () {
+          if (!grid) return;
+          grid.textContent = '';
+          var fallback = document.createElement('article');
+          fallback.className = 'preview-post-card';
+          var h3 = document.createElement('h3');
+          h3.textContent = 'Açık Beta Topluluk Alanı';
+          var p = document.createElement('p');
+          p.textContent = 'YKS öğrencilerinin strateji, soru ve PDF ders notlarını hesapsız paylaşabildiği canlı topluluk sayfasına geç.';
+          fallback.appendChild(h3);
+          fallback.appendChild(p);
+          grid.appendChild(fallback);
+        });
     })();
   </script>
 </body>

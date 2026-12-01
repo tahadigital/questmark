@@ -4,6 +4,8 @@ import type {
   Book,
   Deneme,
   ErrorLogEntry,
+  FocusSessionRecord,
+  GameScoreRecord,
   KvEntry,
   MiniExamRecord,
   Question,
@@ -13,7 +15,7 @@ import type {
   StoredBlob,
 } from '../types';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export class QuestmarkDB extends Dexie {
   questions!: EntityTable<Question, 'id'>;
@@ -26,6 +28,8 @@ export class QuestmarkDB extends Dexie {
   aiCache!: EntityTable<AiHintPack, 'id'>;
   sessions!: EntityTable<Session, 'id'>;
   miniExams!: EntityTable<MiniExamRecord, 'id'>;
+  gameScores!: EntityTable<GameScoreRecord, 'id'>;
+  focusSessions!: EntityTable<FocusSessionRecord, 'id'>;
   kv!: EntityTable<KvEntry, 'key'>;
 
   constructor(name = 'questmark-db') {
@@ -48,6 +52,12 @@ export class QuestmarkDB extends Dexie {
     // v2.0 schema — adds `miniExams` table while preserving all v1 stores & rows untouched
     this.version(2).stores({
       miniExams: 'id, examType, createdAt, updatedAt, deletedAt',
+    });
+
+    // v3.0 schema — adds `gameScores` & `focusSessions` tables cleanly on top of v1 & v2
+    this.version(3).stores({
+      gameScores: 'id, mode, createdAt',
+      focusSessions: 'id, preset, completedAt',
     });
   }
 }

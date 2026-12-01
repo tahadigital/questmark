@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import { emit } from '../events';
 import { newId } from '../ids';
+import { toLocalDayKey } from '../time';
 import type {
   AiHintPack,
   Book,
@@ -10,8 +11,13 @@ import type {
   Deneme,
   ErrorLogEntry,
   Exam,
+  FocusSessionRecord,
+  GameMode,
+  GameScoreRecord,
   Mastery,
   MiniExamRecord,
+  NewFocusSessionInput,
+  NewGameScoreInput,
   NewMiniExamInput,
   NewQuestionInput,
   Question,
@@ -25,7 +31,7 @@ import type {
 import { db } from './db';
 import { queryQuestions } from './query';
 
-export type { NewMiniExamInput, NewQuestionInput };
+export type { NewFocusSessionInput, NewGameScoreInput, NewMiniExamInput, NewQuestionInput };
 
 /**
  * Standard ÖSYM net calculation (4 yanlış 1 doğruyu götürür), rounded to 2 decimal places.
@@ -468,5 +474,101 @@ export const MiniExams = {
     return all
       .filter((m) => m.deletedAt === null)
       .sort((a, b) => b.createdAt - a.createdAt);
+  },
+};
+
+export const GameScores = {
+  async record(input: NewGameScoreInput): Promise<GameScoreRecord> {
+    const record: GameScoreRecord = {
+      id: input.id ?? newId(),
+      mode: input.mode,
+      score: Math.max(0, Math.round(input.score)),
+      accuracy: Math.max(0, Math.min(100, Math.round(input.accuracy))),
+      bestStreak: Math.max(0, Math.round(input.bestStreak)),
+      totalCards: Math.max(0, Math.round(input.totalCards)),
+      durationSec: Math.max(0, Math.round(input.durationSec)),
+      ...(input.detail !== undefined ? { detail: input.detail } : {}),
+      createdAt: input.createdAt ?? Date.now(),
+    };
+    await db.gameScores.put(record);
+    emit('gameScore:saved', { id: record.id, mode: record.mode, score: record.score });
+    return record;
+  },
+
+  async listRecent(limit = 30, mode?: GameMode): Promise<GameScoreRecord[]> {
+    const all = mode
+      ? await db.gameScores.where('mode').equals(mode).toArray()
+      : await db.gameScores.toArray();
+    return all
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, Math.max(0, limit));
+  },
+
+  async bestByMode(): Promise<Partial<Record<GameMode, GameScoreRecord>>> {
+    const all = await db.gameScores.toArray();
+    const best: Partial<Record<GameMode, GameScoreRecord>> = {};
+    for (const row of all) {
+      const prev = best[row.mode];
+      if (
+        !prev ||
+        row.score > prev.score ||
+        (row.score === prev.score && row.accuracy > prev.accuracy) ||
+        (row.score === prev.score &&
+          row.accuracy === prev.accuracy &&
+          row.bestStreak > prev.bestStreak) ||
+        (row.score === prev.score &&
+          row.accuracy === prev.accuracy &&
+          row.bestStreak === prev.bestStreak &&
+          row.createdAt > prev.createdAt)
+      ) {
+        best[row.mode] = row;
+      }
+    }
+    return best;
+  },
+};
+
+export function totalMinutesForDay(
+  sessions: FocusSessionRecord[],
+  dayKey: string,
+): number {
+  const totalSec = sessions.reduce((acc, s) => {
+    if (toLocalDayKey(s.completedAt) !== dayKey) return acc;
+    return acc + Math.max(0, s.actualSec);
+  }, 0);
+  return Math.round(totalSec / 60);
+}
+
+export const FocusSessions = {
+  async record(input: NewFocusSessionInput): Promise<FocusSessionRecord> {
+    const record: FocusSessionRecord = {
+      id: input.id ?? newId(),
+      preset: input.preset,
+      label: input.label.trim() || 'Odak Oturumu',
+      plannedMin: Math.max(1, Math.round(input.plannedMin)),
+      actualSec: Math.max(0, Math.round(input.actualSec)),
+      ...(input.subjectId !== undefined ? { subjectId: input.subjectId } : {}),
+      completed: Boolean(input.completed),
+      completedAt: input.completedAt ?? Date.now(),
+    };
+    await db.focusSessions.put(record);
+    emit('focusSession:saved', {
+      id: record.id,
+      preset: record.preset,
+      actualSec: record.actualSec,
+    });
+    return record;
+  },
+
+  async listRecent(limit = 30): Promise<FocusSessionRecord[]> {
+    const all = await db.focusSessions.toArray();
+    return all
+      .sort((a, b) => b.completedAt - a.completedAt)
+      .slice(0, Math.max(0, limit));
+  },
+
+  async todayMinutes(now: number = Date.now()): Promise<number> {
+    const all = await db.focusSessions.toArray();
+    return totalMinutesForDay(all, toLocalDayKey(now));
   },
 };

@@ -1,6 +1,11 @@
 # Google Play Store — English Store Listing (`en-US`)
 
 > **Package ID:** `com.questmark.app`  
+> **Developer:** Taha Yasin Altaş  
+> **Support Email:** `tahayasinaltas25@gmail.com`  
+> **Website:** `https://questmark.pages.dev` (Backup: `https://questmark.mavie.workers.dev`)  
+> **Privacy Policy:** `https://questmark.pages.dev/privacy.html`  
+> **Open Beta Community:** `https://questmark.pages.dev/topluluk`  
 > **Category:** Education (`EDUCATION`)  
 > **Content Rating:** Everyone / PEGI 3  
 > **Pricing:** Free · No Ads · No In-App Purchases · No Subscriptions
@@ -19,9 +24,9 @@ Questmark: YKS Mistake Studio
 ## Short Description (max 80 chars)
 
 ```text
-Scan exam mistakes, master them with FSRS swipe cards, print personal PDF books.
+Scan exam mistakes, master with FSRS & Instants, print personal ÖSYM PDF books.
 ```
-*(80 / 80 chars)*
+*(79 / 80 chars)*
 
 ---
 
@@ -30,40 +35,43 @@ Scan exam mistakes, master them with FSRS swipe cards, print personal PDF books.
 ```text
 Mark what you miss. Turn gaps into your personal study book.
 
-Questmark is a 100% local-first, ad-free, subscription-free active recall studio and personal question-book publisher crafted for Turkish YKS (TYT · AYT · YDT) university entrance exam students.
+Questmark 3.0 is a calm Liquid Glass, local-first, ad-free, subscription-free active recall studio, micro-game arcade, and personal question-book publisher crafted for Turkish YKS (TYT · AYT · YDT) university entrance exam students.
 
-Most mistake-notebook apps pile screenshots into forgotten cloud folders behind monthly paywalls. Questmark connects every missed question to scientific spaced repetition, catches false mastery before exam day, and turns your exact weaknesses into clean, print-ready PDF books.
+Most mistake-notebook apps pile screenshots into forgotten folders behind monthly paywalls. Questmark connects every missed question to scientific spaced repetition, catches false mastery before exam day, adds bite-sized Instants recall games for breaks, and turns your exact weaknesses into clean, print-ready PDF books.
 
 CORE CAPABILITIES
 
 • Swipe Review Studio with FSRS & Blind-Spot Checks
   Powered by the modern FSRS spaced-repetition scheduler. Swipe through your mistakes, check A–E options rapidly, and work out solutions on the built-in scratchpad. Mastered items resurface in "Blind Spot" (Kör Nokta) verification checks to separate genuine understanding from short-term recognition.
 
+• Instants & YKS Mini-Games (New in v3.0)
+  Vertical micro-recall cards inspired by modern story feeds, "True or ÖSYM Trap?" blitz rounds, and Literature/Formula matching games built for quick review sessions on the bus or between classes.
+
+• YKS Score Calculator & Exam Stamina Timer (New in v3.0)
+  Estimate TYT, AYT (SAY/EA/SÖZ), and YDT scores & ranking bands with OBP / reduced-OBP support, plus 25/50-min Pomodoro, 165/180-min full exam stamina timers, and an exam-week checklist.
+
 • Timed Mini-Exam Mode
   Turn your own mistake vault into 5-, 10-, or 20-question timed practice sets with an exam-style A–E answer sheet and post-exam accuracy and topic breakdowns.
 
-• Precision Document Scanner & PDF Exam Cropper
-  Capture paper test booklets with 4-corner perspective correction, shadow removal, and adaptive B&W cleanup. Split multiple questions from a single page, crop directly from PDF practice exams, or share images and PDFs straight into Questmark from any Android app.
+• Precision 4-Corner Document Scanner & PDF Exam Cropper
+  Capture paper test booklets with perspective correction, shadow removal, and adaptive B&W cleanup. Split multiple questions from a single page, crop directly from PDF practice exams, or share images and PDFs straight into Questmark from any Android app.
 
-• On-Device Voice Self-Explanation (Feynman Notes)
-  Record up to 90 seconds of your own voice explaining the core trick behind a problem. Stored strictly on your device for distraction-free future reviews.
-
-• Golden Rules Notebook & 48-Hour Pocket Summary PDF
-  Pin one crisp formula or takeaway ("Altın Kural") to every question. Browse all rules across subjects or export an ultra-compact printable Pocket Summary PDF for final exam week.
+• On-Device Voice Notes (Feynman) & Golden Rules Pocket PDF
+  Record up to 90 seconds of your own voice explaining a problem (stored strictly on-device), pin one-line Golden Rules, and export a printable 48-Hour Pocket Summary PDF.
 
 • Personal Book Studio — Print-Ready ÖSYM PDF Books
   Generate cleanly typeset personal PDF question books with embedded Turkish Unicode fonts, ÖSYM 2-column exam or 1-column study layouts, custom covers, answer keys, printable A–E bubble sheets, and a Golden Rules appendix.
 
-• 23-Subject YKS Curriculum Mastery Heatmap & Weekly Plan
-  Track mastery across the complete TYT, AYT, and YDT curriculum taxonomy and generate an adaptive 7-day study plan aligned with your target scores.
-
-• Optional Socratic AI Tutor (Bring Your Own Key)
-  Progressive 4-step hints (micro-hint → strategy → step-by-step → error reflection) without spoiling the answer. Connect your own Gemini, OpenAI, Anthropic, OpenRouter, or local Ollama endpoint — or stay 100% offline.
+• Optional Open Beta Community & PDF Hub
+  Browse or publish YKS study strategies, tricky questions, and PDF notes without creating an account at questmark.pages.dev/topluluk or directly from inside the app.
 
 • Privacy-First & Portable (.qmark Archives)
-  No account required, zero analytics, zero ads, and no cloud lock-in. Move your entire library between Android and macOS Desktop anytime using a single portable .qmark backup file.
+  Your personal study library stays 100% on-device with zero ads, zero tracking SDKs, and no cloud lock-in. Move your library between Android and macOS anytime using a single portable .qmark backup file.
+
+Developer & Support: Taha Yasin Altaş · tahayasinaltas25@gmail.com
+Website: https://questmark.pages.dev
 ```
-*(2,832 / 4,000 chars)*
+*(3,189 / 4,000 chars)*
 
 ---
 
@@ -77,15 +85,14 @@ CORE CAPABILITIES
 
 ---
 
-## Release Notes — "What's New" v2.0 (max 500 chars)
+## Release Notes — "What's New" v3.0 (max 500 chars)
 
 ```text
-Questmark 2.0 brings a complete YKS study studio:
-• Timed Mini-Exam Mode (5/10/20 questions from your mistake vault)
-• On-device Voice Notes (up to 90s Feynman self-explanations)
-• Golden Rules Notebook & 48-Hour Pocket Summary PDF
-• 23-Subject YKS Curriculum Mastery Heatmap & 7-Day Study Plan
-• Book Studio v2 with printable ÖSYM A–E optic bubble sheet & shareable PNG cards
-• Direct Android Share-Target intake for images/PDFs & refreshed brand identity
+Questmark 3.0 — Liquid Glass & Complete YKS Studio:
+• Refreshed calm Liquid Glass UI (Warm Paper Light & Deep Graphite Dark)
+• Instants & YKS Mini-Games: Vertical micro-recall, ÖSYM Trap Blitz, and formula/author match
+• YKS Score & Rank Estimator (with OBP) + 165/180-min Exam Stamina Focus Timer
+• Optional Account-Free Open Beta Community & PDF Hub (questmark.pages.dev/topluluk)
+• Developer contact: tahayasinaltas25@gmail.com
 ```
-*(456 / 500 chars)*
+*(455 / 500 chars)*
