@@ -13,7 +13,14 @@ android/app/src/main/assets/www/
 android/build/
 android/app/build/
 android/.gradle/
+android/.kotlin/
 .gradle/
+
+# Secrets & signing keys
+*.keystore
+*.jks
+.env
+.env.*
 
 # Test & coverage outputs
 coverage/
