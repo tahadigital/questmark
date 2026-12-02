@@ -59,8 +59,8 @@ export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderPro
           <h1 className="qm-page-title">{greeting}</h1>
           <p className="qm-page-subtitle">
             {totalQuestions > 0
-              ? `Kasanda ${totalQuestions} aktif soru var. Günlük hedefin ${dailyGoal} kart.`
-              : 'Hatalı sorularını ekle, FSRS + Kör Nokta ile kalıcı öğren.'}
+              ? `${totalQuestions} aktif soru · Hedef ${dailyGoal} kart`
+              : 'Sorularını ekle, aktif tekrarla öğren.'}
           </p>
         </div>
 

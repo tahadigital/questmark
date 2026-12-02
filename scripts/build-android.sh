@@ -97,6 +97,24 @@ if [[ "$DEBUG_APP_ID" != "com.questmark.app" ]] || [[ "$RELEASE_APP_ID" != "com.
   exit 1
 fi
 
+RELEASE_MANIFEST="$(apkanalyzer manifest print "$DIST_DIR/Questmark-Android.apk")"
+if ! printf '%s\n' "$RELEASE_MANIFEST" | grep -q 'android:usesCleartextTraffic="false"'; then
+  echo "ERROR: Release manifest missing android:usesCleartextTraffic=\"false\"!" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$RELEASE_MANIFEST" | grep -q 'android:allowBackup="false"'; then
+  echo "ERROR: Release manifest missing android:allowBackup=\"false\"!" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$RELEASE_MANIFEST" | grep -q 'android:name="android.app.shortcuts"'; then
+  echo "ERROR: Release manifest missing android.app.shortcuts metadata!" >&2
+  exit 1
+fi
+if printf '%s\n' "$RELEASE_MANIFEST" | grep -q 'android:debuggable="true"'; then
+  echo "ERROR: Release APK MUST NOT be debuggable!" >&2
+  exit 1
+fi
+
 APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
 if [[ -n "$APKSIGNER" && -x "$APKSIGNER" ]]; then
   echo "==> Verifying APK signatures via apksigner..."

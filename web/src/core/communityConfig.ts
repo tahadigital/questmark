@@ -83,12 +83,43 @@ export interface CreateCommunityPostResponse {
   deleteToken: string;
 }
 
+const TRUSTED_COMMUNITY_ORIGINS = new Set<string>([
+  COMMUNITY_API_BASE.replace(/\/+$/, ''),
+  COMMUNITY_API_FALLBACK.replace(/\/+$/, ''),
+]);
+
+export function isTrustedCommunityFileUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.includes('\0')) return false;
+  try {
+    const parsed = new URL(trimmed, COMMUNITY_API_BASE);
+    if (parsed.protocol !== 'https:') return false;
+    if (!TRUSTED_COMMUNITY_ORIGINS.has(parsed.origin)) return false;
+    const path = parsed.pathname;
+    if (!path.startsWith('/api/files/') || path.length <= '/api/files/'.length) return false;
+    const lowerPath = path.toLowerCase();
+    if (
+      path.includes('..') ||
+      lowerPath.includes('%2e%2e') ||
+      lowerPath.includes('%5c') ||
+      lowerPath.includes('%00')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function communityFileUrl(
   attachmentKey: string,
   base: string = COMMUNITY_API_BASE,
 ): string {
   const cleanBase = base.replace(/\/+$/, '');
-  return `${cleanBase}/api/files/${encodeURIComponent(attachmentKey)}`;
+  const safeBase = TRUSTED_COMMUNITY_ORIGINS.has(cleanBase) ? cleanBase : COMMUNITY_API_BASE;
+  return `${safeBase}/api/files/${encodeURIComponent(attachmentKey)}`;
 }
 
 function asCategory(raw: unknown): CommunityCategory {
@@ -129,13 +160,24 @@ export function normalizeCommunityPost(
   const attachmentKey = asNullableString(raw.attachmentKey ?? raw.attachment_key);
   const rawUrl = asNullableString(raw.attachmentUrl ?? raw.attachment_url);
   const cleanBase = base.replace(/\/+$/, '');
-  const attachmentUrl = rawUrl
-    ? rawUrl.startsWith('http')
-      ? rawUrl
-      : `${cleanBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`
-    : attachmentKey
-      ? communityFileUrl(attachmentKey, cleanBase)
-      : null;
+  const safeBase = TRUSTED_COMMUNITY_ORIGINS.has(cleanBase) ? cleanBase : COMMUNITY_API_BASE;
+
+  let attachmentUrl: string | null = null;
+  if (rawUrl) {
+    const trimmedRaw = rawUrl.trim();
+    const candidate = trimmedRaw.startsWith('/api/files/')
+      ? `${safeBase}${trimmedRaw}`
+      : trimmedRaw;
+    if (isTrustedCommunityFileUrl(candidate)) {
+      attachmentUrl = candidate;
+    }
+  }
+  if (!attachmentUrl && attachmentKey && !attachmentKey.includes('..') && !attachmentKey.includes('\\')) {
+    const built = communityFileUrl(attachmentKey, safeBase);
+    if (isTrustedCommunityFileUrl(built)) {
+      attachmentUrl = built;
+    }
+  }
 
   return {
     id: String(raw.id ?? ''),

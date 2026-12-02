@@ -190,7 +190,7 @@ describe('AI Provider Request Builders (§8.1, §13)', () => {
     });
     expect(spec.url).toBe('https://openrouter.ai/api/v1/chat/completions');
     expect(spec.headers.Authorization).toBe('Bearer or-key');
-    expect(spec.headers['HTTP-Referer']).toBe('https://questmark.app');
+    expect(spec.headers['HTTP-Referer']).toBe('https://questmark.pages.dev');
     expect(spec.headers['X-Title']).toBe('Questmark');
 
     const transport: HttpTransport = vi.fn().mockResolvedValue({

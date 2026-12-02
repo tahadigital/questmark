@@ -43,7 +43,11 @@ export function matchRoute(pattern: string, path: string): Record<string, string
   for (let i = 0; i < patParts.length; i++) {
     const pp = patParts[i];
     if (pp.startsWith(':')) {
-      params[pp.slice(1)] = decodeURIComponent(pathParts[i]);
+      try {
+        params[pp.slice(1)] = decodeURIComponent(pathParts[i]);
+      } catch {
+        return null;
+      }
     } else if (pp !== pathParts[i]) {
       return null;
     }

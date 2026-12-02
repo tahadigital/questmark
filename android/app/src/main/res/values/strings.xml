@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Questmark</string>
+    <string name="shortcut_review_short">Tekrar Başlat</string>
+    <string name="shortcut_review_long">Tekrar Oturumu Başlat</string>
+    <string name="shortcut_capture_short">Soru Ekle</string>
+    <string name="shortcut_capture_long">Yeni Soru Ekle</string>
+    <string name="shortcut_play_short">Instants</string>
+    <string name="shortcut_play_long">Instants ve Mini Oyunlar</string>
+    <string name="shortcut_tools_short">YKS Araçları</string>
+    <string name="shortcut_tools_long">YKS Puan ve Sayaç Araçları</string>
+    <string name="back_press_again_to_exit">Çıkmak için tekrar geri git</string>
 </resources>

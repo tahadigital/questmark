@@ -115,8 +115,8 @@ export function ReviewSetupScreen(): JSX.Element {
         <Card>
           <EmptyState
             icon="repeat"
-            title="İlk Tekrar Desten Seni Bekliyor"
-            description="Henüz kayıtlı soru yok. Fotoğraf çekerek ilk yanlış sorunu ekleyebilir veya 20 gerçekçi TYT/AYT soruluk örnek veriyle hemen deneyebilirsin."
+            title="Tekrar Desten Boş"
+            description="İlk soruyu ekle veya 20 örnek YKS sorusuyla hemen dene."
             action={
               <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <Button variant="primary" icon="camera" onClick={() => navigate('#/capture')}>
@@ -135,9 +135,6 @@ export function ReviewSetupScreen(): JSX.Element {
           <section className="qm-review-section" aria-label="Akıllı hazır desteler">
             <div className="qm-review-section-head">
               <h2 className="qm-review-section-title">Akıllı Desteler</h2>
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
-                Tek dokunuşla başla
-              </span>
             </div>
 
             <div className="qm-preset-grid">
@@ -185,7 +182,7 @@ export function ReviewSetupScreen(): JSX.Element {
                     )}
                   </div>
                   <p className="qm-miniexam-spotlight-desc">
-                    Kendi hatalarından süreli mini deneme kur, optik formda çöz ve 4 yanlış 1 doğru netini ölç.
+                    Hatalarından süreli ÖSYM denemesi çöz ve netini ölç.
                   </p>
                 </div>
               </div>
@@ -207,7 +204,7 @@ export function ReviewSetupScreen(): JSX.Element {
               <div className="qm-custom-deck-head">
                 <div>
                   <h2 className="qm-review-section-title" style={{ margin: 0 }}>
-                    Özel Deste ve Süre Ayarları
+                    Özel Deste
                   </h2>
                   <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
                     <strong className="tabular">{customMatchCount}</strong> soru eşleşiyor
@@ -272,13 +269,13 @@ export function ReviewSetupScreen(): JSX.Element {
               <div className="qm-custom-switches">
                 <Switch
                   label="Kör Nokta enjeksiyonu"
-                  description="Tam kavradığın kartlardan seçilmiş kontrol soruları araya serpiştirilir."
+                  description="Tam kavranan kartlardan gizli kontrol soruları ekler."
                   checked={blindSpotInjection}
                   onChange={setBlindSpotInjection}
                 />
                 <Switch
                   label="Kartları karıştır"
-                  description="Aynı dersten en fazla 3 soru üst üste gelecek şekilde harmanlar."
+                  description="Dersleri dengeli sırayla harmanlar."
                   checked={shuffle}
                   onChange={setShuffle}
                 />

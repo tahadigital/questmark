@@ -259,7 +259,7 @@ export function BackupSection(): JSX.Element {
                 Yedekleme &amp; Aktarım (.qmark)
               </h2>
               <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Tüm soruların, tekrar geçmişin ve görsellerin tek bir çevrimdışı arşiv dosyasında.
+                Tüm verilerin tek çevrimdışı arşiv dosyasında.
               </p>
             </div>
             <Badge tone={isOverdue ? 'warning' : 'primary'} className="tabular">

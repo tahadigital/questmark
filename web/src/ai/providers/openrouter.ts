@@ -4,7 +4,7 @@ import { buildOpenAiRequest, listOpenAiStyleModels, parseOpenAiResponse } from '
 
 const DEFAULT_BASE = 'https://openrouter.ai/api/v1';
 const EXTRA_HEADERS = {
-  'HTTP-Referer': 'https://questmark.app',
+  'HTTP-Referer': 'https://questmark.pages.dev',
   'X-Title': 'Questmark',
 };
 

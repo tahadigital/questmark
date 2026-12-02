@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="shortcut_review"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_review"
+        android:shortcutShortLabel="@string/shortcut_review_short"
+        android:shortcutLongLabel="@string/shortcut_review_long">
+        <intent
+            android:action="com.questmark.app.ACTION_OPEN_ROUTE"
+            android:targetPackage="com.questmark.app"
+            android:targetClass="com.questmark.app.MainActivity">
+            <extra
+                android:name="com.questmark.app.EXTRA_ROUTE"
+                android:value="#/review" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_capture"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_capture"
+        android:shortcutShortLabel="@string/shortcut_capture_short"
+        android:shortcutLongLabel="@string/shortcut_capture_long">
+        <intent
+            android:action="com.questmark.app.ACTION_OPEN_ROUTE"
+            android:targetPackage="com.questmark.app"
+            android:targetClass="com.questmark.app.MainActivity">
+            <extra
+                android:name="com.questmark.app.EXTRA_ROUTE"
+                android:value="#/capture" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_play"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_play"
+        android:shortcutShortLabel="@string/shortcut_play_short"
+        android:shortcutLongLabel="@string/shortcut_play_long">
+        <intent
+            android:action="com.questmark.app.ACTION_OPEN_ROUTE"
+            android:targetPackage="com.questmark.app"
+            android:targetClass="com.questmark.app.MainActivity">
+            <extra
+                android:name="com.questmark.app.EXTRA_ROUTE"
+                android:value="#/play" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_tools"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tools"
+        android:shortcutShortLabel="@string/shortcut_tools_short"
+        android:shortcutLongLabel="@string/shortcut_tools_long">
+        <intent
+            android:action="com.questmark.app.ACTION_OPEN_ROUTE"
+            android:targetPackage="com.questmark.app"
+            android:targetClass="com.questmark.app.MainActivity">
+            <extra
+                android:name="com.questmark.app.EXTRA_ROUTE"
+                android:value="#/tools" />
+        </intent>
+    </shortcut>
+
+</shortcuts>

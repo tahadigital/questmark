@@ -32,10 +32,14 @@ declare global {
   interface Window {
     QuestmarkNative?: {
       postMessage(jsonString: string): void;
+      setTheme?(mode: 'light' | 'dark'): void;
     };
     webkit?: {
       messageHandlers?: {
         questmarkNative?: {
+          postMessage(message: unknown): void;
+        };
+        questmark?: {
           postMessage(message: unknown): void;
         };
       };

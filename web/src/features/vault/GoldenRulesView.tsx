@@ -257,7 +257,7 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
             )}
           </div>
           <p className="qm-rules-hero-desc">
-            Yanlışlarından ve Sokratik rehberden süzülen kritik formüller, soru kökü tuzakları ve 1 dokunuşla basılabilir A5 cep özeti.
+            Sınav öncesi kritik kuralların ve A5 cep özetin.
           </p>
         </div>
         <div className="qm-rules-hero-actions">
@@ -394,8 +394,8 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
             title={hasActiveFilters ? 'Eşleşen altın kural bulunamadı' : 'Henüz altın kural eklenmemiş'}
             description={
               hasActiveFilters
-                ? 'Arama metnini veya sınav/ders filtrelerini değiştirerek diğer kuralları görebilirsin.'
-                : 'Herhangi bir sorunun detay sayfasından "Altın Kural" ekleyerek kişisel formül ve tuzak defterini oluştur.'
+                ? 'Filtreleri temizleyerek diğer kuralları gör.'
+                : 'Soru detayından Altın Kural ekleyerek formül defterini oluştur.'
             }
             action={
               hasActiveFilters ? (
@@ -553,7 +553,7 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
         <div>
           <h1 className="qm-page-title">Altın Kurallar & Formül Defteri</h1>
           <p className="qm-page-subtitle">
-            Sınav öncesi kritik kurallar, tuzaklar ve 1 dokunuşla Son 48 Saat Cep Özet PDF&apos;i
+            Kritik kurallar, tuzaklar ve A5 cep özeti
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

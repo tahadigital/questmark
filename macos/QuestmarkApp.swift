@@ -41,6 +41,8 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
             return
         }
 
+        bridge.allowedPort = server.port
+
         setupMainMenu()
         setupWindowAndWebView()
 
@@ -130,7 +132,6 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         if let qmRoot = ProcessInfo.processInfo.environment["QM_ROOT"] {
             return URL(fileURLWithPath: qmRoot).appendingPathComponent("dist", isDirectory: true)
         }
-        // When launched from dist/Questmark.app, bundleURL.deletingLastPathComponent() IS dist/
         let parent = Bundle.main.bundleURL.deletingLastPathComponent()
         if parent.lastPathComponent == "dist" {
             return parent
@@ -150,22 +151,40 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         window.title = "Questmark"
         window.minSize = NSSize(width: 900, height: 600)
         window.titlebarAppearsTransparent = false
+        window.toolbarStyle = .unified
+        window.collectionBehavior.insert(.fullScreenPrimary)
         window.isReleasedWhenClosed = false
-        window.backgroundColor = NSColor(srgbRed: 0.965, green: 0.961, blue: 0.945, alpha: 1.0)
+
+        // Initial appearance aligned to system preference until JS theme sync arrives
+        let initialDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        window.appearance = NSAppearance(named: initialDark ? .darkAqua : .aqua)
+        window.backgroundColor = initialDark
+            ? NSColor(srgbRed: 0.067, green: 0.075, blue: 0.082, alpha: 1.0)
+            : NSColor(srgbRed: 0.965, green: 0.961, blue: 0.945, alpha: 1.0)
+
         window.center()
+        if !isSmokeMode && !isSmokeSeedMode {
+            window.setFrameAutosaveName("QuestmarkMainWindow")
+        }
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.userContentController.add(bridge, name: "questmarkNative")
+        config.userContentController.add(bridge, name: "questmark")
+
+        #if DEBUG
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        #endif
 
         webView = WKWebView(frame: window.contentView!.bounds, configuration: config)
         webView.autoresizingMask = [.width, .height]
         webView.uiDelegate = self
         webView.navigationDelegate = self
+        #if DEBUG
         if #available(macOS 13.3, *) {
             webView.isInspectable = true
         }
+        #endif
 
         bridge.webView = webView
         bridge.window = window
@@ -226,13 +245,22 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         viewMenu.addItem(makeItem("Aydınlık Tema", action: #selector(menuThemeLight), key: ""))
         viewMenu.addItem(makeItem("Karanlık Tema", action: #selector(menuThemeDark), key: ""))
         viewMenu.addItem(makeItem("Sistem Teması", action: #selector(menuThemeSystem), key: ""))
+        viewMenu.addItem(NSMenuItem.separator())
+        viewMenu.addItem(makeItem("Yakınlaştır", action: #selector(menuZoomIn), key: "+"))
+        viewMenu.addItem(makeItem("Uzaklaştır", action: #selector(menuZoomOut), key: "-"))
+        viewMenu.addItem(makeItem("Gerçek Boyut", action: #selector(menuZoomReset), key: "0"))
+        viewMenu.addItem(NSMenuItem.separator())
+        let fullScreenItem = NSMenuItem(title: "Tam Ekrana Geç", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fullScreenItem.keyEquivalentModifierMask = [.command, .control]
+        viewMenu.addItem(fullScreenItem)
         viewMenuItem.submenu = viewMenu
         mainMenu.addItem(viewMenuItem)
 
-        // Tekrar
+        // Tekrar & Modüller
         let reviewMenuItem = NSMenuItem()
         let reviewMenu = NSMenu(title: "Tekrar")
-        reviewMenu.addItem(makeItem("Başla", action: #selector(menuStartReview), key: "r"))
+        reviewMenu.addItem(makeItem("Tekrar Başlat", action: #selector(menuStartReview), key: "r"))
+        reviewMenu.addItem(makeItem("Tekrar Ekranı", action: #selector(menuStartReview), key: "1"))
         reviewMenu.addItem(makeItem("Soru Kasası", action: #selector(menuOpenVault), key: "2"))
         reviewMenu.addItem(makeItem("Kitap Atölyesi", action: #selector(menuOpenBooks), key: "3"))
         reviewMenu.addItem(NSMenuItem.separator())
@@ -250,12 +278,23 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         let windowMenuItem = NSMenuItem()
         let windowMenu = NSMenu(title: "Pencere")
         windowMenu.addItem(withTitle: "Simge Durumuna Küçült", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Büyüt", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        windowMenu.addItem(NSMenuItem.separator())
         windowMenu.addItem(withTitle: "Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 
+        // Yardım
+        let helpMenuItem = NSMenuItem()
+        let helpMenu = NSMenu(title: "Yardım")
+        helpMenu.addItem(makeItem("Questmark Web Sitesi", action: #selector(menuOpenWebsite), key: ""))
+        helpMenu.addItem(makeItem("Geliştiriciye Ulaş (E-posta)", action: #selector(menuContactDeveloper), key: ""))
+        helpMenuItem.submenu = helpMenu
+        mainMenu.addItem(helpMenuItem)
+
         NSApp.mainMenu = mainMenu
         NSApp.windowsMenu = windowMenu
+        NSApp.helpMenu = helpMenu
     }
 
     private func makeItem(_ title: String, action: Selector, key: String, mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
@@ -280,6 +319,8 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
             var dark = '\(theme)' === 'dark' || ('\(theme)' === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
             var bg = dark ? '#111315' : '#F6F5F1';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', bg);
             var req = indexedDB.open('questmark-db');
             req.onsuccess = function() {
               var db = req.result;
@@ -318,6 +359,30 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
     @objc private func menuThemeDark() { setWebTheme("dark") }
     @objc private func menuThemeSystem() { setWebTheme("system") }
 
+    @objc private func menuZoomIn() {
+        webView.pageZoom = min(1.75, webView.pageZoom + 0.1)
+    }
+
+    @objc private func menuZoomOut() {
+        webView.pageZoom = max(0.75, webView.pageZoom - 0.1)
+    }
+
+    @objc private func menuZoomReset() {
+        webView.pageZoom = 1.0
+    }
+
+    @objc private func menuOpenWebsite() {
+        if let url = URL(string: "https://questmark.pages.dev") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func menuContactDeveloper() {
+        if let url = URL(string: "mailto:tahayasinaltas25@gmail.com") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     @objc private func menuExportBackup() {
         navigateHash("#/settings")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
@@ -332,7 +397,14 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         }
     }
 
-    // MARK: - WKUIDelegate (enables <input type="file"> on macOS WKWebView)
+    private func isLocalLoopbackURL(_ url: URL) -> Bool {
+        let scheme = (url.scheme ?? "").lowercased()
+        guard scheme == "http" else { return false }
+        guard url.host == "127.0.0.1" else { return false }
+        return url.port == Int(server.port)
+    }
+
+    // MARK: - WKUIDelegate (Native file picker, dialogs, target="_blank", media permissions)
 
     func webView(
         _ webView: WKWebView,
@@ -340,7 +412,14 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping ([URL]?) -> Void
     ) {
+        guard frame.securityOrigin.host == "127.0.0.1",
+              frame.securityOrigin.port == Int(server.port) else {
+            completionHandler(nil)
+            return
+        }
+
         let panel = NSOpenPanel()
+        panel.title = "Questmark — Dosya Seç"
         panel.canChooseFiles = true
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
@@ -354,6 +433,81 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         }
     }
 
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping () -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "Questmark"
+        alert.informativeText = message
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "Tamam")
+        alert.beginSheetModal(for: window) { _ in
+            completionHandler()
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "Questmark"
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Tamam")
+        alert.addButton(withTitle: "Vazgeç")
+        alert.beginSheetModal(for: window) { response in
+            completionHandler(response == .alertFirstButtonReturn)
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptTextInputPanelWithPrompt prompt: String,
+        defaultText: String?,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (String?) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "Questmark"
+        alert.informativeText = prompt
+        alert.addButton(withTitle: "Tamam")
+        alert.addButton(withTitle: "Vazgeç")
+
+        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        input.stringValue = defaultText ?? ""
+        alert.accessoryView = input
+
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn {
+                completionHandler(input.stringValue)
+            } else {
+                completionHandler(nil)
+            }
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        guard let url = navigationAction.request.url else { return nil }
+        let scheme = (url.scheme ?? "").lowercased()
+        if isLocalLoopbackURL(url) {
+            webView.load(navigationAction.request)
+        } else if scheme == "https" || scheme == "http" || scheme == "mailto" {
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
+
     @available(macOS 12.0, *)
     func webView(
         _ webView: WKWebView,
@@ -362,14 +516,16 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         type: WKMediaCaptureType,
         decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
-        if origin.host == "127.0.0.1" || origin.host == "localhost" {
+        if origin.protocol.lowercased() == "http" &&
+           origin.host == "127.0.0.1" &&
+           origin.port == Int(server.port) {
             decisionHandler(.grant)
         } else {
             decisionHandler(.deny)
         }
     }
 
-    // MARK: - WKNavigationDelegate
+    // MARK: - WKNavigationDelegate (Isolate native JS bridge strictly to 127.0.0.1 loopback)
 
     func webView(
         _ webView: WKWebView,
@@ -377,20 +533,29 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
         guard let url = navigationAction.request.url else {
-            decisionHandler(.allow)
+            decisionHandler(.cancel)
             return
         }
         let scheme = (url.scheme ?? "").lowercased()
-        if scheme == "http" || scheme == "https" {
-            if url.host == "127.0.0.1" || url.host == "localhost" {
-                decisionHandler(.allow)
-                return
-            }
+
+        if isLocalLoopbackURL(url) {
+            decisionHandler(.allow)
+            return
+        }
+
+        if scheme == "mailto" || scheme == "https" || scheme == "http" {
             NSWorkspace.shared.open(url)
             decisionHandler(.cancel)
             return
         }
-        decisionHandler(.allow)
+
+        if scheme == "about" || scheme == "blob" {
+            decisionHandler(.allow)
+            return
+        }
+
+        // Deny file://, javascript:, or arbitrary custom schemes
+        decisionHandler(.cancel)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -415,7 +580,7 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
             children: r ? r.children.length : 0,
             title: document.title || '',
             origin: location.origin || '',
-            hasBridge: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.questmarkNative)
+            hasBridge: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.questmarkNative && window.webkit.messageHandlers.questmark)
           };
         })()
         """

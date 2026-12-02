@@ -34,8 +34,8 @@ android {
         applicationId = "com.questmark.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = readWebPackageVersion()
+        versionCode = 4
+        versionName = "3.1.0"
     }
 
     signingConfigs {

@@ -176,25 +176,19 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
       {/* Header */}
       <div className="qm-page-header qm-play-header">
         <div>
-          <h1 className="qm-page-title">Instants &amp; YKS Oyunları</h1>
+          <h1 className="qm-page-title">Instants &amp; Oyunlar</h1>
           <p className="qm-page-subtitle">
-            Hikâye akışında hızlı hatırlama, 60 saniyelik ÖSYM tuzak sprinti ve kavram eşleştirme
+            Hızlı hatırlama, 60sn tuzak avı ve kavram eşleştirme
           </p>
         </div>
-        <div className="qm-play-header-badges">
-          <Badge tone="primary">
-            <Icon name="gamepad" size={14} />
-            <span>
-              {TRAP_STATEMENTS.length} Tuzak · {TOTAL_MATCH_PAIRS} Eşleştirme
-            </span>
-          </Badge>
-          {personalRuleCount > 0 && (
+        {personalRuleCount > 0 && (
+          <div className="qm-play-header-badges">
             <Badge tone="warning">
               <Icon name="sparkles" size={13} />
               <span>+{personalRuleCount} Altın Kuralın</span>
             </Badge>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Featured Hero Card: YKS Instants (Instagram Instants-style swipe recall) */}
@@ -218,22 +212,20 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
             <span className="qm-play-mode-icon qm-tone-emerald">
               <Icon name="sparkles" size={22} />
             </span>
-            <Badge tone="primary">Öne Çıkan · Hikâye Akışı</Badge>
-            {personalRuleCount > 0 && (
-              <Badge tone="warning">Kişisel Altın Kuralların Dahil</Badge>
-            )}
+            <Badge tone="primary">
+              {personalRuleCount > 0 ? `Öne Çıkan · +${personalRuleCount} Altın Kural` : 'Öne Çıkan'}
+            </Badge>
           </div>
 
-          <h2 className="qm-play-hero-title">YKS Instants — Kaydırarak Hatırla</h2>
+          <h2 className="qm-play-hero-title">YKS Instants</h2>
           <p className="qm-play-hero-desc">
-            Instagram Instants gibi dikey cam kartlar: karta dokunup cevabı aç,{' '}
-            <strong>sola kaydırırsan</strong> tekrar turuna eklenir,{' '}
-            <strong>sağa kaydırırsan</strong> seri çarpanın (×2, ×3, ×5) yükselir.
+            Dokun, cevabı gör. <strong>Sola kaydır</strong> tekrara al,{' '}
+            <strong>sağa kaydır</strong> seriyi büyüt.
           </p>
 
           <div className="qm-play-gesture-pills" aria-hidden="true">
-            <span className="qm-gesture-pill is-left">← Hâlâ Anlamadım (Tekrara Al)</span>
-            <span className="qm-gesture-pill is-right">Anladım / Doğru (Seri +1) →</span>
+            <span className="qm-gesture-pill is-left">← Tekrara Al</span>
+            <span className="qm-gesture-pill is-right">Anladım →</span>
           </div>
         </div>
 
@@ -281,8 +273,7 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
           </div>
           <h3 className="qm-play-mode-title">60sn Doğru mu Tuzak mı?</h3>
           <p className="qm-play-mode-desc">
-            {TRAP_STATEMENTS.length} gerçek ÖSYM çeldiricisi. Sola kaydır = Tuzak, sağa kaydır =
-            Doğru; her cevapta 1 satırlık net açıklama!
+            {TRAP_STATEMENTS.length} ÖSYM çeldiricisi. Sola Tuzak, sağa Doğru.
           </p>
           <BestScoreStrip record={best.trap_blitz} />
           <Button
@@ -322,8 +313,7 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
           </div>
           <h3 className="qm-play-mode-title">Kavram &amp; Formül Eşleştirme</h3>
           <p className="qm-play-mode-desc">
-            Edebiyat Eser–Yazar, Fizik SI Birimleri, Kimya Yaygın Adlar, Matematik Formülleri ve
-            Biyoloji Yapı–Görev masası.
+            Eser–yazar, SI birimleri, formüller ve kavramlar.
           </p>
           <BestScoreStrip record={best.memory_match} />
           <Button
@@ -363,8 +353,7 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
           </div>
           <h3 className="qm-play-mode-title">Flaş Avı</h3>
           <p className="qm-play-mode-desc">
-            Kendi kasandaki Altın Kurallar ve soru görselleriyle (veya ÖSYM bankasıyla) 4 şıklı
-            hızlı hatırlama testi.
+            Altın kuralların ve soru görsellerinle 4 şıklı hızlı test.
           </p>
           <BestScoreStrip record={best.flash_hunt} />
           <Button
@@ -384,21 +373,15 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
       {/* Recent Scores Strip */}
       <Card glass className="qm-play-recent-card" data-testid="play-recent-scores">
         <div className="qm-play-recent-head">
-          <div>
-            <h3 className="qm-play-section-heading">Son Skorların</h3>
-            <p className="qm-play-recent-sub">
-              Tüm oyun skorların cihazında çevrimdışı saklanır.
-            </p>
-          </div>
+          <h3 className="qm-play-section-heading">Son Skorların</h3>
           {recent.length > 0 && (
-            <Badge tone="neutral">{recent.length} son tur</Badge>
+            <Badge tone="neutral">{recent.length} tur</Badge>
           )}
         </div>
 
         {recent.length === 0 ? (
           <p className="qm-play-recent-empty">
-            Henüz tamamlanmış bir oyun yok. Yukarıdan YKS Instants veya mini oyunlardan birini
-            seçerek ilk skorunu kaydet!
+            Henüz skor yok. Bir oyun seçip başla.
           </p>
         ) : (
           <div className="qm-play-recent-list">

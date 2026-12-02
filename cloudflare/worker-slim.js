@@ -2,7 +2,7 @@
 // Lightweight KV/ASSETS-backed ESM Worker & Pages _worker.js (serves static site from KV site:* or Pages ASSETS).
 
 /**
- * Questmark v3.0 — Full-Stack Cloudflare Worker & Pages _worker.js Core
+ * Questmark v3.1 — Full-Stack Cloudflare Worker & Pages _worker.js Core
  *
  * Works identically on:
  *   1. Cloudflare Pages (`https://questmark.pages.dev`) as `_worker.js` with `DB` (D1) + `FILES` (KV)
@@ -17,12 +17,32 @@ const ALLOWED_CATEGORIES = new Set(['blog', 'soru', 'pdf', 'strateji']);
 const ALLOWED_EXAMS = new Set(['TYT', 'AYT', 'YDT', 'Genel']);
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_MULTIPART_BODY_BYTES = 6 * 1024 * 1024;
+const MAX_JSON_BODY_BYTES = 64 * 1024;
 const REPORT_HIDE_THRESHOLD = 5;
 const POST_RATE_LIMIT_MAX = 12;
 const POST_RATE_LIMIT_WINDOW_SEC = 600;
 const COMMENT_RATE_LIMIT_MAX = 30;
 const COMMENT_RATE_LIMIT_WINDOW_SEC = 600;
-const FILE_KEY_PATTERN = /^att_[a-zA-Z0-9_-]+\.(pdf|png|jpg|webp)$/;
+const LIKE_RATE_LIMIT_MAX = 60;
+const LIKE_RATE_LIMIT_WINDOW_SEC = 600;
+const DELETE_FAIL_RATE_LIMIT_MAX = 10;
+const DELETE_FAIL_RATE_LIMIT_WINDOW_SEC = 600;
+const FILE_KEY_PATTERN = /^att_[a-zA-Z0-9_-]{1,80}\.(pdf|png|jpg|webp)$/;
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/i;
+const PROTECTED_SEED_SENTINEL = 'protected:seed';
+const PROTECTED_SEED_IDS = new Set([
+  'seed-welcome-beta',
+  'seed-tyt-matematik-paragraf',
+  'seed-ayt-turev-soru',
+]);
+
+const FILE_MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+};
 
 let seededCheckComplete = false;
 
@@ -34,10 +54,50 @@ const CORS_HEADERS = {
   'Vary': 'Origin',
 };
 
-const PAGE_SECURITY_HEADERS = {
+const LANDING_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob: https://questmark.pages.dev https://questmark.mavie.workers.dev",
+  "font-src 'self'",
+  "connect-src 'self' https://questmark.pages.dev https://questmark.mavie.workers.dev",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const APP_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://questmark.pages.dev https://questmark.mavie.workers.dev",
+  "media-src 'self' blob: data:",
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https: http://127.0.0.1:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+const BASE_SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+};
+
+const PAGE_SECURITY_HEADERS = {
+  ...BASE_SECURITY_HEADERS,
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': LANDING_CSP,
+};
+
+const ASSET_SECURITY_HEADERS = {
+  ...BASE_SECURITY_HEADERS,
+  'X-Frame-Options': 'SAMEORIGIN',
 };
 
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
@@ -46,15 +106,15 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
+      ...BASE_SECURITY_HEADERS,
       ...CORS_HEADERS,
       ...extraHeaders,
     },
   });
 }
 
-function errorResponse(message, status = 400) {
-  return jsonResponse({ error: message }, status);
+function errorResponse(message, status = 400, extraHeaders = {}) {
+  return jsonResponse({ error: message }, status, extraHeaders);
 }
 
 function randomHex(byteLength) {
@@ -98,6 +158,81 @@ function decodeBase64ToBytes(b64) {
   return bytes;
 }
 
+/**
+ * Reads a request body into a Uint8Array while enforcing a hard byte cap
+ * BEFORE buffering full multipart or JSON payloads (prevents chunked OOM DoS).
+ */
+async function readBoundedBytes(request, maxBytes) {
+  const rawLen = request.headers.get('Content-Length');
+  if (rawLen !== null) {
+    const parsedLen = Number(rawLen);
+    if (Number.isFinite(parsedLen) && parsedLen > maxBytes) {
+      return { ok: false, status: 413 };
+    }
+  }
+
+  if (!request.body) {
+    return { ok: true, bytes: new Uint8Array(0) };
+  }
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch (e) {}
+        return { ok: false, status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch (e) {
+    return { ok: false, status: 400 };
+  }
+
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    merged.set(chunks[i], offset);
+    offset += chunks[i].byteLength;
+  }
+  return { ok: true, bytes: merged };
+}
+
+async function readBoundedJsonObject(request, maxBytes) {
+  const bounded = await readBoundedBytes(request, maxBytes);
+  if (!bounded.ok) {
+    if (bounded.status === 413) {
+      return { ok: false, status: 413, error: 'İstek gövdesi izin verilen boyut sınırını aşıyor.' };
+    }
+    return { ok: false, status: 400, error: 'İstek gövdesi okunamadı.' };
+  }
+
+  let payload;
+  try {
+    const text = new TextDecoder().decode(bounded.bytes);
+    payload = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, status: 400, error: 'Geçersiz JSON gövdesi.' };
+  }
+
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, status: 400, error: 'Geçersiz JSON nesnesi.' };
+  }
+
+  return { ok: true, payload };
+}
+
+function escapeLikePattern(raw) {
+  return String(raw || '').replace(/[\\%_]/g, '\\$&');
+}
+
 function normalizeCategory(raw) {
   if (!raw) return 'blog';
   const v = String(raw).trim().toLowerCase();
@@ -120,7 +255,8 @@ function normalizeExam(raw) {
 function sanitizeFilename(rawName, fallbackExt) {
   const base = String(rawName || '')
     .replace(/[/\\]/g, '_')
-    .replace(/[\u0000-\u001F\u007F"<>|:*?]/g, '')
+    .replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069"<>|:*?;\r\n]/g, '')
+    .replace(/^\.+/, '')
     .trim();
   let clean = base.slice(0, 110) || ('dosya.' + fallbackExt);
   if (!clean.toLowerCase().endsWith('.' + fallbackExt)) {
@@ -135,9 +271,17 @@ function toAsciiFilename(name, fallbackExt) {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\x20-\x7E]/g, '_')
-    .replace(/["\\/;]/g, '_')
-    .trim();
+    .replace(/["\\/;\r\n]/g, '_')
+    .replace(/^\.+/, '')
+    .trim()
+    .slice(0, 110);
   return ascii || ('questmark-file.' + fallbackExt);
+}
+
+function encodeRfc5987(value) {
+  return encodeURIComponent(String(value || '')).replace(/[!'()*]/g, (c) =>
+    '%' + c.charCodeAt(0).toString(16).toUpperCase()
+  );
 }
 
 /**
@@ -244,17 +388,19 @@ function serializeCommentRow(row) {
   };
 }
 
-async function getClientIpHash(request) {
+async function getClientIpHash(request, env) {
   const rawIp =
     request.headers.get('CF-Connecting-IP') ||
     request.headers.get('X-Forwarded-For') ||
     'unknown';
-  const digest = await sha256Hex('qm-rl-v1:' + rawIp.split(',')[0].trim());
+  const daySalt = new Date().toISOString().slice(0, 10);
+  const secretSalt = (env && env.IP_HASH_SALT) ? String(env.IP_HASH_SALT) : 'qm-rl-v2';
+  const digest = await sha256Hex(`${secretSalt}:${daySalt}:${rawIp.split(',')[0].trim()}`);
   return digest.slice(0, 24);
 }
 
 async function checkAndBumpRateLimit(env, scope, ipHash, maxAllowed, windowSec) {
-  if (!env.FILES) return { allowed: true };
+  if (!env || !env.FILES) return { allowed: true };
   const bucket = Math.floor(Date.now() / (windowSec * 1000));
   const key = `rl:${scope}:${ipHash}:${bucket}`;
   const currentRaw = await env.FILES.get(key);
@@ -285,7 +431,6 @@ async function ensureSeeded(env) {
     }
 
     const now = Date.now();
-    const seedDeleteHash = await sha256Hex('questmark-seed-protected-v3-2026');
 
     const starterPosts = [
       {
@@ -296,7 +441,7 @@ async function ensureSeeded(env) {
         subject: 'Genel',
         title: 'Questmark Açık Beta Topluluk Alanına Hoş Geldin!',
         body:
-          'Merhaba YKS yolcusu! Questmark 3.0 ile birlikte hesap açmadan kullanabileceğin Açık Beta Topluluk alanını başlattık.\n\n' +
+          'Merhaba YKS yolcusu! Questmark ile birlikte hesap açmadan kullanabileceğin Açık Beta Topluluk alanını başlattık.\n\n' +
           'Burada neler yapabilirsin?\n' +
           '• Çalışma stratejilerini, net artış deneyimlerini ve sınav taktiklerini blog yazısı olarak paylaşabilirsin.\n' +
           '• Takıldığın TYT/AYT/YDT sorularını görsel olarak yükleyip yorumlarda diğer öğrencilerle çözüm tartışabilirsin.\n' +
@@ -356,7 +501,7 @@ async function ensureSeeded(env) {
           p.title,
           p.body,
           p.likes,
-          seedDeleteHash,
+          PROTECTED_SEED_SENTINEL,
           p.created_at
         )
         .run();
@@ -413,16 +558,17 @@ async function handleListPosts(request, env, url) {
   }
 
   if (rawQ) {
-    const likePattern = '%' + rawQ + '%';
-    const trLower = '%' + rawQ.toLocaleLowerCase('tr-TR') + '%';
+    const escapedRaw = escapeLikePattern(rawQ);
+    const likePattern = '%' + escapedRaw + '%';
+    const trLower = '%' + escapeLikePattern(rawQ.toLocaleLowerCase('tr-TR')) + '%';
     const trCap =
       rawQ.length > 0
-        ? '%' + rawQ[0].toLocaleUpperCase('tr-TR') + rawQ.slice(1).toLocaleLowerCase('tr-TR') + '%'
+        ? '%' + escapeLikePattern(rawQ[0].toLocaleUpperCase('tr-TR') + rawQ.slice(1).toLocaleLowerCase('tr-TR')) + '%'
         : likePattern;
 
     whereClauses.push(
-      '(p.title LIKE ? OR p.body LIKE ? OR p.subject LIKE ? OR p.author_name LIKE ? ' +
-        'OR p.title LIKE ? OR p.body LIKE ? OR p.title LIKE ? OR p.body LIKE ?)'
+      "(p.title LIKE ? ESCAPE '\\' OR p.body LIKE ? ESCAPE '\\' OR p.subject LIKE ? ESCAPE '\\' OR p.author_name LIKE ? ESCAPE '\\' " +
+        "OR p.title LIKE ? ESCAPE '\\' OR p.body LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\' OR p.body LIKE ? ESCAPE '\\')"
     );
     params.push(likePattern, likePattern, likePattern, likePattern, trLower, trLower, trCap, trCap);
   }
@@ -492,13 +638,16 @@ async function handleGetPost(postId, env) {
 async function handleCreatePost(request, env) {
   await ensureSeeded(env);
 
-  const ipHash = await getClientIpHash(request);
+  const ipHash = await getClientIpHash(request, env);
   const rl = await checkAndBumpRateLimit(env, 'post', ipHash, POST_RATE_LIMIT_MAX, POST_RATE_LIMIT_WINDOW_SEC);
   if (!rl.allowed) {
-    return errorResponse('Çok sık paylaşım yapıldı. Lütfen birkaç dakika bekleyip tekrar dene.', 429);
+    return errorResponse('Çok sık paylaşım yapıldı. Lütfen birkaç dakika bekleyip tekrar dene.', 429, {
+      'Retry-After': String(rl.retryAfter || POST_RATE_LIMIT_WINDOW_SEC),
+    });
   }
 
-  const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+  const rawContentType = request.headers.get('Content-Type') || '';
+  const contentType = rawContentType.toLowerCase();
   let authorName = '';
   let categoryRaw = '';
   let examRaw = '';
@@ -508,12 +657,26 @@ async function handleCreatePost(request, env) {
   let uploadedFile = null;
 
   if (contentType.includes('multipart/form-data')) {
+    const bounded = await readBoundedBytes(request, MAX_MULTIPART_BODY_BYTES);
+    if (!bounded.ok) {
+      return errorResponse(
+        bounded.status === 413
+          ? 'Yükleme boyutu en fazla 6 MB olabilir.'
+          : 'Form verisi okunamadı.',
+        bounded.status
+      );
+    }
+
     let form;
     try {
-      form = await request.formData();
+      const wrapped = new Response(bounded.bytes, {
+        headers: { 'Content-Type': rawContentType },
+      });
+      form = await wrapped.formData();
     } catch (e) {
       return errorResponse('Form verisi okunamadı.', 400);
     }
+
     authorName = String(form.get('author_name') || form.get('authorName') || '').trim();
     categoryRaw = String(form.get('category') || '').trim();
     examRaw = String(form.get('exam_type') || form.get('examType') || form.get('exam') || '').trim();
@@ -526,12 +689,11 @@ async function handleCreatePost(request, env) {
       uploadedFile = maybeFile;
     }
   } else if (contentType.includes('application/json')) {
-    let payload;
-    try {
-      payload = await request.json();
-    } catch (e) {
-      return errorResponse('Geçersiz JSON gövdesi.', 400);
+    const parsed = await readBoundedJsonObject(request, MAX_JSON_BODY_BYTES);
+    if (!parsed.ok) {
+      return errorResponse(parsed.error, parsed.status);
     }
+    const payload = parsed.payload;
     authorName = String(payload.author_name || payload.authorName || '').trim();
     categoryRaw = String(payload.category || '').trim();
     examRaw = String(payload.exam_type || payload.examType || payload.exam || '').trim();
@@ -607,29 +769,39 @@ async function handleCreatePost(request, env) {
     });
   }
 
-  await env.DB.prepare(
-    `INSERT INTO posts
-      (id, author_name, category, exam_type, subject, title, body,
-       attachment_name, attachment_mime, attachment_size, attachment_key,
-       likes, reports, delete_hash, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`
-  )
-    .bind(
-      postId,
-      safeAuthor,
-      category,
-      examType,
-      safeSubject,
-      title,
-      body,
-      attName,
-      attMime,
-      attSize,
-      attKey,
-      deleteHash,
-      createdAt
+  try {
+    await env.DB.prepare(
+      `INSERT INTO posts
+        (id, author_name, category, exam_type, subject, title, body,
+         attachment_name, attachment_mime, attachment_size, attachment_key,
+         likes, reports, delete_hash, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`
     )
-    .run();
+      .bind(
+        postId,
+        safeAuthor,
+        category,
+        examType,
+        safeSubject,
+        title,
+        body,
+        attName,
+        attMime,
+        attSize,
+        attKey,
+        deleteHash,
+        createdAt
+      )
+      .run();
+  } catch (dbErr) {
+    // Clean up orphaned KV blob if D1 insert fails
+    if (attKey && env.FILES) {
+      try {
+        await env.FILES.delete(attKey);
+      } catch (cleanupErr) {}
+    }
+    throw dbErr;
+  }
 
   const post = serializePostRow({
     id: postId,
@@ -653,7 +825,12 @@ async function handleCreatePost(request, env) {
 }
 
 async function handleGetFile(rawKey, env) {
-  const key = decodeURIComponent(rawKey || '');
+  let key;
+  try {
+    key = decodeURIComponent(rawKey || '');
+  } catch (e) {
+    return errorResponse('Geçersiz dosya anahtarı.', 400);
+  }
   if (!FILE_KEY_PATTERN.test(key)) {
     return errorResponse('Geçersiz dosya anahtarı.', 400);
   }
@@ -666,11 +843,12 @@ async function handleGetFile(rawKey, env) {
     return errorResponse('Dosya bulunamadı.', 404);
   }
 
-  const mime = (metadata && metadata.mime) || (key.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
-  const ext = key.split('.').pop() || 'bin';
-  const origName = (metadata && metadata.name) || ('questmark-file.' + ext);
+  // Derive Content-Type strictly from validated extension allowlist (never trust metadata.mime)
+  const ext = key.split('.').pop().toLowerCase();
+  const mime = FILE_MIME_BY_EXT[ext] || 'application/octet-stream';
+  const origName = sanitizeFilename((metadata && metadata.name) || ('questmark-file.' + ext), ext);
   const asciiName = toAsciiFilename(origName, ext);
-  const encodedName = encodeURIComponent(origName);
+  const encodedName = encodeRfc5987(origName);
   const isImage = mime.startsWith('image/');
   const dispositionType = isImage ? 'inline' : 'attachment';
 
@@ -678,11 +856,12 @@ async function handleGetFile(rawKey, env) {
     status: 200,
     headers: {
       'Content-Type': mime,
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': 'sandbox',
+      ...BASE_SECURITY_HEADERS,
+      'Content-Security-Policy': "default-src 'none'; sandbox",
       'Content-Disposition': `${dispositionType}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Access-Control-Allow-Origin': '*',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
     },
   });
 }
@@ -690,10 +869,12 @@ async function handleGetFile(rawKey, env) {
 async function handleCreateComment(postId, request, env) {
   await ensureSeeded(env);
 
-  const ipHash = await getClientIpHash(request);
+  const ipHash = await getClientIpHash(request, env);
   const rl = await checkAndBumpRateLimit(env, 'cmt', ipHash, COMMENT_RATE_LIMIT_MAX, COMMENT_RATE_LIMIT_WINDOW_SEC);
   if (!rl.allowed) {
-    return errorResponse('Çok sık yorum gönderildi. Lütfen biraz bekleyip tekrar dene.', 429);
+    return errorResponse('Çok sık yorum gönderildi. Lütfen biraz bekleyip tekrar dene.', 429, {
+      'Retry-After': String(rl.retryAfter || COMMENT_RATE_LIMIT_WINDOW_SEC),
+    });
   }
 
   const existing = await env.DB.prepare('SELECT id FROM posts WHERE id = ? AND reports < ?')
@@ -703,12 +884,11 @@ async function handleCreateComment(postId, request, env) {
     return errorResponse('Paylaşım bulunamadı.', 404);
   }
 
-  let payload;
-  try {
-    payload = await request.json();
-  } catch (e) {
-    return errorResponse('Geçersiz JSON gövdesi.', 400);
+  const parsed = await readBoundedJsonObject(request, MAX_JSON_BODY_BYTES);
+  if (!parsed.ok) {
+    return errorResponse(parsed.error, parsed.status);
   }
+  const payload = parsed.payload;
 
   const authorName = String(payload.author_name || payload.authorName || '').trim().slice(0, 48) || 'Anonim Öğrenci';
   const body = String(payload.body || '').trim();
@@ -739,12 +919,33 @@ async function handleCreateComment(postId, request, env) {
   );
 }
 
-async function handleLikePost(postId, env) {
+async function handleLikePost(postId, request, env) {
   await ensureSeeded(env);
 
-  const res = await env.DB.prepare('UPDATE posts SET likes = likes + 1 WHERE id = ? AND reports < ?')
-    .bind(postId, REPORT_HIDE_THRESHOLD)
-    .run();
+  const ipHash = await getClientIpHash(request, env);
+  const rl = await checkAndBumpRateLimit(env, 'like', ipHash, LIKE_RATE_LIMIT_MAX, LIKE_RATE_LIMIT_WINDOW_SEC);
+  if (!rl.allowed) {
+    return errorResponse('Çok sık beğeni isteği gönderildi. Lütfen biraz bekle.', 429, {
+      'Retry-After': String(rl.retryAfter || LIKE_RATE_LIMIT_WINDOW_SEC),
+    });
+  }
+
+  let alreadyLiked = false;
+  if (env.FILES) {
+    const dedupeKey = `rl:like:${ipHash}:${postId}`;
+    const exists = await env.FILES.get(dedupeKey);
+    if (exists) {
+      alreadyLiked = true;
+    } else {
+      await env.FILES.put(dedupeKey, '1', { expirationTtl: 86400 });
+    }
+  }
+
+  if (!alreadyLiked) {
+    await env.DB.prepare('UPDATE posts SET likes = likes + 1 WHERE id = ? AND reports < ?')
+      .bind(postId, REPORT_HIDE_THRESHOLD)
+      .run();
+  }
 
   const updated = await env.DB.prepare('SELECT likes FROM posts WHERE id = ? AND reports < ?')
     .bind(postId, REPORT_HIDE_THRESHOLD)
@@ -754,13 +955,13 @@ async function handleLikePost(postId, env) {
     return errorResponse('Paylaşım bulunamadı.', 404);
   }
 
-  return jsonResponse({ id: postId, likes: Number(updated.likes || 0) }, 200);
+  return jsonResponse({ id: postId, likes: Number(updated.likes || 0), alreadyLiked }, 200);
 }
 
 async function handleReportPost(postId, request, env) {
   await ensureSeeded(env);
 
-  const ipHash = await getClientIpHash(request);
+  const ipHash = await getClientIpHash(request, env);
   if (env.FILES) {
     const dedupeKey = `rl:rep:${ipHash}:${postId}`;
     const already = await env.FILES.get(dedupeKey);
@@ -785,6 +986,22 @@ async function handleDeletePost(postId, request, env) {
     return errorResponse('Silme anahtarı (X-Delete-Token) eksik.', 401);
   }
 
+  const ipHash = await getClientIpHash(request, env);
+  if (env.FILES) {
+    const failBucket = Math.floor(Date.now() / (DELETE_FAIL_RATE_LIMIT_WINDOW_SEC * 1000));
+    const failKey = `rl:delfail:${ipHash}:${failBucket}`;
+    const currentFails = parseInt((await env.FILES.get(failKey)) || '0', 10) || 0;
+    if (currentFails >= DELETE_FAIL_RATE_LIMIT_MAX) {
+      return errorResponse('Çok fazla hatalı silme denemesi. Lütfen birkaç dakika bekle.', 429, {
+        'Retry-After': String(DELETE_FAIL_RATE_LIMIT_WINDOW_SEC),
+      });
+    }
+  }
+
+  if (PROTECTED_SEED_IDS.has(postId)) {
+    return errorResponse('Bu paylaşım korumalıdır ve silinemez.', 403);
+  }
+
   const row = await env.DB.prepare('SELECT id, delete_hash, attachment_key FROM posts WHERE id = ?')
     .bind(postId)
     .first();
@@ -792,8 +1009,17 @@ async function handleDeletePost(postId, request, env) {
     return errorResponse('Paylaşım bulunamadı.', 404);
   }
 
+  if (
+    row.delete_hash === PROTECTED_SEED_SENTINEL ||
+    typeof row.delete_hash !== 'string' ||
+    !SHA256_HEX_PATTERN.test(row.delete_hash)
+  ) {
+    return errorResponse('Bu paylaşım korumalıdır ve silinemez.', 403);
+  }
+
   const incomingHash = await sha256Hex(token);
   if (!constantTimeEqual(incomingHash, row.delete_hash)) {
+    await checkAndBumpRateLimit(env, 'delfail', ipHash, DELETE_FAIL_RATE_LIMIT_MAX + 1, DELETE_FAIL_RATE_LIMIT_WINDOW_SEC);
     return errorResponse('Geçersiz silme anahtarı. Yalnızca paylaşımı oluşturan cihaz silebilir.', 403);
   }
 
@@ -820,7 +1046,7 @@ async function handleApiRequest(request, env, url) {
     return jsonResponse({
       ok: true,
       service: 'questmark-community',
-      version: '3.0.0-beta',
+      version: '3.1.0-beta',
       canonicalUrl: CANONICAL_URL,
       appUrl: CANONICAL_URL + '/app/',
       contact: CONTACT_EMAIL,
@@ -846,7 +1072,7 @@ async function handleApiRequest(request, env, url) {
     return handleGetFile(key, env);
   }
 
-  const postMatch = pathname.match(/^\/api\/posts\/([a-zA-Z0-9_-]+)(?:\/(comments|like|report))?$/);
+  const postMatch = pathname.match(/^\/api\/posts\/([a-zA-Z0-9_-]{1,64})(?:\/(comments|like|report))?$/);
   if (postMatch) {
     const postId = postMatch[1];
     const subAction = postMatch[2] || '';
@@ -860,7 +1086,7 @@ async function handleApiRequest(request, env, url) {
       return handleCreateComment(postId, request, env);
     }
     if (subAction === 'like' && request.method === 'POST') {
-      return handleLikePost(postId, env);
+      return handleLikePost(postId, request, env);
     }
     if (subAction === 'report' && request.method === 'POST') {
       return handleReportPost(postId, request, env);
@@ -898,6 +1124,8 @@ export function createWorkerHandler(staticAssets) {
           '/privacy': '/privacy.html',
           '/privacy.html': '/privacy.html',
           '/styles.css': '/styles.css',
+          '/theme.js': '/theme.js',
+          '/site.js': '/site.js',
           '/community.js': '/community.js',
           '/favicon.ico': '/assets/favicon.svg',
           '/assets/favicon.svg': '/assets/favicon.svg',
@@ -914,6 +1142,8 @@ export function createWorkerHandler(staticAssets) {
           '/topluluk.html': 'text/html; charset=utf-8',
           '/privacy.html': 'text/html; charset=utf-8',
           '/styles.css': 'text/css; charset=utf-8',
+          '/theme.js': 'application/javascript; charset=utf-8',
+          '/site.js': 'application/javascript; charset=utf-8',
           '/community.js': 'application/javascript; charset=utf-8',
           '/assets/favicon.svg': 'image/svg+xml; charset=utf-8',
           '/assets/logo-mark.svg': 'image/svg+xml; charset=utf-8',
@@ -923,13 +1153,14 @@ export function createWorkerHandler(staticAssets) {
 
         if (mappedKey && staticAssets[mappedKey]) {
           const entry = staticAssets[mappedKey];
+          const isHtml = entry.contentType.startsWith('text/html');
           const body = entry.encoding === 'base64' ? decodeBase64ToBytes(entry.body) : entry.body;
           return new Response(request.method === 'HEAD' ? null : body, {
             status: 200,
             headers: {
               'Content-Type': entry.contentType,
               'Cache-Control': entry.cacheControl || 'public, max-age=300',
-              ...PAGE_SECURITY_HEADERS,
+              ...(isHtml ? PAGE_SECURITY_HEADERS : ASSET_SECURITY_HEADERS),
             },
           });
         }
@@ -939,25 +1170,26 @@ export function createWorkerHandler(staticAssets) {
           const kvBody = await env.FILES.get('site:' + mappedKey);
           if (kvBody !== null) {
             const isAsset = mappedKey.startsWith('/assets/');
+            const isHtml = mimeByKey[mappedKey].startsWith('text/html');
             return new Response(request.method === 'HEAD' ? null : kvBody, {
               status: 200,
               headers: {
                 'Content-Type': mimeByKey[mappedKey],
                 'Cache-Control': isAsset ? 'public, max-age=86400' : 'public, max-age=180',
-                ...PAGE_SECURITY_HEADERS,
+                ...(isHtml ? PAGE_SECURITY_HEADERS : ASSET_SECURITY_HEADERS),
               },
             });
           }
         }
 
-        // 2c. Full Questmark v3.0 Web App (/app/) & Direct Installers (/downloads/*)
+        // 2c. Full Questmark v3.1 Web App (/app/) & Direct Installers (/downloads/*)
         if (pathname === '/app') {
           return new Response(null, {
             status: 301,
             headers: {
               Location: '/app/' + (url.search || ''),
               'Cache-Control': 'public, max-age=300',
-              ...PAGE_SECURITY_HEADERS,
+              ...BASE_SECURITY_HEADERS,
             },
           });
         }
@@ -984,6 +1216,13 @@ export function createWorkerHandler(staticAssets) {
               const headers = new Headers(assetRes.headers);
               headers.set('X-Content-Type-Options', 'nosniff');
               headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+              headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+              headers.set('X-Frame-Options', 'SAMEORIGIN');
+
+              if (pathname.startsWith('/app/')) {
+                headers.set('Content-Security-Policy', APP_CSP);
+                headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+              }
 
               if (pathname === '/app/sw.js') {
                 headers.set('Cache-Control', 'no-cache');
@@ -993,16 +1232,22 @@ export function createWorkerHandler(staticAssets) {
               } else if (pathname.startsWith('/app/assets/')) {
                 headers.set('Cache-Control', 'public, max-age=31536000, immutable');
               } else if (pathname.startsWith('/downloads/')) {
-                const filename = pathname.slice('/downloads/'.length);
-                if (filename.endsWith('.apk')) {
+                const rawFilename = pathname.slice('/downloads/'.length);
+                let decodedName = rawFilename;
+                try {
+                  decodedName = decodeURIComponent(rawFilename);
+                } catch (e) {}
+                const safeBase = decodedName.split('/').pop() || 'questmark-download';
+                headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+                if (safeBase.endsWith('.apk')) {
                   headers.set('Content-Type', 'application/vnd.android.package-archive');
-                  headers.set('Content-Disposition', `attachment; filename="${toAsciiFilename(filename, 'apk')}"`);
+                  headers.set('Content-Disposition', `attachment; filename="${toAsciiFilename(safeBase, 'apk')}"`);
                   headers.set('Cache-Control', 'public, max-age=3600');
-                } else if (filename.endsWith('.dmg')) {
+                } else if (safeBase.endsWith('.dmg')) {
                   headers.set('Content-Type', 'application/x-apple-diskimage');
-                  headers.set('Content-Disposition', `attachment; filename="${toAsciiFilename(filename, 'dmg')}"`);
+                  headers.set('Content-Disposition', `attachment; filename="${toAsciiFilename(safeBase, 'dmg')}"`);
                   headers.set('Cache-Control', 'public, max-age=3600');
-                } else if (filename.endsWith('.txt')) {
+                } else if (safeBase.endsWith('.txt')) {
                   headers.set('Content-Type', 'text/plain; charset=utf-8');
                   headers.set('Cache-Control', 'public, max-age=300');
                 }
@@ -1022,21 +1267,37 @@ export function createWorkerHandler(staticAssets) {
               headers: {
                 Location: CANONICAL_URL + pathname + (url.search || ''),
                 'Cache-Control': 'no-store',
-                ...PAGE_SECURITY_HEADERS,
+                ...BASE_SECURITY_HEADERS,
               },
             });
           }
         }
 
-        // 3. Fallback to Cloudflare Pages ASSETS binding if present (e.g. extra icons/assets)
+        // 3. Fallback to Cloudflare Pages ASSETS binding with hardened security headers
         if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
           const assetRes = await env.ASSETS.fetch(request);
           if (assetRes && assetRes.status !== 404) {
-            return assetRes;
+            const headers = new Headers(assetRes.headers);
+            const ct = (headers.get('Content-Type') || '').toLowerCase();
+            headers.set('X-Content-Type-Options', 'nosniff');
+            headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+            headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+            if (ct.includes('text/html')) {
+              headers.set('X-Frame-Options', 'DENY');
+              headers.set('Content-Security-Policy', LANDING_CSP);
+              headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+            } else {
+              headers.set('X-Frame-Options', 'SAMEORIGIN');
+            }
+            return new Response(request.method === 'HEAD' ? null : assetRes.body, {
+              status: assetRes.status,
+              statusText: assetRes.statusText,
+              headers,
+            });
           }
         }
 
-        // 4. Clean Branded 404 Page
+        // 4. Clean Branded 404 Page (zero inline scripts or inline styles)
         const notFoundHtml = `<!doctype html>
 <html lang="tr">
 <head>
@@ -1045,19 +1306,20 @@ export function createWorkerHandler(staticAssets) {
   <title>Sayfa Bulunamadı — Questmark</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
+  <script src="/theme.js"></script>
 </head>
 <body>
-  <div class="ambient-aura" aria-hidden="true"></div>
-  <main class="doc-shell">
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <main class="prose-page">
     <div class="container">
-      <div class="doc-card" style="text-align:center;max-width:560px;">
-        <span class="chip chip-amber" style="margin-bottom:12px;">404</span>
+      <div class="prose-card centered-404">
+        <span class="chip chip-amber">404</span>
         <h1>Bu sayfa bulunamadı.</h1>
-        <p>Aradığın sayfa taşınmış veya silinmiş olabilir. Ana sayfaya ya da Açık Beta Topluluk alanına dönebilirsin.</p>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px;">
-          <a class="btn btn-primary" href="/">Ana Sayfa</a>
-          <a class="btn btn-secondary" href="/app/">Web Uygulaması</a>
-          <a class="btn btn-secondary" href="/topluluk">Topluluk · Beta</a>
+        <p>Aradığın sayfa taşınmış veya silinmiş olabilir.</p>
+        <div class="notfound-actions">
+          <a class="btn" href="/">Ana Sayfa</a>
+          <a class="btn secondary" href="/app/">Web'de Aç</a>
+          <a class="btn secondary" href="/topluluk">Topluluk</a>
         </div>
       </div>
     </div>

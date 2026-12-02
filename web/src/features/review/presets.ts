@@ -90,7 +90,7 @@ export function computeSmartPresets(
     {
       id: 'blindspot',
       title: 'Kör Nokta Kontrolü',
-      subtitle: 'Tam kavrananlarda gizli unutma testi',
+      subtitle: 'Gizli unutma kontrol soruları',
       count: bsCount,
       icon: 'eye',
       tone: 'violet',
@@ -99,7 +99,7 @@ export function computeSmartPresets(
     {
       id: 'last48',
       title: 'Son 48 Saat Seçkisi',
-      subtitle: 'Kalıp/tuzak, kısmen ve ezber kartları',
+      subtitle: 'Kalıp, kısmen ve ezber kartları',
       count: last48Count,
       icon: 'flame',
       tone: 'warning',
@@ -108,7 +108,7 @@ export function computeSmartPresets(
     {
       id: 'leech',
       title: 'Kronik Hatalar',
-      subtitle: '3+ kez takılınan inatçı sorular',
+      subtitle: '3+ kez takılınan sorular',
       count: leechCount,
       icon: 'alert',
       tone: 'danger',
@@ -117,7 +117,7 @@ export function computeSmartPresets(
     {
       id: 'deneme',
       title: latestDeneme ? `Son Deneme: ${latestDeneme.name}` : 'Son Deneme Hataları',
-      subtitle: latestDeneme ? `${latestDeneme.exam} deneme yanlışları` : 'Henüz deneme kaydı yok',
+      subtitle: latestDeneme ? `${latestDeneme.exam} deneme yanlışları` : 'Henüz deneme yok',
       count: latestDenemeCount,
       icon: 'file-text',
       tone: 'info',
@@ -135,7 +135,7 @@ export function computeSmartPresets(
     {
       id: 'bookmarked',
       title: 'Kitap Seçkim',
-      subtitle: 'Yukarı kaydırıp işaretlediğin sorular',
+      subtitle: 'İşaretlediğin özel sorular',
       count: bookmarkedCount,
       icon: 'bookmark',
       tone: 'success',

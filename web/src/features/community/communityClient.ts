@@ -3,6 +3,7 @@ import {
   COMMUNITY_API_FALLBACK,
   COMMUNITY_MAX_IMAGE_BYTES,
   COMMUNITY_MAX_PDF_BYTES,
+  isTrustedCommunityFileUrl,
   normalizeCommunityComment,
   normalizeCommunityPost,
   type CommunityCategory,
@@ -163,9 +164,7 @@ export function validateCommunityFile(file: File | null | undefined): FileValida
 }
 
 export function isSafeCommunityUrl(url: string | null | undefined): boolean {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  return /^https?:\/\//i.test(trimmed) || trimmed.startsWith('/api/files/');
+  return isTrustedCommunityFileUrl(url);
 }
 
 export function isImageAttachment(

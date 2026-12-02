@@ -2,6 +2,7 @@ package com.questmark.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -20,6 +21,14 @@ import java.io.File
 class QmWebChromeClient(
     private val activity: MainActivity,
 ) : WebChromeClient() {
+
+    companion object {
+        private const val TAG = "QmWebChromeClient"
+        private const val STALE_CAMERA_MS = 24L * 60L * 60L * 1000L
+        private val IMAGE_EXTENSIONS = setOf(
+            ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".heic", ".heif", ".avif",
+        )
+    }
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraFile: File? = null
@@ -57,6 +66,14 @@ class QmWebChromeClient(
         pendingWebPermission = null
         if (req == null) return@registerForActivityResult
 
+        if (!MainActivity.isTrustedOriginUri(req.origin)) {
+            try {
+                req.deny()
+            } catch (_: Exception) {
+            }
+            return@registerForActivityResult
+        }
+
         val grantedResources = mutableListOf<String>()
         for (resource in req.resources) {
             when (resource) {
@@ -82,7 +99,7 @@ class QmWebChromeClient(
                 req.deny()
             }
         } catch (e: IllegalStateException) {
-            Log.w("QmWebChromeClient", "WebView PermissionRequest already settled", e)
+            Log.w(TAG, "WebView PermissionRequest already settled", e)
         }
     }
 
@@ -91,6 +108,13 @@ class QmWebChromeClient(
         callback: ValueCallback<Array<Uri>>,
         fileChooserParams: FileChooserParams,
     ): Boolean {
+        // Only allow file picking from our trusted app origin
+        if (!MainActivity.isTrustedAppUrl(webView.url)) {
+            Log.w(TAG, "Blocked file chooser for untrusted origin: ${webView.url}")
+            callback.onReceiveValue(null)
+            return true
+        }
+
         // Cancel any previously pending callback so WebView never gets stuck
         filePathCallback?.onReceiveValue(null)
         filePathCallback = callback
@@ -121,12 +145,16 @@ class QmWebChromeClient(
 
         val allowMultiple = params.mode == FileChooserParams.MODE_OPEN_MULTIPLE
         val wantsQmark = acceptTypes.any { it.contains("qmark") || it == ".qmark" }
+        val acceptsPdf = acceptTypes.any { it == "application/pdf" || it == ".pdf" }
         val wantsPdfOnly = acceptTypes.isNotEmpty() && acceptTypes.all { it == "application/pdf" || it == ".pdf" }
         val acceptsImages = acceptTypes.isEmpty() || acceptTypes.any {
-            it == "*/*" || it.startsWith("image/") || it in setOf(".png", ".jpg", ".jpeg", ".webp")
+            it == "*/*" || it.startsWith("image/") || it in IMAGE_EXTENSIONS
+        }
+        val wantsImagesOnly = acceptTypes.isNotEmpty() && acceptTypes.all {
+            it.startsWith("image/") || it in IMAGE_EXTENSIONS
         }
 
-        val cameraIntent: Intent? = if (allowCamera && acceptsImages) {
+        val cameraIntent: Intent? = if (allowCamera && acceptsImages && !wantsPdfOnly && !wantsQmark) {
             createCameraIntent()
         } else {
             null
@@ -142,42 +170,54 @@ class QmWebChromeClient(
             }
         }
 
-        val baseIntent = if (wantsQmark) {
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        val baseIntent = when {
+            wantsQmark -> Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
             }
-        } else if (wantsPdfOnly) {
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            wantsPdfOnly -> Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
             }
-        } else {
-            Intent(Intent.ACTION_GET_CONTENT).apply {
+            acceptsImages && acceptsPdf -> Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = if (acceptsImages && acceptTypes.all { it.startsWith("image/") || it.startsWith(".") }) {
-                    "image/*"
-                } else {
-                    "*/*"
-                }
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf"))
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            }
+            wantsImagesOnly -> Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            }
+            else -> Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
             }
         }
 
+        val chooserTitle = when {
+            cameraIntent != null && acceptsPdf -> "Kamera, Görsel veya PDF Seç"
+            cameraIntent != null -> "Görsel veya Kamera Seç"
+            wantsPdfOnly -> "PDF Seç"
+            else -> "Dosya Seç"
+        }
+
         val launchIntent = if (cameraIntent != null) {
-            Intent.createChooser(baseIntent, "Görsel veya Kamera Seç").apply {
+            Intent.createChooser(baseIntent, chooserTitle).apply {
                 putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
             }
         } else {
-            Intent.createChooser(baseIntent, "Dosya Seç")
+            Intent.createChooser(baseIntent, chooserTitle)
         }
 
         try {
             fileChooserLauncher.launch(launchIntent)
         } catch (e: Exception) {
-            Log.e("QmWebChromeClient", "Failed to launch file chooser", e)
+            Log.e(TAG, "Failed to launch file chooser", e)
             filePathCallback?.onReceiveValue(null)
             filePathCallback = null
         }
@@ -186,6 +226,7 @@ class QmWebChromeClient(
     private fun createCameraIntent(): Intent? {
         return try {
             val dir = File(activity.cacheDir, "camera").apply { mkdirs() }
+            purgeStaleCameraCaptures(dir)
             val photoFile = File(dir, "capture_${System.currentTimeMillis()}.jpg")
             val uri = FileProvider.getUriForFile(
                 activity,
@@ -194,6 +235,7 @@ class QmWebChromeClient(
             )
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                clipData = ClipData.newRawUri("capture", uri)
                 addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (intent.resolveActivity(activity.packageManager) != null) {
@@ -204,8 +246,20 @@ class QmWebChromeClient(
                 null
             }
         } catch (e: Exception) {
-            Log.w("QmWebChromeClient", "Unable to prepare camera intent", e)
+            Log.w(TAG, "Unable to prepare camera intent", e)
             null
+        }
+    }
+
+    private fun purgeStaleCameraCaptures(dir: File) {
+        try {
+            val cutoff = System.currentTimeMillis() - STALE_CAMERA_MS
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.lastModified() < cutoff) {
+                    file.delete()
+                }
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -238,6 +292,17 @@ class QmWebChromeClient(
     }
 
     override fun onPermissionRequest(request: PermissionRequest) {
+        // Strict origin check: ONLY grant camera/mic to bundled app origin
+        val origin = request.origin
+        if (!MainActivity.isTrustedOriginUri(origin)) {
+            Log.w(TAG, "Denied WebView permission request from untrusted origin: $origin")
+            try {
+                request.deny()
+            } catch (_: Exception) {
+            }
+            return
+        }
+
         val supportedResources = mutableListOf<String>()
         val missingRuntimePerms = mutableListOf<String>()
 
@@ -263,7 +328,10 @@ class QmWebChromeClient(
         }
 
         if (supportedResources.isEmpty()) {
-            request.deny()
+            try {
+                request.deny()
+            } catch (_: Exception) {
+            }
             return
         }
 
@@ -272,7 +340,7 @@ class QmWebChromeClient(
                 try {
                     request.grant(supportedResources.toTypedArray())
                 } catch (e: IllegalStateException) {
-                    Log.w("QmWebChromeClient", "WebView PermissionRequest already settled", e)
+                    Log.w(TAG, "WebView PermissionRequest already settled", e)
                 }
             }
             return
@@ -300,8 +368,8 @@ class QmWebChromeClient(
         val msg = "${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})"
         when (consoleMessage.messageLevel()) {
             ConsoleMessage.MessageLevel.ERROR -> Log.e("QuestmarkWeb", msg)
-            ConsoleMessage.MessageLevel.WARNING -> Log.w("QuestmarkWeb", msg)
-            else -> Log.d("QuestmarkWeb", msg)
+            ConsoleMessage.MessageLevel.WARNING -> if (BuildConfig.DEBUG) Log.w("QuestmarkWeb", msg)
+            else -> if (BuildConfig.DEBUG) Log.d("QuestmarkWeb", msg)
         }
         return true
     }

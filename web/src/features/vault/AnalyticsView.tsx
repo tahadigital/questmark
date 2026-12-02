@@ -111,7 +111,7 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
           <div className="qm-section-head">
             <div>
               <h3 className="qm-section-title">Ders Bazında Takılmalar</h3>
-              <p className="qm-section-sub">Açık takılma / toplam soru — derse dokunarak filtrele</p>
+              <p className="qm-section-sub">Açık takılma / toplam soru</p>
             </div>
           </div>
           <SubjectBarChart
@@ -124,7 +124,7 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
           <div className="qm-section-head">
             <div>
               <h3 className="qm-section-title">Hata Tipi Dağılımı</h3>
-              <p className="qm-section-sub">Hangi nedenle takılıyorsun? Dilime dokunarak soruları gör</p>
+              <p className="qm-section-sub">Takılma nedenleri</p>
             </div>
           </div>
           <ErrorDonutChart
@@ -138,10 +138,7 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
       {totalUnder > 0 && (
         <Card className="qm-analytics-card">
           <div className="qm-section-head">
-            <div>
-              <h3 className="qm-section-title">Kavrama Düzeyi Dağılımı</h3>
-              <p className="qm-section-sub">Kartların güncel hakimiyet durumu</p>
-            </div>
+            <h3 className="qm-section-title">Kavrama Düzeyi</h3>
           </div>
           <div className="qm-under-bar">
             {understandingDist.tam > 0 && (
@@ -198,10 +195,7 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
       {matrixSubjects.length > 0 && (
         <Card className="qm-analytics-card">
           <div className="qm-section-head">
-            <div>
-              <h3 className="qm-section-title">Ders × Hata Tipi Isı Tablosu</h3>
-              <p className="qm-section-sub">Hücrelere dokunarak o dersin ilgili hata tipindeki sorularına geç</p>
-            </div>
+            <h3 className="qm-section-title">Ders × Hata Tipi</h3>
           </div>
           <div className="qm-heat-table-scroll">
             <table className="qm-heat-table">
@@ -254,10 +248,7 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
       {/* 120-day Activity Heatmap */}
       <Card className="qm-analytics-card">
         <div className="qm-section-head">
-          <div>
-            <h3 className="qm-section-title">Tekrar Aktivitesi (Son 120 Gün)</h3>
-            <p className="qm-section-sub">Her kare bir günü temsil eder</p>
-          </div>
+          <h3 className="qm-section-title">Tekrar Aktivitesi · 120 Gün</h3>
           <Badge tone="primary" className="tabular">
             {activity.reduce((s, d) => s + d.reviews, 0)} tekrar
           </Badge>

@@ -511,9 +511,9 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
     >
       <header className="qm-page-header qm-scanner-header">
         <div>
-          <h1 className="qm-page-title">Belge Tarayıcı &amp; PDF Kırpıcı</h1>
+          <h1 className="qm-page-title">Belge Tarayıcı</h1>
           <p className="qm-page-subtitle">
-            Perspektif düzelt, gölge temizle, çoklu sayfa PDF üret veya sorulara böl
+            Perspektif düzelt, gölge temizle, PDF üret veya sorulara böl
           </p>
         </div>
 
@@ -566,8 +566,8 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
           <Card>
             <EmptyState
               icon="scan"
-              title="Deneme veya Test Sayfası Tara"
-              description="Soru yaprağını çek ya da yükle; Questmark sayfa kenarlarını otomatik bulur, perspektifi düzeltir ve gölgeleri temizler."
+              title="Sayfa veya Test Tara"
+              description="Fotoğraf yükle; kenarlar ve gölgeler otomatik temizlenir."
               action={
                 <div className="qm-scanner-start-actions">
                   <Button

@@ -129,8 +129,7 @@ export function AiSettingsSection(): JSX.Element {
           <div>
             <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>AI Çözüm Rehberi</h2>
             <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-              Takıldığın sorularda kademeli Sokratik ipucu sağlar. Her soru için tek JSON çağrısı
-              yapılır ve cihazda önbelleklenir.
+              Kademeli Sokratik ipucu · Yanıtlar cihazda önbelleklenir.
             </p>
           </div>
           <Badge tone={activeId === 'offline' ? 'neutral' : 'primary'}>
@@ -376,10 +375,8 @@ export function AiSettingsSection(): JSX.Element {
         <div className="qm-ai-privacy">
           <Icon name="shield" size={18} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 1 }} />
           <span>
-            <strong>Gizlilik notu:</strong> API anahtarların yalnızca bu cihazdaki yerel
-            veritabanında (IndexedDB) saklanır; Questmark sunucusu yoktur ve yedekleme dosyalarına
-            isteğin dışında eklenmez. Çevrimdışı modda tüm 23 YKS dersi için yerel Sokratik rehber
-            ücretsiz çalışır.
+            <strong>Gizlilik:</strong> API anahtarların yalnızca cihazında saklanır ve iznin olmadan
+            yedeklere eklenmez. Çevrimdışı rehber tüm 23 YKS dersinde ücretsiz çalışır.
           </span>
         </div>
       </div>

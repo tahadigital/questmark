@@ -143,20 +143,16 @@ export function AboutSection() {
             }}
           >
             <li>
-              Tüm soruların, görsellerin, sesli çözüm notların, odak oturumların ve mini deneme
-              kayıtların yalnızca bu cihazdaki IndexedDB veritabanında saklanır.
+              Tüm soruların, görsellerin, sesli notların ve odak oturumların yalnızca bu cihazda
+              (IndexedDB) saklanır.
             </li>
             <li>
-              Hesap, abonelik, reklam veya kullanım takibi (analitik/telemetri) yoktur.
+              Hesap, abonelik, reklam veya kullanım takibi yoktur; kamera ve mikrofon yalnızca cihaz
+              içinde kullanılır.
             </li>
             <li>
-              Kamera ve mikrofon izinleri yalnızca soru taramak ve Feynman sesli notu kaydetmek için
-              cihaz içinde kullanılır.
-            </li>
-            <li>
-              İsteğe bağlı AI Rehberi kendi girdiğin API anahtarıyla doğrudan seçtiğin sağlayıcıya
-              bağlanır; Topluluk (Beta) ise yalnızca açıkça paylaştığın gönderi ve notları
-              hesapsız ortak alana iletir.
+              İsteğe bağlı AI Rehberi kendi anahtarınla seçtiğin sağlayıcıya bağlanır; Topluluk (Beta)
+              yalnızca paylaştığın gönderileri iletir.
             </li>
           </ul>
         </div>

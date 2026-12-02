@@ -157,7 +157,7 @@ export function GeneralSection() {
               onChange={(e) => void updateSettings({ desiredRetention: Number(e.target.value) })}
             />
             <span className="qm-field-hint">
-              Önerilen %90. Yüksek değer daha sık tekrar, daha güçlü kalıcılık demektir.
+              Önerilen %90. Yüksek değer daha sık tekrar demektir.
             </span>
           </div>
 
@@ -180,7 +180,7 @@ export function GeneralSection() {
               onChange={(e) => void updateSettings({ blindSpotRatio: Number(e.target.value) })}
             />
             <span className="qm-field-hint">
-              Standart desteye &quot;Tam Kavradım&quot; kartlarından sessizce eklenen kontrol oranı.
+              &quot;Tam Kavradım&quot; kartlarından eklenen gizli kontrol oranı.
             </span>
           </div>
 
@@ -222,7 +222,7 @@ export function GeneralSection() {
             <div>
               <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>YKS Net Hedefleri &amp; Çalışma Planı</h2>
               <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Müfredat Hakimiyet Haritası ve 7 günlük akıllı çalışma planını kişiselleştirir.
+                Müfredat haritası ve haftalık plan için.
               </p>
             </div>
             <Button
@@ -296,10 +296,9 @@ export function GeneralSection() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Örnek Veri Seti &amp; Tanıtım</h2>
+              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Örnek Veri &amp; Tanıtım</h2>
               <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                20 gerçekçi TYT/AYT sorusu, 3 deneme, 9 Altın Kural, 2 Mini Deneme ve 4 Kör Nokta
-                kartı ile tüm v2.0 modüllerini hemen test et.
+                20 örnek YKS sorusu ve denemelerle tüm modülleri hemen dene.
               </p>
             </div>
             {seedPresent && <Badge tone="success">Yüklü</Badge>}

@@ -1087,7 +1087,7 @@ export function MiniExamScreen({
         <div>
           <h1 className="qm-page-title">ÖSYM Mini Deneme Simülasyonu</h1>
           <p className="qm-page-subtitle">
-            Kendi hatalarından süreli mini deneme oluştur, 4 yanlış 1 doğru netini ölç.
+            Hatalarından süreli deneme çöz, netini ölç.
           </p>
         </div>
         <Button variant="secondary" size="sm" icon="arrow-left" onClick={() => navigate('#/review')}>
@@ -1099,8 +1099,8 @@ export function MiniExamScreen({
         <Card>
           <EmptyState
             icon="clipboard"
-            title="Mini Deneme İçin Soru Gerekiyor"
-            description="Henüz kasanda aktif soru yok. Hızlı Soru Ekle ile yanlış sorularını ekledikten sonra süreli ÖSYM mini denemesi başlatabilirsin."
+            title="Soru Gerekiyor"
+            description="Mini deneme için önce kasana soru ekle."
             action={
               <Button variant="primary" icon="camera" onClick={() => navigate('#/capture')}>
                 Hızlı Soru Ekle
@@ -1203,7 +1203,7 @@ export function MiniExamScreen({
                 {/* Answer Key Toggle */}
                 <Switch
                   label="Sadece cevap anahtarlı sorular"
-                  description="Net hesabının eksiksiz olması için doğru şıkkı kayıtlı soruları seçer."
+                  description="Net hesabı için doğru şıkkı kayıtlı soruları seçer."
                   checked={onlyWithAnswerKey}
                   onChange={setOnlyWithAnswerKey}
                 />
@@ -1279,10 +1279,7 @@ export function MiniExamScreen({
             {recentExams.length === 0 ? (
               <div className="qm-miniexam-history-empty">
                 <Icon name="clipboard" size={24} />
-                <p>
-                  Henüz tamamlanmış mini denemen yok. İlk mini denemeni çözerek ÖSYM net takibini
-                  başlatabilirsin.
-                </p>
+                <p>Henüz tamamlanmış mini deneme yok.</p>
               </div>
             ) : (
               <div className="qm-miniexam-history-list">

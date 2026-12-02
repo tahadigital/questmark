@@ -1,4 +1,4 @@
-# Questmark v2.0 Android R8 / ProGuard Release Rules
+# Questmark v3.1 Android R8 / ProGuard Release Rules
 # Preserve runtime annotations, generics, and JS bridge contracts.
 
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
@@ -14,8 +14,9 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# Keep WebView / WebChromeClient / AndroidX WebKit reflective entrypoints
+# Keep WebView / WebChromeClient / SaveService / AndroidX WebKit reflective entrypoints
 -keep class com.questmark.app.MainActivity { *; }
 -keep class com.questmark.app.QmWebChromeClient { *; }
+-keep class com.questmark.app.SaveService { *; }
 -keep class androidx.webkit.** { *; }
 -dontwarn androidx.webkit.**

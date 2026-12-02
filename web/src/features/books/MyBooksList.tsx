@@ -85,8 +85,8 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
       <Card>
         <EmptyState
           icon="book"
-          title="Henüz oluşturduğun bir kitap yok"
-          description="Yukarıdaki akıllı tariflerden birine dokunarak ya da kendi sorularını seçerek dakikalar içinde basıma hazır PDF fasikül üret."
+          title="Henüz kitap yok"
+          description="Hazır tariflerden biriyle veya kendi sorularınla PDF fasikül üret."
           action={
             <Button variant="primary" icon="plus" onClick={onCreateNew}>
               İlk Kitabımı Oluştur

@@ -27,7 +27,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   {
     id: 'kitap_seckim',
     title: 'Kitap Seçkim',
-    subtitle: 'Yukarı kaydırarak kitap seçkine eklediğin özel sorular',
+    subtitle: 'Seçkine eklediğin özel sorular',
     badge: 'Seçki',
     icon: 'bookmark',
     configPatch: {
@@ -50,7 +50,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   {
     id: 'son_30_gun_yanlis',
     title: 'Son 30 Gün Yanlışlarım',
-    subtitle: 'Son bir ayda yanlış yaptığın sorulardan ÖSYM 2 sütunlu fasikül',
+    subtitle: 'Son 30 günün yanlışlarından 2 sütunlu fasikül',
     badge: 'ÖSYM 2-Sütun',
     icon: 'file-text',
     configPatch: {
@@ -75,7 +75,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   {
     id: 'son_48_saat',
     title: 'Son 48 Saat El Kitabı',
-    subtitle: 'Kalıp/tuzak sorular ve kısmen/ezber kartların çözümlü cep özeti',
+    subtitle: 'Kalıp, kısmen ve ezber kartların çözümlü özeti',
     badge: 'İnceleme',
     icon: 'flame',
     configPatch: {
@@ -112,7 +112,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   {
     id: 'kor_nokta_testi',
     title: 'Kör Nokta Kontrol Testi',
-    subtitle: 'Tam kavradım dediğin eski sorulardan gerçek ustalık testi',
+    subtitle: 'Tam kavranan eski sorulardan doğrulama testi',
     badge: 'Ters Anahtar',
     icon: 'eye',
     configPatch: {
@@ -144,7 +144,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   {
     id: 'en_cok_takildigim_25',
     title: 'En Çok Takıldığım 25 Soru',
-    subtitle: 'Kronik hatalardan kırtasiye dostu kompakt tekrar fasikülü',
+    subtitle: 'Kronik hatalardan toner dostu tekrar fasikülü',
     badge: 'Tasarruf',
     icon: 'alert',
     tonerSaver: true,
@@ -176,8 +176,8 @@ export const BOOK_RECIPES: BookRecipe[] = [
   },
   {
     id: 'son_48_saat_cep_ozet',
-    title: 'Son 48 Saat Cep Özet (Altın Kurallar)',
-    subtitle: 'Altın kurallar, tuzak etiketleri ve kritik notlardan oluşan 2 sütunlu ultra kompakt cep özeti',
+    title: 'Son 48 Saat Cep Özet',
+    subtitle: 'Altın kurallar ve tuzaklardan A5 2 sütun cep özeti',
     badge: 'Cep Özet',
     icon: 'award',
     configPatch: {

@@ -1,16 +1,21 @@
 package com.questmark.app
 
 import android.annotation.SuppressLint
+import android.content.ContentResolver
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -38,11 +43,74 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "QuestmarkMain"
-        private const val APP_ORIGIN = "https://appassets.androidplatform.net"
+        const val APP_HOST = "appassets.androidplatform.net"
+        const val APP_ORIGIN = "https://appassets.androidplatform.net"
+
+        const val ACTION_OPEN_ROUTE = "com.questmark.app.ACTION_OPEN_ROUTE"
+        const val EXTRA_ROUTE = "com.questmark.app.EXTRA_ROUTE"
+
         private const val EXTRA_SHARE_CONSUMED = "com.questmark.app.SHARE_CONSUMED"
+        private const val BACK_EXIT_WINDOW_MS = 2_000L
         private const val MAX_SHARED_FILES = 20
         private const val MAX_SHARED_FILE_BYTES = 25L * 1024L * 1024L // 25 MB per file
         private const val MAX_SHARED_TOTAL_BYTES = 40L * 1024L * 1024L // 40 MB per share batch
+        private const val MAX_SHARED_FILENAME_LENGTH = 120
+
+        private val LIGHT_BG = Color.parseColor("#F6F5F1")
+        private val DARK_BG = Color.parseColor("#111315")
+        private val HEX_COLOR_REGEX = Regex("^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+
+        private val ALLOWED_SHORTCUT_ROUTES = setOf(
+            "#/review",
+            "#/capture",
+            "#/play",
+            "#/tools",
+            "#/vault",
+            "#/books",
+            "#/scanner",
+            "#/community",
+            "#/settings",
+        )
+
+        private val ALLOWED_EXTERNAL_SCHEMES = setOf("https", "http", "mailto")
+
+        // Explicit raster image allowlist (SVG intentionally excluded to prevent script injection)
+        private val ALLOWED_SHARED_IMAGE_MIMES = setOf(
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "image/bmp",
+            "image/heic",
+            "image/heif",
+            "image/avif",
+        )
+
+        private val ALLOWED_QMARK_MIMES = setOf(
+            "application/octet-stream",
+            "application/zip",
+            "application/x-zip-compressed",
+            "application/x-questmark",
+        )
+
+        fun isTrustedOriginUri(uri: Uri?): Boolean {
+            if (uri == null) return false
+            return uri.scheme.equals("https", ignoreCase = true) &&
+                uri.host.equals(APP_HOST, ignoreCase = true) &&
+                (uri.port == -1 || uri.port == 443) &&
+                uri.userInfo == null
+        }
+
+        fun isTrustedAppUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            val parsed = try {
+                Uri.parse(url)
+            } catch (_: Exception) {
+                return false
+            }
+            return isTrustedOriginUri(parsed)
+        }
     }
 
     private lateinit var rootContainer: FrameLayout
@@ -53,24 +121,23 @@ class MainActivity : AppCompatActivity() {
 
     private val shareExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val pendingSharePayloads = mutableListOf<String>()
+    private var pendingRoute: String? = null
     private var isPageLoaded = false
+    private var isTrustedOriginLoaded = false
     private var splashOverlay: FrameLayout? = null
     private var splashDismissed = false
-    private var currentBgColor: Int = Color.parseColor("#F6F5F1")
+    private var currentBgColor: Int = LIGHT_BG
+    private var currentThemeMode: String = "system"
+    private var lastBackPressedAtMs: Long = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        @Suppress("DEPRECATION")
-        window.statusBarColor = Color.TRANSPARENT
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = Color.TRANSPARENT
+        configureEdgeToEdge()
 
-        val isNightMode =
-            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        currentBgColor = if (isNightMode) Color.parseColor("#111315") else Color.parseColor("#F6F5F1")
+        val isNightMode = isSystemNightMode(resources.configuration)
+        currentBgColor = if (isNightMode) DARK_BG else LIGHT_BG
 
         // Register ActivityResultLaunchers before lifecycle reaches STARTED
         saveService = SaveService(this)
@@ -114,9 +181,7 @@ class MainActivity : AppCompatActivity() {
         rootContainer.addView(overlay)
         setContentView(rootContainer)
 
-        val initialInsetsController = WindowInsetsControllerCompat(window, rootContainer)
-        initialInsetsController.isAppearanceLightStatusBars = !isNightMode
-        initialInsetsController.isAppearanceLightNavigationBars = !isNightMode
+        updateSystemBarAppearance(isDark = isNightMode)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
             val bars = windowInsets.getInsets(
@@ -128,10 +193,11 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
+        // Debug inspection strictly gated on Debug builds (NEVER enabled in release)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
         val assetLoader = WebViewAssetLoader.Builder()
-            .setDomain("appassets.androidplatform.net")
+            .setDomain(APP_HOST)
             .addPathHandler("/", AssetsMimePathHandler(this, "www"))
             .build()
 
@@ -143,12 +209,21 @@ class MainActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             databaseEnabled = true
             allowFileAccess = false
-            allowContentAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            safeBrowsingEnabled = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            @Suppress("DEPRECATION")
+            setGeolocationEnabled(false)
+            @Suppress("DEPRECATION")
+            saveFormData = false
             mediaPlaybackRequiresUserGesture = false
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
         }
 
@@ -160,7 +235,7 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest,
             ): WebResourceResponse? {
                 val uri = request.url
-                if (uri.host == "appassets.androidplatform.net") {
+                if (isTrustedOriginUri(uri)) {
                     return assetLoader.shouldInterceptRequest(uri)
                 }
                 return null
@@ -171,23 +246,38 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest,
             ): Boolean {
                 val uri = request.url
-                val host = uri.host ?: return false
-                if (host == "appassets.androidplatform.net") {
+                if (isTrustedOriginUri(uri)) {
                     return false
                 }
-                if (uri.scheme == "http" || uri.scheme == "https" || uri.scheme == "mailto") {
+                val scheme = uri.scheme?.lowercase()
+                if (scheme in ALLOWED_EXTERNAL_SCHEMES) {
                     openExternalUrl(uri.toString())
                     return true
                 }
-                return false
+                // Block all non-app / unknown schemes (file://, content://, intent://, javascript:, etc.)
+                Log.w(TAG, "Blocked untrusted navigation scheme: ${uri.scheme}")
+                return true
+            }
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                val trusted = isTrustedAppUrl(url)
+                isTrustedOriginLoaded = trusted
+                if (!trusted) {
+                    Log.w(TAG, "Stopped unexpected non-app navigation: $url")
+                    view.stopLoading()
+                    view.loadUrl("$APP_ORIGIN/index.html")
+                }
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                if (url != null && url.startsWith(APP_ORIGIN)) {
+                if (isTrustedAppUrl(url)) {
+                    isTrustedOriginLoaded = true
                     isPageLoaded = true
+                    flushPendingRoute()
                     flushPendingShares()
-                    // Brief frame settle before fading branded splash so React paints without white flash
+                    // Brief frame settle before fading branded splash so React paints without flash
                     rootContainer.postDelayed({ dismissSplashOverlay() }, 120L)
                 }
             }
@@ -196,22 +286,43 @@ class MainActivity : AppCompatActivity() {
         // Safety fallback so splash overlay can never linger indefinitely
         rootContainer.postDelayed({ dismissSplashOverlay() }, 2500L)
 
+        // Android 14–15 predictive back + WebView history / double-back exit handler
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    webView.evaluateJavascript(
-                        "window.dispatchEvent(new Event('qm-back'));",
-                        null,
-                    )
+                    if (!isPageLoaded || !isTrustedWebViewOrigin()) {
+                        handleNativeBackFallback()
+                        return
+                    }
+                    val js =
+                        "(function(){try{" +
+                            "var ev=new Event('qm-back',{cancelable:true});" +
+                            "window.dispatchEvent(ev);" +
+                            "return ev.defaultPrevented?'handled':'unhandled';" +
+                            "}catch(e){return 'unhandled';}})();"
+                    webView.evaluateJavascript(js) { result ->
+                        if (result != "\"handled\"") {
+                            handleNativeBackFallback()
+                        }
+                    }
                 }
             },
         )
 
+        val initialRoute = extractShortcutRoute(intent)
         if (savedInstanceState == null) {
-            webView.loadUrl("$APP_ORIGIN/index.html")
+            val targetUrl = if (initialRoute != null) {
+                "$APP_ORIGIN/index.html$initialRoute"
+            } else {
+                "$APP_ORIGIN/index.html"
+            }
+            webView.loadUrl(targetUrl)
         } else {
             webView.restoreState(savedInstanceState)
+            if (initialRoute != null) {
+                pendingRoute = initialRoute
+            }
         }
 
         // Handle cold-start OS Share-Target intent (ACTION_SEND / ACTION_SEND_MULTIPLE)
@@ -221,7 +332,22 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+
+        val shortcutRoute = extractShortcutRoute(intent)
+        if (shortcutRoute != null) {
+            navigateWebViewToRoute(shortcutRoute)
+        }
+
         handleIncomingShareIntent(intent)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (currentThemeMode == "system") {
+            val isDark = isSystemNightMode(newConfig)
+            applyThemeVisuals(isDark, if (isDark) DARK_BG else LIGHT_BG)
+        }
+        ViewCompat.requestApplyInsets(rootContainer)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -235,6 +361,100 @@ class MainActivity : AppCompatActivity() {
         saveService.cleanup()
         webView.destroy()
         super.onDestroy()
+    }
+
+    /**
+     * Must be called on the UI thread. Verifies that WebView's active document is
+     * strictly our bundled HTTPS appassets origin before executing any native bridge action.
+     */
+    fun isTrustedWebViewOrigin(): Boolean {
+        return isTrustedOriginLoaded && isTrustedAppUrl(webView.url)
+    }
+
+    private fun configureEdgeToEdge() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                @Suppress("DEPRECATION")
+                window.isStatusBarContrastEnforced = false
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+    }
+
+    private fun isSystemNightMode(config: Configuration): Boolean {
+        return (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun updateSystemBarAppearance(isDark: Boolean) {
+        val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = !isDark
+        insetsController.isAppearanceLightNavigationBars = !isDark
+    }
+
+    private fun applyThemeVisuals(isDark: Boolean, bgColor: Int) {
+        currentBgColor = bgColor
+        rootContainer.setBackgroundColor(bgColor)
+        splashOverlay?.setBackgroundColor(bgColor)
+        if (splashDismissed) {
+            window.decorView.setBackgroundColor(bgColor)
+        }
+        updateSystemBarAppearance(isDark)
+    }
+
+    private fun handleNativeBackFallback() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastBackPressedAtMs < BACK_EXIT_WINDOW_MS) {
+            finish()
+            return
+        }
+        lastBackPressedAtMs = now
+        Toast.makeText(
+            this,
+            getString(R.string.back_press_again_to_exit),
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun extractShortcutRoute(intent: Intent?): String? {
+        if (intent == null) return null
+        val raw = intent.getStringExtra(EXTRA_ROUTE)?.trim() ?: return null
+        return if (raw in ALLOWED_SHORTCUT_ROUTES) raw else null
+    }
+
+    private fun navigateWebViewToRoute(route: String) {
+        if (route !in ALLOWED_SHORTCUT_ROUTES) return
+        if (isPageLoaded && isTrustedWebViewOrigin()) {
+            val quotedRoute = JSONObject.quote(route)
+            webView.evaluateJavascript("window.location.hash=$quotedRoute;", null)
+        } else {
+            pendingRoute = route
+        }
+    }
+
+    private fun flushPendingRoute() {
+        val route = pendingRoute ?: return
+        pendingRoute = null
+        navigateWebViewToRoute(route)
     }
 
     private fun dismissSplashOverlay() {
@@ -268,30 +488,39 @@ class MainActivity : AppCompatActivity() {
             val items = JSONArray()
             var totalBytesRead = 0L
             var skippedOversize = 0
+            var skippedUnsupported = 0
 
             for ((index, uri) in uris.take(MAX_SHARED_FILES).withIndex()) {
                 try {
-                    val item = readSharedUriToJson(uri, fallbackIntentMime, index, totalBytesRead)
-                    if (item == null) {
-                        skippedOversize += 1
-                        continue
+                    when (val result = readSharedUriToJson(uri, fallbackIntentMime, index, totalBytesRead)) {
+                        is SharedReadResult.Success -> {
+                            totalBytesRead += result.bytesCount
+                            items.put(result.json)
+                        }
+                        SharedReadResult.Oversize -> skippedOversize += 1
+                        SharedReadResult.Unsupported -> skippedUnsupported += 1
                     }
-                    totalBytesRead += item.second
-                    items.put(item.first)
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Permission revoked or denied for shared URI: $uri", e)
+                    skippedUnsupported += 1
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to read shared URI: $uri", e)
+                    skippedUnsupported += 1
                 }
             }
 
             if (items.length() == 0) {
-                if (skippedOversize > 0) {
-                    runOnUiThread {
-                        if (!isFinishing && !isDestroyed) {
-                            Toast.makeText(
-                                this,
-                                "Paylaşılan dosya boyutu sınırı aşıyor (en fazla 25 MB).",
-                                Toast.LENGTH_LONG,
-                            ).show()
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        val msg = when {
+                            skippedOversize > 0 ->
+                                "Paylaşılan dosya boyutu sınırı aşıyor (en fazla 25 MB)."
+                            skippedUnsupported > 0 ->
+                                "Paylaşılan dosya okunamadı veya desteklenmiyor (görsel, PDF veya .qmark seçin)."
+                            else -> null
+                        }
+                        if (msg != null) {
+                            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -308,7 +537,7 @@ class MainActivity : AppCompatActivity() {
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
-                if (isPageLoaded) {
+                if (isPageLoaded && isTrustedWebViewOrigin()) {
                     dispatchShareJsonToWebView(itemsJson)
                 } else {
                     pendingSharePayloads.add(itemsJson)
@@ -317,29 +546,39 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private sealed class SharedReadResult {
+        data class Success(val json: JSONObject, val bytesCount: Long) : SharedReadResult()
+        data object Oversize : SharedReadResult()
+        data object Unsupported : SharedReadResult()
+    }
+
     private fun extractSharedUris(intent: Intent): List<Uri> {
         val result = LinkedHashSet<Uri>()
-        when (intent.action) {
-            Intent.ACTION_SEND -> {
-                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
-                    result.add(it)
+        try {
+            when (intent.action) {
+                Intent.ACTION_SEND -> {
+                    IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+                        result.add(it)
+                    }
+                    val clip = intent.clipData
+                    if (clip != null && clip.itemCount > 0) {
+                        clip.getItemAt(0)?.uri?.let { result.add(it) }
+                    }
                 }
-                val clip = intent.clipData
-                if (clip != null && clip.itemCount > 0) {
-                    clip.getItemAt(0)?.uri?.let { result.add(it) }
-                }
-            }
-            Intent.ACTION_SEND_MULTIPLE -> {
-                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.forEach {
-                    if (it != null) result.add(it)
-                }
-                val clip = intent.clipData
-                if (clip != null) {
-                    for (i in 0 until clip.itemCount) {
-                        clip.getItemAt(i)?.uri?.let { result.add(it) }
+                Intent.ACTION_SEND_MULTIPLE -> {
+                    IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.forEach {
+                        if (it != null) result.add(it)
+                    }
+                    val clip = intent.clipData
+                    if (clip != null) {
+                        for (i in 0 until clip.itemCount) {
+                            clip.getItemAt(i)?.uri?.let { result.add(it) }
+                        }
                     }
                 }
             }
+        } catch (e: Exception) {
+            Log.w(TAG, "Malformed share intent extras", e)
         }
         return result.toList()
     }
@@ -349,7 +588,18 @@ class MainActivity : AppCompatActivity() {
         fallbackIntentMime: String?,
         index: Int,
         alreadyReadBatchBytes: Long,
-    ): Pair<JSONObject, Long>? {
+    ): SharedReadResult {
+        // Security: strictly accept only content:// URIs (block file:// private-data reads)
+        if (!uri.scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true)) {
+            Log.w(TAG, "Blocked non-content shared URI scheme: ${uri.scheme}")
+            return SharedReadResult.Unsupported
+        }
+        // Security: prevent bouncing our own FileProvider URIs back into share ingestion
+        if (uri.authority.equals("$packageName.files", ignoreCase = true)) {
+            Log.w(TAG, "Blocked self FileProvider URI in incoming share")
+            return SharedReadResult.Unsupported
+        }
+
         var displayName: String? = null
         var reportedSize: Long = -1L
 
@@ -372,19 +622,28 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        } catch (e: SecurityException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Unable to query metadata for $uri", e)
         }
 
-        if (reportedSize > MAX_SHARED_FILE_BYTES || (reportedSize > 0 && alreadyReadBatchBytes + reportedSize > MAX_SHARED_TOTAL_BYTES)) {
+        if (reportedSize > MAX_SHARED_FILE_BYTES ||
+            (reportedSize > 0L && alreadyReadBatchBytes + reportedSize > MAX_SHARED_TOTAL_BYTES)
+        ) {
             Log.w(TAG, "Skipping oversized shared file ($reportedSize bytes): $uri")
-            return null
+            return SharedReadResult.Oversize
         }
 
         val resolvedMime = resolveSharedMime(uri, displayName, fallbackIntentMime)
-        if (!resolvedMime.startsWith("image/") && resolvedMime != "application/pdf") {
-            Log.w(TAG, "Skipping unsupported shared MIME '$resolvedMime': $uri")
-            return null
+        val safeName = sanitizeSharedFilename(displayName, resolvedMime, index)
+        val isAllowedImage = resolvedMime in ALLOWED_SHARED_IMAGE_MIMES
+        val isAllowedPdf = resolvedMime == "application/pdf"
+        val isAllowedQmark = resolvedMime in ALLOWED_QMARK_MIMES && safeName.lowercase().endsWith(".qmark")
+
+        if (!isAllowedImage && !isAllowedPdf && !isAllowedQmark) {
+            Log.w(TAG, "Skipping unsupported shared MIME '$resolvedMime' (name='$safeName'): $uri")
+            return SharedReadResult.Unsupported
         }
 
         val bytes = contentResolver.openInputStream(uri)?.use { input ->
@@ -397,38 +656,42 @@ class MainActivity : AppCompatActivity() {
                 total += n
                 if (total > MAX_SHARED_FILE_BYTES || alreadyReadBatchBytes + total > MAX_SHARED_TOTAL_BYTES) {
                     Log.w(TAG, "Shared file stream exceeded size limit while reading: $uri")
-                    return null
+                    return SharedReadResult.Oversize
                 }
                 out.write(buf, 0, n)
             }
             out.toByteArray()
-        } ?: return null
+        } ?: return SharedReadResult.Unsupported
 
-        if (bytes.isEmpty()) return null
+        if (bytes.isEmpty()) return SharedReadResult.Unsupported
 
-        val safeName = displayName?.trim()?.takeIf { it.isNotEmpty() }
-            ?: defaultSharedFilename(resolvedMime, index)
         val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-
         val obj = JSONObject()
             .put("name", safeName)
             .put("mime", resolvedMime)
             .put("b64", b64)
-        return obj to bytes.size.toLong()
+        return SharedReadResult.Success(obj, bytes.size.toLong())
     }
 
     private fun resolveSharedMime(uri: Uri, displayName: String?, fallbackIntentMime: String?): String {
         val resolverMime = try {
-            contentResolver.getType(uri)
+            contentResolver.getType(uri)?.trim()?.lowercase()
         } catch (_: Exception) {
             null
         }
-        val candidate = resolverMime?.takeIf { it.isNotBlank() && it != "*/*" && it != "application/octet-stream" }
-            ?: fallbackIntentMime?.takeIf { it.isNotBlank() && it != "*/*" && it != "image/*" }
-        if (candidate != null) {
-            return candidate.lowercase()
-        }
+        val cleanFallback = fallbackIntentMime?.trim()?.lowercase()
         val ext = (displayName ?: uri.lastPathSegment ?: "").substringAfterLast('.', "").lowercase()
+
+        if (ext == "qmark") {
+            return "application/octet-stream"
+        }
+
+        val candidate = resolverMime?.takeIf { it.isNotBlank() && it != "*/*" && it != "application/octet-stream" }
+            ?: cleanFallback?.takeIf { it.isNotBlank() && it != "*/*" && it != "image/*" && it != "application/octet-stream" }
+        if (candidate != null) {
+            return candidate
+        }
+
         return when (ext) {
             "pdf" -> "application/pdf"
             "png" -> "image/png"
@@ -436,10 +699,35 @@ class MainActivity : AppCompatActivity() {
             "gif" -> "image/gif"
             "heic" -> "image/heic"
             "heif" -> "image/heif"
+            "avif" -> "image/avif"
             "bmp" -> "image/bmp"
             "jpg", "jpeg" -> "image/jpeg"
-            else -> if (fallbackIntentMime?.startsWith("image/") == true) "image/jpeg" else "application/octet-stream"
+            else -> if (cleanFallback?.startsWith("image/") == true) "image/jpeg" else "application/octet-stream"
         }
+    }
+
+    private fun sanitizeSharedFilename(raw: String?, mime: String, index: Int): String {
+        val base = (raw ?: "").substringAfterLast('/').substringAfterLast('\\')
+        var cleaned = base
+            .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
+            .trim()
+        while (cleaned.contains("..")) {
+            cleaned = cleaned.replace("..", "_")
+        }
+        cleaned = cleaned.trimStart('.', ' ').trimEnd('.', ' ')
+        if (cleaned.length > MAX_SHARED_FILENAME_LENGTH) {
+            val dotIdx = cleaned.lastIndexOf('.')
+            cleaned = if (dotIdx in 1 until cleaned.length - 1 && cleaned.length - dotIdx <= 12) {
+                val ext = cleaned.substring(dotIdx)
+                cleaned.substring(0, (MAX_SHARED_FILENAME_LENGTH - ext.length).coerceAtLeast(1)) + ext
+            } else {
+                cleaned.substring(0, MAX_SHARED_FILENAME_LENGTH)
+            }
+        }
+        if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") {
+            return defaultSharedFilename(mime, index)
+        }
+        return cleaned
     }
 
     private fun defaultSharedFilename(mime: String, index: Int): String {
@@ -448,6 +736,7 @@ class MainActivity : AppCompatActivity() {
             "application/pdf" -> "paylasilan$suffix.pdf"
             "image/png" -> "paylasilan$suffix.png"
             "image/webp" -> "paylasilan$suffix.webp"
+            "application/octet-stream", "application/zip", "application/x-questmark" -> "paylasilan$suffix.qmark"
             else -> "paylasilan$suffix.jpg"
         }
     }
@@ -462,6 +751,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dispatchShareJsonToWebView(itemsJson: String) {
+        if (!isTrustedWebViewOrigin()) return
         val quoted = JSONObject.quote(itemsJson)
             .replace("\u2028", "\\u2028")
             .replace("\u2029", "\\u2029")
@@ -476,36 +766,68 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript(js, null)
     }
 
-    fun applyTheme(mode: String, bgHex: String) {
+    fun applyTheme(mode: String, bgHex: String?) {
         runOnUiThread {
-            val isDark = mode == "dark"
-            val parsedColor = try {
-                Color.parseColor(bgHex)
-            } catch (_: Exception) {
-                if (isDark) Color.parseColor("#111315") else Color.parseColor("#F6F5F1")
+            val normalizedMode = mode.trim().lowercase()
+            currentThemeMode = when (normalizedMode) {
+                "dark", "light", "system" -> normalizedMode
+                else -> "light"
             }
-            currentBgColor = parsedColor
-            rootContainer.setBackgroundColor(parsedColor)
-            splashOverlay?.setBackgroundColor(parsedColor)
-            if (splashDismissed) {
-                window.decorView.setBackgroundColor(parsedColor)
+            val isDark = when (currentThemeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemNightMode(resources.configuration)
             }
-
-            val insetsController = WindowInsetsControllerCompat(window, rootContainer)
-            insetsController.isAppearanceLightStatusBars = !isDark
-            insetsController.isAppearanceLightNavigationBars = !isDark
+            val parsedColor = if (bgHex != null && HEX_COLOR_REGEX.matches(bgHex.trim())) {
+                try {
+                    Color.parseColor(bgHex.trim())
+                } catch (_: Exception) {
+                    if (isDark) DARK_BG else LIGHT_BG
+                }
+            } else {
+                if (isDark) DARK_BG else LIGHT_BG
+            }
+            applyThemeVisuals(isDark, parsedColor)
         }
     }
 
     fun openExternalUrl(url: String) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return
+        val uri = try {
+            Uri.parse(trimmed)
+        } catch (_: Exception) {
+            return
+        }
+        val scheme = uri.scheme?.lowercase()
+        if (scheme !in ALLOWED_EXTERNAL_SCHEMES) {
+            Log.w(TAG, "Blocked external launch for disallowed scheme: $scheme")
+            return
+        }
+
         runOnUiThread {
             try {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (scheme == "mailto") {
+                    val mailIntent = Intent(Intent.ACTION_SENDTO, uri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        startActivity(mailIntent)
+                    } catch (_: Exception) {
+                        val fallback = Intent(Intent.ACTION_VIEW, uri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(fallback)
+                    }
+                } else {
+                    val viewIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(viewIntent)
                 }
-                startActivity(intent)
             } catch (_: Exception) {
-                // Ignore if no browser installed
+                // Ignore if no external handler installed
             }
         }
     }
@@ -527,12 +849,24 @@ private class AssetsMimePathHandler(
 ) : WebViewAssetLoader.PathHandler {
 
     override fun handle(path: String): WebResourceResponse? {
-        var clean = path.trimStart('/')
+        val decodedOnce = try {
+            Uri.decode(path)
+        } catch (_: Exception) {
+            return null
+        }
+        val decodedTwice = try {
+            Uri.decode(decodedOnce)
+        } catch (_: Exception) {
+            return null
+        }
+        val variants = arrayOf(path, decodedOnce, decodedTwice)
+        if (variants.any { it.contains("..") || it.contains('\\') || it.contains('\u0000') }) {
+            return null
+        }
+
+        var clean = decodedOnce.trimStart('/')
         if (clean.isEmpty()) {
             clean = "index.html"
-        }
-        if (clean.contains("..")) {
-            return null
         }
 
         val stream = try {
@@ -555,8 +889,10 @@ private class AssetsMimePathHandler(
         val (mime, encoding) = mimeForPath(clean)
         val isVolatile = clean == "index.html" || clean == "sw.js" || clean == "registerSW.js" || clean == "manifest.webmanifest"
         val headers = mapOf(
-            "Access-Control-Allow-Origin" to "https://appassets.androidplatform.net",
+            "Access-Control-Allow-Origin" to MainActivity.APP_ORIGIN,
             "Cache-Control" to if (isVolatile) "no-cache, no-store, must-revalidate" else "public, max-age=31536000",
+            "X-Content-Type-Options" to "nosniff",
+            "Referrer-Policy" to "no-referrer",
         )
         return WebResourceResponse(mime, encoding, 200, "OK", headers, stream)
     }

@@ -18,26 +18,29 @@ const outPath = path.join(__dirname, 'worker.js');
 const ogBannerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2F7A6B"/>
-      <stop offset="55%" stop-color="#1E584D"/>
-      <stop offset="100%" stop-color="#143B34"/>
+      <stop offset="0%" stop-color="#0b0d10"/>
+      <stop offset="55%" stop-color="#132622"/>
+      <stop offset="100%" stop-color="#0a0c0f"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
-  <circle cx="1020" cy="120" r="240" fill="#E0A63F" opacity="0.16"/>
-  <circle cx="180" cy="540" r="260" fill="#5DB5A1" opacity="0.18"/>
+  <circle cx="1020" cy="120" r="260" fill="#E0A63F" opacity="0.14"/>
+  <circle cx="180" cy="540" r="280" fill="#3DA08C" opacity="0.18"/>
   <g transform="translate(92 165) scale(1.7)">
-    <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="#F6F5F1"/>
+    <path d="M 60.92 77.11 A 34.50 34.50 0 1 1 77.11 60.92 L 65.69 49.50 A 20.00 20.00 0 1 0 49.50 65.69 Z" fill="#F5F5F7"/>
     <path d="M 47.77 47.77 L 47.77 58.02 L 78.00 88.25 L 78.00 78.00 L 88.25 78.00 L 58.02 47.77 Z" fill="#E0A63F"/>
   </g>
-  <text x="310" y="255" font-family="Inter,-apple-system,Segoe UI,sans-serif" font-size="76" font-weight="700" fill="#F6F5F1">Questmark 3.0</text>
-  <text x="310" y="330" font-family="Inter,-apple-system,Segoe UI,sans-serif" font-size="34" font-weight="500" fill="#DCEDE8">YKS Hata Defteri, Instants &amp; Açık Beta Topluluk</text>
-  <text x="310" y="405" font-family="Inter,-apple-system,Segoe UI,sans-serif" font-size="24" fill="#F6EAD2">questmark.pages.dev · Taha Yasin Altaş</text>
+  <text x="310" y="255" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="82" font-weight="700" fill="#F5F5F7">Questmark.</text>
+  <text x="310" y="330" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="34" font-weight="500" fill="#A1A1A6">Yanlışlarını tara, hızla kavra, kendi kitabını bas.</text>
+  <text x="310" y="405" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="24" fill="#56C2AC">questmark.pages.dev · v3.1 · Taha Yasin Altaş</text>
 </svg>`;
 
 function readUtf8(relPath) {
   return fs.readFileSync(path.join(landingDir, relPath), 'utf8');
 }
+
+// Keep publish/landing/assets/og-banner.svg synced as well
+fs.writeFileSync(path.join(landingDir, 'assets', 'og-banner.svg'), ogBannerSvg, 'utf8');
 
 const staticAssets = {
   '/index.html': {
@@ -63,6 +66,18 @@ const staticAssets = {
     cacheControl: 'public, max-age=300',
     encoding: 'utf8',
     body: readUtf8('styles.css'),
+  },
+  '/theme.js': {
+    contentType: 'application/javascript; charset=utf-8',
+    cacheControl: 'public, max-age=300',
+    encoding: 'utf8',
+    body: readUtf8('theme.js'),
+  },
+  '/site.js': {
+    contentType: 'application/javascript; charset=utf-8',
+    cacheControl: 'public, max-age=300',
+    encoding: 'utf8',
+    body: readUtf8('site.js'),
   },
   '/community.js': {
     contentType: 'application/javascript; charset=utf-8',

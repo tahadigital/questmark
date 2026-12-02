@@ -10,7 +10,7 @@ export function SettingsScreen() {
         <div>
           <h1 className="qm-page-title">Ayarlar</h1>
           <p className="qm-page-subtitle">
-            Tema, YKS hedef tarihi, net hedefleri, tekrar planı, AI rehberi ve yerel yedekleme.
+            Tema, hedefler, AI rehberi ve yerel yedekleme.
           </p>
         </div>
       </header>

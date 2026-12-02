@@ -52,8 +52,35 @@ export async function sha256Bytes(bytes: Uint8Array): Promise<string> {
   return sha256Hex(bytes);
 }
 
+const SAFE_BLOB_MIMES = new Set<string>([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'application/pdf',
+  'audio/webm',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/wav',
+  'audio/x-m4a',
+  'application/octet-stream',
+]);
+
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+const SAFE_BLOB_PATH_RE = /^blobs\/[a-zA-Z0-9._-]+$/;
+const SAFE_DATA_PATH_RE = /^data\/[a-zA-Z0-9_-]+\.json$/;
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function isSafeBlobMime(mime: string): boolean {
+  const base = (mime || '').toLowerCase().split(';')[0].trim();
+  return SAFE_BLOB_MIMES.has(base);
+}
+
 export function validateManifest(raw: unknown): QmarkManifest {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv manifest dosyası okunamadı.');
   }
   const m = raw as Partial<QmarkManifest>;
@@ -87,19 +114,52 @@ export function validateManifest(raw: unknown): QmarkManifest {
     );
   }
 
-  if (!m.checksums || typeof m.checksums !== 'object') {
+  if (!m.checksums || typeof m.checksums !== 'object' || Array.isArray(m.checksums)) {
     throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv doğrulama özetleri (checksums) eksik.');
+  }
+
+  for (const [path, sha] of Object.entries(m.checksums)) {
+    if (
+      FORBIDDEN_PROTO_KEYS.has(path) ||
+      !SAFE_DATA_PATH_RE.test(path) ||
+      typeof sha !== 'string' ||
+      !SHA256_HEX_RE.test(sha)
+    ) {
+      throw new ArchiveError('INVALID_ARCHIVE', `Geçersiz checksum kaydı: ${path}`);
+    }
   }
 
   if (!Array.isArray(m.blobs)) {
     throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv medya listesi eksik veya bozuk.');
   }
 
-  if (!m.counts || typeof m.counts !== 'object') {
+  for (const b of m.blobs) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) {
+      throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv medya meta kaydı bozuk.');
+    }
+    if (typeof b.id !== 'string' || b.id.trim().length === 0) {
+      throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv medya kimliği geçersiz.');
+    }
+    if (typeof b.sha256 !== 'string' || !SHA256_HEX_RE.test(b.sha256)) {
+      throw new ArchiveError('INVALID_ARCHIVE', `Geçersiz medya SHA-256 özeti: ${b.id}`);
+    }
+    if (
+      typeof b.path !== 'string' ||
+      !SAFE_BLOB_PATH_RE.test(b.path) ||
+      b.path.includes('..')
+    ) {
+      throw new ArchiveError('INVALID_ARCHIVE', `Geçersiz medya yolu: ${String(b.path)}`);
+    }
+    if (typeof b.mime !== 'string' || !isSafeBlobMime(b.mime)) {
+      throw new ArchiveError('INVALID_ARCHIVE', `Güvenli olmayan medya türü reddedildi: ${String(b.mime)}`);
+    }
+  }
+
+  if (!m.counts || typeof m.counts !== 'object' || Array.isArray(m.counts)) {
     throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv kayıt sayıları eksik.');
   }
 
-  if (!m.includes || typeof m.includes !== 'object') {
+  if (!m.includes || typeof m.includes !== 'object' || Array.isArray(m.includes)) {
     throw new ArchiveError('INVALID_ARCHIVE', 'Arşiv kapsam bilgisi eksik.');
   }
 

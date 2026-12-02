@@ -62,7 +62,7 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
         <div>
           <h2 className="qm-section-title">Denemeler & Net Takibi</h2>
           <p className="qm-section-sub">
-            Her denemenin hatalarına dön, tek dokunuşla çalış veya hata fasikülü üret
+            Netlerini ve deneme hatalarını tek yerden yönet
           </p>
         </div>
         <Button variant="primary" size="sm" icon="plus" onClick={() => setCreateOpen(true)}>
@@ -115,8 +115,8 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
         <Card>
           <EmptyState
             icon="bar-chart"
-            title="Henüz deneme kaydı yok"
-            description="Çözdüğün denemeleri ekleyip netlerini takip edebilir, tüm hatalarını tek yerden çalışabilirsin."
+            title="Henüz deneme yok"
+            description="Denemelerini ekle, netlerini ve hatalarını takip et."
             action={
               <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>
                 İlk Denemeni Ekle

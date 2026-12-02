@@ -390,7 +390,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         <div>
           <h1 className="qm-page-title">Hızlı Soru Ekle</h1>
           <p className="qm-page-subtitle">
-            Çek, kırp ve 3 dokunuşta kaydet · Ctrl/⌘+V ile yapıştır veya sürükle-bırak
+            Çek, kırp ve kaydet · Ctrl/⌘+V ile yapıştır
           </p>
         </div>
         <div className="qm-capture-header-actions">
@@ -591,8 +591,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
                 </div>
                 <div className="qm-dropzone-title">Soru fotoğrafı ekle</div>
                 <p className="qm-dropzone-desc">
-                  Kamera ile çek, galeriden seç, panodan yapıştır (<strong>Ctrl/⌘+V</strong>) veya
-                  görsel / <strong>.pdf</strong> sürükleyip bırak.
+                  Çek, seç, yapıştır (<strong>Ctrl/⌘+V</strong>) veya görsel / <strong>.pdf</strong> bırak.
                 </p>
               </div>
             )}
@@ -604,7 +603,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
               <div>
                 <div className="qm-solution-title">Çözüm Fotoğrafı (İsteğe Bağlı)</div>
                 <div className="qm-solution-sub">
-                  Tekrar sırasında kartın arka yüzünde gizli kalır
+                  Tekrarda kartın arkasında gizli kalır
                 </div>
               </div>
               <div className="qm-solution-btns">

@@ -384,10 +384,20 @@ export function createNativePlatform(kind: 'android' | 'desktop'): PlatformAdapt
     },
 
     async openExternal(url: string): Promise<void> {
+      let safeUrl: string;
       try {
-        await callNative(kind, 'openExternal', { url }, { timeoutMs: 5000 });
+        const parsed = new URL(url.trim());
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:' && parsed.protocol !== 'mailto:') {
+          return;
+        }
+        safeUrl = parsed.toString();
       } catch {
-        await webFallback.openExternal(url);
+        return;
+      }
+      try {
+        await callNative(kind, 'openExternal', { url: safeUrl }, { timeoutMs: 5000 });
+      } catch {
+        await webFallback.openExternal(safeUrl);
       }
     },
 

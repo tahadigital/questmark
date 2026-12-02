@@ -16,6 +16,8 @@ final class LocalServer {
         }
     }
 
+    private static let maxHeaderBytes = 16 * 1024
+
     private let wwwRoot: URL
     private let canonicalRootPath: String
     private let queue = DispatchQueue(label: "com.questmark.localserver", attributes: .concurrent)
@@ -31,7 +33,7 @@ final class LocalServer {
     }
 
     init(wwwRoot: URL) {
-        self.wwwRoot = wwwRoot.standardizedFileURL
+        self.wwwRoot = wwwRoot.resolvingSymlinksInPath().standardizedFileURL
         self.canonicalRootPath = self.wwwRoot.path
     }
 
@@ -112,26 +114,93 @@ final class LocalServer {
 
     private func handleConnection(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, error in
+        receiveRequest(connection: connection, buffer: Data())
+    }
+
+    private func receiveRequest(connection: NWConnection, buffer: Data) {
+        let remaining = Self.maxHeaderBytes - buffer.count + 1
+        guard remaining > 0 else {
+            sendAndClose(connection, data: httpError(status: 431, reason: "Request Header Fields Too Large"))
+            return
+        }
+
+        connection.receive(minimumIncompleteLength: 1, maximumLength: remaining) { [weak self] data, _, isComplete, error in
             guard let self = self else {
                 connection.cancel()
                 return
             }
-            if error != nil || data == nil || data!.isEmpty {
+            if error != nil {
                 connection.cancel()
                 return
             }
-            let response = self.buildResponse(for: data!)
-            connection.send(content: response, completion: .contentProcessed { _ in
-                connection.cancel()
-            })
+
+            var nextBuffer = buffer
+            if let chunk = data, !chunk.isEmpty {
+                nextBuffer.append(chunk)
+            }
+
+            if nextBuffer.count > Self.maxHeaderBytes {
+                self.sendAndClose(connection, data: self.httpError(status: 431, reason: "Request Header Fields Too Large"))
+                return
+            }
+
+            let headerEnd = Data("\r\n\r\n".utf8)
+            if nextBuffer.range(of: headerEnd) != nil || isComplete {
+                guard !nextBuffer.isEmpty else {
+                    connection.cancel()
+                    return
+                }
+                let response = self.buildResponse(for: nextBuffer)
+                self.sendAndClose(connection, data: response)
+                return
+            }
+
+            self.receiveRequest(connection: connection, buffer: nextBuffer)
         }
     }
 
+    private func sendAndClose(_ connection: NWConnection, data: Data) {
+        connection.send(content: data, completion: .contentProcessed { _ in
+            connection.cancel()
+        })
+    }
+
+    private func isAllowedHostHeader(_ rawHost: String) -> Bool {
+        let host = rawHost.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if host == "127.0.0.1" || host == "127.0.0.1:\(port)" {
+            return true
+        }
+        return false
+    }
+
+    private func isInsideRoot(_ url: URL) -> Bool {
+        let resolved = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return resolved == canonicalRootPath || resolved.hasPrefix(canonicalRootPath + "/")
+    }
+
     private func buildResponse(for requestData: Data) -> Data {
-        guard let requestStr = String(data: requestData, encoding: .utf8),
-              let firstLine = requestStr.components(separatedBy: "\r\n").first else {
+        guard requestData.count <= Self.maxHeaderBytes,
+              let requestStr = String(data: requestData, encoding: .utf8) else {
             return httpError(status: 400, reason: "Bad Request")
+        }
+
+        let lines = requestStr.components(separatedBy: "\r\n")
+        guard let firstLine = lines.first, !firstLine.isEmpty else {
+            return httpError(status: 400, reason: "Bad Request")
+        }
+
+        // Validate Host header when present to prevent DNS rebinding against loopback
+        for line in lines.dropFirst() {
+            if line.isEmpty { break }
+            if let colon = line.firstIndex(of: ":") {
+                let name = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+                if name == "host" {
+                    let value = String(line[line.index(after: colon)...])
+                    if !isAllowedHostHeader(value) {
+                        return httpError(status: 403, reason: "Forbidden")
+                    }
+                }
+            }
         }
 
         let parts = firstLine.split(separator: " ")
@@ -145,8 +214,32 @@ final class LocalServer {
         }
 
         let rawTarget = String(parts[1])
+        guard rawTarget.count <= 2048 else {
+            return httpError(status: 414, reason: "URI Too Long")
+        }
+
         let pathOnly = rawTarget.split(separator: "?", maxSplits: 1).first.map(String.init) ?? "/"
-        let decodedPath = pathOnly.removingPercentEncoding ?? pathOnly
+        let lowerRawPath = pathOnly.lowercased()
+        if lowerRawPath.contains("%00") || lowerRawPath.contains("\u{0000}") ||
+           lowerRawPath.contains("\\") || lowerRawPath.contains("%5c") ||
+           lowerRawPath.contains("..") || lowerRawPath.contains("%2e%2e") {
+            return httpError(status: 403, reason: "Forbidden")
+        }
+
+        guard let decodedPath = pathOnly.removingPercentEncoding else {
+            return httpError(status: 400, reason: "Bad Request")
+        }
+
+        if decodedPath.contains("\u{0000}") || decodedPath.contains("\\") {
+            return httpError(status: 403, reason: "Forbidden")
+        }
+
+        let segments = decodedPath.split(separator: "/", omittingEmptySubsequences: true)
+        for seg in segments {
+            if seg == "." || seg == ".." {
+                return httpError(status: 403, reason: "Forbidden")
+            }
+        }
 
         var relPath = decodedPath.hasPrefix("/") ? String(decodedPath.dropFirst()) : decodedPath
         if relPath.isEmpty {
@@ -154,8 +247,7 @@ final class LocalServer {
         }
 
         var fileURL = wwwRoot.appendingPathComponent(relPath).standardizedFileURL
-        // Guard against path traversal
-        if fileURL.path != canonicalRootPath && !fileURL.path.hasPrefix(canonicalRootPath + "/") {
+        guard isInsideRoot(fileURL) else {
             return httpError(status: 403, reason: "Forbidden")
         }
 
@@ -163,22 +255,28 @@ final class LocalServer {
         var isDir: ObjCBool = false
         if fm.fileExists(atPath: fileURL.path, isDirectory: &isDir) {
             if isDir.boolValue {
-                fileURL = fileURL.appendingPathComponent("index.html")
+                // Never expose directory listings; only serve index.html inside root
+                fileURL = fileURL.appendingPathComponent("index.html").standardizedFileURL
             }
         } else if fileURL.pathExtension.isEmpty {
             // SPA fallback for extensionless paths
-            fileURL = wwwRoot.appendingPathComponent("index.html")
+            fileURL = wwwRoot.appendingPathComponent("index.html").standardizedFileURL
         }
 
-        guard fm.fileExists(atPath: fileURL.path, isDirectory: &isDir),
+        let canonicalFileURL = fileURL.resolvingSymlinksInPath().standardizedFileURL
+        guard isInsideRoot(canonicalFileURL) else {
+            return httpError(status: 403, reason: "Forbidden")
+        }
+
+        guard fm.fileExists(atPath: canonicalFileURL.path, isDirectory: &isDir),
               !isDir.boolValue,
-              let body = try? Data(contentsOf: fileURL) else {
+              let body = try? Data(contentsOf: canonicalFileURL) else {
             return httpError(status: 404, reason: "Not Found")
         }
 
-        let mime = mimeType(for: fileURL.pathExtension.lowercased())
+        let mime = mimeType(for: canonicalFileURL.pathExtension.lowercased())
         let noCacheNames: Set<String> = ["index.html", "sw.js", "registerSW.js", "manifest.webmanifest"]
-        let cacheHeader = noCacheNames.contains(fileURL.lastPathComponent)
+        let cacheHeader = noCacheNames.contains(canonicalFileURL.lastPathComponent)
             ? "no-cache, no-store, must-revalidate"
             : "public, max-age=31536000"
 
@@ -187,6 +285,9 @@ final class LocalServer {
         header += "Content-Length: \(body.count)\r\n"
         header += "Cache-Control: \(cacheHeader)\r\n"
         header += "X-Content-Type-Options: nosniff\r\n"
+        header += "Referrer-Policy: no-referrer\r\n"
+        header += "X-Frame-Options: DENY\r\n"
+        header += "Cross-Origin-Resource-Policy: same-origin\r\n"
         header += "Connection: close\r\n\r\n"
 
         var out = Data(header.utf8)
@@ -201,6 +302,9 @@ final class LocalServer {
         var header = "HTTP/1.1 \(status) \(reason)\r\n"
         header += "Content-Type: text/plain; charset=utf-8\r\n"
         header += "Content-Length: \(body.count)\r\n"
+        header += "X-Content-Type-Options: nosniff\r\n"
+        header += "Referrer-Policy: no-referrer\r\n"
+        header += "X-Frame-Options: DENY\r\n"
         header += "Connection: close\r\n\r\n"
         var out = Data(header.utf8)
         out.append(body)

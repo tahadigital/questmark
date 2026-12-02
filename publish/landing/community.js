@@ -1,4 +1,4 @@
-/* Questmark Açık Beta Topluluk — Account-Free Live Client (XSS-Safe DOM Only) */
+/* Questmark Açık Beta Topluluk — Account-Free Live Client (CSP-Strict & XSS-Safe DOM Only) */
 (function () {
   'use strict';
 
@@ -13,6 +13,7 @@
   var MAX_IMG_BYTES = 3 * 1024 * 1024;
   var TOKEN_STORAGE_KEY = 'qm_community_delete_tokens_v1';
   var LIKED_STORAGE_KEY = 'qm_community_liked_v1';
+  var SAFE_FILE_PATH_RE = /^\/api\/files\/att_[a-zA-Z0-9_-]{1,80}\.(pdf|png|jpg|webp)$/;
 
   var API_BASE = (function () {
     if (window.QM_COMMUNITY_API_BASE) return window.QM_COMMUNITY_API_BASE.replace(/\/$/, '');
@@ -126,14 +127,31 @@
     return API_BASE + path;
   }
 
+  /**
+   * Strict origin & path allowlist for attachment URLs.
+   * Rejects javascript:, data:, protocol-relative, or arbitrary external URLs.
+   */
   function resolveFileUrl(rawUrl) {
-    if (!rawUrl) return '';
-    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
-    return API_BASE + rawUrl;
+    if (typeof rawUrl !== 'string' || !rawUrl) return '';
+    if (SAFE_FILE_PATH_RE.test(rawUrl)) {
+      return API_BASE + rawUrl;
+    }
+    try {
+      var parsed = new URL(rawUrl, window.location.origin);
+      var allowedOrigin =
+        parsed.origin === window.location.origin ||
+        parsed.origin === 'https://questmark.pages.dev' ||
+        parsed.origin === 'https://questmark.mavie.workers.dev';
+      if (allowedOrigin && SAFE_FILE_PATH_RE.test(parsed.pathname)) {
+        return parsed.origin + parsed.pathname;
+      }
+    } catch (e) {}
+    return '';
   }
 
   /* Lightbox */
   function openLightbox(imgSrc, caption) {
+    if (!imgSrc) return;
     var backdrop = document.getElementById('qmLightbox');
     var img = document.getElementById('qmLightboxImg');
     var cap = document.getElementById('qmLightboxCaption');
@@ -223,10 +241,10 @@
     if (!box) return;
     box.textContent = '';
     if (!state.selectedFile) {
-      box.style.display = 'none';
+      box.classList.add('is-hidden');
       return;
     }
-    box.style.display = 'flex';
+    box.classList.remove('is-hidden');
     var f = state.selectedFile;
     if (state.selectedPreviewUrl) {
       var img = el('img', 'file-preview-thumb');
@@ -241,7 +259,7 @@
     meta.appendChild(el('div', 'file-preview-size', formatBytes(f.size) + ' · Hazır'));
     box.appendChild(meta);
 
-    var rmBtn = el('button', 'btn btn-ghost btn-xs', 'Kaldır');
+    var rmBtn = el('button', 'btn ghost xs', 'Kaldır');
     rmBtn.type = 'button';
     rmBtn.addEventListener('click', clearSelectedFile);
     box.appendChild(rmBtn);
@@ -260,7 +278,7 @@
     var text = document.getElementById('uploadProgressText');
     if (!wrap || !bar || !text) return;
     wrap.classList.toggle('visible', Boolean(visible));
-    bar.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+    bar.value = Math.max(0, Math.min(100, pct || 0));
     text.textContent = label || '';
   }
 
@@ -393,7 +411,7 @@
           listEl.textContent = '';
           var box = el('div', 'feed-empty');
           box.appendChild(el('p', '', 'Topluluk akışı yüklenirken geçici bir bağlantı sorunu oluştu.'));
-          var retryBtn = el('button', 'btn btn-secondary btn-sm', 'Tekrar Dene');
+          var retryBtn = el('button', 'btn secondary small', 'Tekrar Dene');
           retryBtn.type = 'button';
           retryBtn.addEventListener('click', function () { loadPosts(false); });
           box.appendChild(retryBtn);
@@ -414,7 +432,6 @@
     var card = el('article', 'post-card');
     card.dataset.postId = post.id;
 
-    // Top metadata row
     var metaTop = el('div', 'post-meta-top');
     var badges = el('div', 'post-badges');
     var catInfo = CATEGORY_META[post.category] || { label: post.category, chipClass: 'chip-neutral' };
@@ -437,15 +454,13 @@
     metaTop.appendChild(authorRow);
     card.appendChild(metaTop);
 
-    // Title & Body (strictly textContent — zero raw HTML)
     card.appendChild(el('h3', 'post-title', post.title));
     card.appendChild(el('p', 'post-body', post.body));
 
-    // Attachment (Image or PDF)
     var att = post.attachment;
     if (att && att.url) {
       var fullUrl = resolveFileUrl(att.url);
-      if (att.mime && att.mime.indexOf('image/') === 0) {
+      if (fullUrl && att.mime && att.mime.indexOf('image/') === 0) {
         var imgWrap = el('div', 'post-image-wrap');
         var img = el('img');
         img.src = fullUrl;
@@ -456,7 +471,7 @@
           openLightbox(fullUrl, (att.name || 'Görsel') + ' (' + formatBytes(att.size) + ')');
         });
         card.appendChild(imgWrap);
-      } else if (att.mime === 'application/pdf') {
+      } else if (fullUrl && att.mime === 'application/pdf') {
         var pdfCard = el('div', 'post-pdf-card');
         var pdfLeft = el('div', 'post-pdf-left');
         pdfLeft.appendChild(el('div', 'post-pdf-icon', 'PDF'));
@@ -466,7 +481,7 @@
         pdfLeft.appendChild(pdfInfo);
         pdfCard.appendChild(pdfLeft);
 
-        var dlLink = el('a', 'btn btn-secondary btn-xs', 'PDF İndir');
+        var dlLink = el('a', 'btn secondary xs', 'PDF İndir');
         dlLink.href = fullUrl;
         dlLink.target = '_blank';
         dlLink.rel = 'noopener noreferrer';
@@ -475,12 +490,10 @@
       }
     }
 
-    // Action Bar
     var actions = el('div', 'post-actions');
     var leftActions = el('div', 'post-actions-left');
     var rightActions = el('div', 'post-actions-right');
 
-    // Like button
     var liked = isLiked(post.id);
     var likeBtn = el('button', 'action-pill' + (liked ? ' liked' : ''));
     likeBtn.type = 'button';
@@ -503,7 +516,6 @@
     });
     leftActions.appendChild(likeBtn);
 
-    // Comments toggle button
     var isOpen = Boolean(state.openComments[post.id]);
     var commentBtn = el('button', 'action-pill' + (isOpen ? ' active' : ''));
     commentBtn.type = 'button';
@@ -511,10 +523,9 @@
     commentBtn.appendChild(commentCountSpan);
     leftActions.appendChild(commentBtn);
 
-    // Creator-only Delete button (via localStorage deleteToken)
     var deleteToken = getDeleteToken(post.id);
     if (deleteToken) {
-      var delBtn = el('button', 'btn btn-danger-soft btn-xs', 'Sil');
+      var delBtn = el('button', 'btn danger-soft xs', 'Sil');
       delBtn.type = 'button';
       delBtn.addEventListener('click', function () {
         if (!window.confirm('Bu paylaşımı ve varsa ek dosyasını kalıcı olarak silmek istiyor musun?')) return;
@@ -545,7 +556,6 @@
       rightActions.appendChild(delBtn);
     }
 
-    // Report button
     var reportBtn = el('button', 'action-pill subtle', 'Bildir');
     reportBtn.type = 'button';
     reportBtn.addEventListener('click', function () {
@@ -575,7 +585,6 @@
     actions.appendChild(rightActions);
     card.appendChild(actions);
 
-    // Comments Drawer
     var drawer = el('div', 'comments-drawer' + (isOpen ? ' open' : ''));
     var commentsContainer = el('div', 'comment-list');
     drawer.appendChild(commentsContainer);
@@ -591,7 +600,7 @@
     bodyInput.maxLength = 2000;
     bodyInput.required = true;
     bodyInput.placeholder = 'Çözümünü veya yorumunu yaz...';
-    var sendBtn = el('button', 'btn btn-primary btn-sm', 'Gönder');
+    var sendBtn = el('button', 'btn small', 'Gönder');
     sendBtn.type = 'submit';
     formRow.appendChild(nameInput);
     formRow.appendChild(bodyInput);
@@ -601,7 +610,7 @@
     function renderCommentsIntoDrawer(comments) {
       commentsContainer.textContent = '';
       if (!comments || comments.length === 0) {
-        commentsContainer.appendChild(el('div', 'comment-item', 'Henüz yorum yok. İlk çözüm veya öneriyi sen yazabilirsin.'));
+        commentsContainer.appendChild(el('div', 'comment-item', 'Henüz yorum yok. İlk çözümü sen yazabilirsin.'));
         return;
       }
       comments.forEach(function (c) {
@@ -703,7 +712,7 @@
     listEl.textContent = '';
     if (!state.posts.length) {
       var empty = el('div', 'feed-empty');
-      empty.appendChild(el('p', '', 'Bu filtreye uygun paylaşım bulunamadı. İlk paylaşımı soldaki formdan hemen ekleyebilirsin!'));
+      empty.appendChild(el('p', '', 'Bu filtreye uygun paylaşım bulunamadı. İlk paylaşımı formdan hemen ekleyebilirsin.'));
       listEl.appendChild(empty);
     } else {
       state.posts.forEach(function (post) {
@@ -713,7 +722,7 @@
 
     if (loadMoreWrap && loadMoreBtn) {
       var hasMore = state.posts.length < state.total;
-      loadMoreWrap.style.display = hasMore ? 'block' : 'none';
+      loadMoreWrap.classList.toggle('is-hidden', !hasMore);
       loadMoreBtn.disabled = false;
     }
   }
@@ -730,7 +739,6 @@
   function init() {
     bindLightbox();
 
-    // Composer category picker
     document.querySelectorAll('[data-composer-cat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.selectedCategory = btn.getAttribute('data-composer-cat') || 'blog';
@@ -740,7 +748,6 @@
       });
     });
 
-    // Composer exam picker
     document.querySelectorAll('[data-composer-exam]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.selectedExam = btn.getAttribute('data-composer-exam') || 'Genel';
@@ -750,14 +757,12 @@
       });
     });
 
-    // Live character counters
     var titleEl = document.getElementById('postTitle');
     var bodyEl = document.getElementById('postBody');
     if (titleEl) titleEl.addEventListener('input', updateCounters);
     if (bodyEl) bodyEl.addEventListener('input', updateCounters);
     updateCounters();
 
-    // File input & drag-drop
     var fileInput = document.getElementById('postFile');
     var dropzone = document.getElementById('fileDropzone');
     if (fileInput) {
@@ -784,11 +789,9 @@
       });
     }
 
-    // Composer form submit
     var form = document.getElementById('composerForm');
     if (form) form.addEventListener('submit', submitPost);
 
-    // Feed category filters
     document.querySelectorAll('[data-filter-cat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.category = btn.getAttribute('data-filter-cat') || '';
@@ -800,7 +803,6 @@
       });
     });
 
-    // Feed exam filters
     document.querySelectorAll('[data-filter-exam]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.exam = btn.getAttribute('data-filter-exam') || '';
@@ -812,7 +814,6 @@
       });
     });
 
-    // Search input (debounced)
     var searchInput = document.getElementById('feedSearch');
     var searchTimer = null;
     if (searchInput) {
@@ -826,7 +827,6 @@
       });
     }
 
-    // Refresh & Load More
     var refreshBtn = document.getElementById('feedRefreshBtn');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', function () {

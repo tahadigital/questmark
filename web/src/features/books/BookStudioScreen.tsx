@@ -90,7 +90,7 @@ export function BookStudioScreen({
         <div>
           <h1 className="qm-page-title">Kitap Atölyesi</h1>
           <p className="qm-page-subtitle">
-            Türkçe gömülü fontla ÖSYM 2 sütunlu ve çözümlü kişisel YKS fasikülleri üret
+            ÖSYM 2 sütunlu ve çözümlü kişisel YKS PDF fasikülleri
           </p>
         </div>
 
@@ -102,12 +102,7 @@ export function BookStudioScreen({
       {/* Smart Recipes (§14-A9) */}
       <section style={{ marginBottom: 'var(--space-5)' }}>
         <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
-          <div>
-            <h2 className="qm-section-title">Akıllı Fasikül Tarifleri</h2>
-            <p className="qm-section-sub">
-              Tek dokunuşla soruları seç, düzeni ayarla ve doğrudan PDF önizlemesine geç
-            </p>
-          </div>
+          <h2 className="qm-section-title">Hazır Tarifler</h2>
         </div>
 
         <div className="qm-recipes-grid">
@@ -145,12 +140,7 @@ export function BookStudioScreen({
       {/* Saved Books */}
       <section>
         <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
-          <div>
-            <h2 className="qm-section-title">Kitaplarım ({savedBooks.length})</h2>
-            <p className="qm-section-sub">
-              Cihazında kayıtlı PDF fasiküller — indir, paylaş veya düzenleyip yeniden üret
-            </p>
-          </div>
+          <h2 className="qm-section-title">Kitaplarım ({savedBooks.length})</h2>
         </div>
 
         <MyBooksList

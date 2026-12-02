@@ -476,8 +476,8 @@ export function VaultScreen({
         <div className="qm-backup-banner">
           <span>
             {daysSinceBackup !== null
-              ? `Son yedek ${daysSinceBackup} gün önce alındı — sorularını .qmark yedeğiyle güvenceye al.`
-              : 'Soruların yalnızca bu cihazda saklanır — düzenli .qmark yedeği almayı unutma.'}
+              ? `Son yedek ${daysSinceBackup} gün önce — .qmark yedeği al.`
+              : 'Verilerin yalnızca bu cihazda — düzenli .qmark yedeği al.'}
           </span>
           <Button variant="secondary" size="sm" icon="download" onClick={() => navigate('#/settings')}>
             Yedekle
@@ -632,8 +632,8 @@ export function VaultScreen({
                       }
                       description={
                         activeFilterCount > 0 || filter.text
-                          ? 'Filtreleri gevşeterek veya aramayı temizleyerek tüm soruları görebilirsin.'
-                          : 'İlk yanlış veya beğendiğin soruyu ekleyerek kişisel soru kasanı oluştur.'
+                          ? 'Filtreleri veya aramayı temizleyerek tüm soruları gör.'
+                          : 'İlk soruyu ekleyerek kişisel soru kasanı oluştur.'
                       }
                       action={
                         activeFilterCount > 0 || filter.text ? (

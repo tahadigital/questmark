@@ -128,7 +128,7 @@ export function CurriculumMapView({ embedded = false }: CurriculumMapViewProps):
               <span>YKS Net Hedefi & Geri Sayım</span>
             </div>
             <p className="qm-section-sub">
-              Sınav tarihi: {formatTrDate(targetGap.examDate, 'long')} · Günlük çalışma bütçesi:{' '}
+              Sınav: {formatTrDate(targetGap.examDate, 'long')} · Günlük{' '}
               <strong className="tabular">{targetGap.dailyStudyMinutes} dk</strong>
             </p>
           </div>
@@ -195,10 +195,9 @@ export function CurriculumMapView({ embedded = false }: CurriculumMapViewProps):
       <section className="qm-cmap-section" data-testid="weekly-study-plan">
         <div className="qm-section-head" style={{ flexWrap: 'wrap', marginBottom: 'var(--space-3)' }}>
           <div>
-            <h2 className="qm-section-title">7 Günlük Akıllı Çalışma Planı</h2>
+            <h2 className="qm-section-title">7 Günlük Çalışma Planı</h2>
             <p className="qm-section-sub">
-              En zayıf konuların, FSRS tekrar kuyruğun, Kör Nokta kontrollerin ve Mini Deneme provaların günlük{' '}
-              <strong className="tabular">{targetGap.dailyStudyMinutes} dk</strong> bütçene göre dengelendi.
+              Günlük <strong className="tabular">{targetGap.dailyStudyMinutes} dk</strong> bütçene göre otomatik dağılım.
             </p>
           </div>
           <Button variant="secondary" size="sm" icon="clipboard" onClick={() => navigate('#/review/exam')}>
@@ -462,7 +461,7 @@ export function CurriculumMapView({ embedded = false }: CurriculumMapViewProps):
         <div>
           <h1 className="qm-page-title">Müfredat Hakimiyet Haritası</h1>
           <p className="qm-page-subtitle">
-            23 ÖSYM dersinde konu hakimiyetin, net hedef takibin ve 7 günlük akıllı çalışma planın
+            23 ÖSYM dersi · net hedefleri · haftalık plan
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

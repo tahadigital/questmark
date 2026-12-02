@@ -764,8 +764,8 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
           const aboutHeading = page.getByText('Gizlilik Özeti — %100 Yerel ve Çevrimdışı');
           await aboutHeading.scrollIntoViewIfNeeded();
           await expect(aboutHeading).toBeVisible();
-          await expect(page.getByText('v3.0.0')).toBeVisible();
-          await expect(page.getByText('Sürüm 3.0', { exact: true })).toBeVisible();
+          await expect(page.getByText('v3.1.0')).toBeVisible();
+          await expect(page.getByText('Sürüm 3.1', { exact: true })).toBeVisible();
           await expect(page.getByTestId('about-developer-card')).toContainText('Taha Yasin Altaş');
           await expect(page.getByTestId('about-developer-card')).toContainText(
             'tahayasinaltas25@gmail.com',

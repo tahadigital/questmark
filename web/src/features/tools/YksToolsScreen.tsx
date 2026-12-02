@@ -93,8 +93,8 @@ const TYT_NET_FIELDS: NetFieldSpec[] = [
 
 const TRACK_EXTRA_FIELDS: Record<Exclude<ScoreTrack, 'TYT'>, { title: string; subtitle: string; fields: NetFieldSpec[] }> = {
   SAY: {
-    title: 'AYT Sayısal Testleri (80 Soru)',
-    subtitle: 'AYT puanının %60 ağırlığı bu dört alandan hesaplanır',
+    title: 'AYT Sayısal (80 Soru)',
+    subtitle: '%60 ağırlık',
     fields: [
       { key: 'aytMat', label: 'AYT Matematik', hint: 'Mat + Geo' },
       { key: 'aytFiz', label: 'AYT Fizik' },
@@ -103,8 +103,8 @@ const TRACK_EXTRA_FIELDS: Record<Exclude<ScoreTrack, 'TYT'>, { title: string; su
     ],
   },
   EA: {
-    title: 'AYT Eşit Ağırlık Testleri (80 Soru)',
-    subtitle: 'AYT Matematik ve Türk Dili-Edebiyatı / Sosyal-1 netleri',
+    title: 'AYT Eşit Ağırlık (80 Soru)',
+    subtitle: '%60 ağırlık',
     fields: [
       { key: 'aytMat', label: 'AYT Matematik', hint: 'Mat + Geo' },
       { key: 'aytEdb', label: 'Türk Dili ve Edebiyatı' },
@@ -113,8 +113,8 @@ const TRACK_EXTRA_FIELDS: Record<Exclude<ScoreTrack, 'TYT'>, { title: string; su
     ],
   },
   SOZ: {
-    title: 'AYT Sözel Testleri (80 Soru)',
-    subtitle: 'TDE-Sosyal-1 ve Sosyal-2 test netleri',
+    title: 'AYT Sözel (80 Soru)',
+    subtitle: '%60 ağırlık',
     fields: [
       { key: 'aytEdb', label: 'Türk Dili ve Edebiyatı' },
       { key: 'aytTar1', label: 'Tarih-1' },
@@ -126,8 +126,8 @@ const TRACK_EXTRA_FIELDS: Record<Exclude<ScoreTrack, 'TYT'>, { title: string; su
     ],
   },
   DIL: {
-    title: 'YDT Yabancı Dil Testi (80 Soru)',
-    subtitle: 'Yabancı Dil Testi toplam neti (4 yanlış 1 doğru götürür)',
+    title: 'YDT Yabancı Dil (80 Soru)',
+    subtitle: '%60 ağırlık',
     fields: [{ key: 'ydt', label: 'YDT Neti' }],
   },
 };
@@ -511,9 +511,9 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
     <div className="qm-page qm-tools-page" data-testid="yks-tools-screen">
       <div className="qm-page-header qm-tools-header">
         <div>
-          <h1 className="qm-page-title">YKS Öğrenci Araçları</h1>
+          <h1 className="qm-page-title">YKS Araçları</h1>
           <p className="qm-page-subtitle">
-            Odak kronometresi, YKS puan &amp; sıralama hesaplayıcı ve sınav kontrol listesi
+            Odak kronometresi, puan hesaplayıcı ve sınav kontrolü
           </p>
         </div>
         {daysLeft > 0 ? (
@@ -736,12 +736,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
           <div className="qm-tools-col">
             <Card>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                <div>
-                  <h2 className="qm-tools-section-title">Oturum Detayı</h2>
-                  <p className="qm-tools-section-sub">
-                    İsteğe bağlı ders ve not ekleyerek çalışma günlüğünü düzenli tut
-                  </p>
-                </div>
+                <h2 className="qm-tools-section-title">Oturum Detayı</h2>
                 <Select
                   label="Ders (isteğe bağlı)"
                   placeholder="Ders seçilmedi"
@@ -786,16 +781,13 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
             <Card>
               <div className="qm-net-card-head" style={{ marginBottom: 0 }}>
-                <div>
-                  <h2 className="qm-tools-section-title">Son Oturumlar</h2>
-                  <p className="qm-tools-section-sub">Cihazında çevrimdışı kaydedilen son 8 odak bloğu</p>
-                </div>
+                <h2 className="qm-tools-section-title">Son Oturumlar</h2>
                 <Badge tone="neutral">{recentFocusSessions.length}</Badge>
               </div>
 
               {recentFocusSessions.length === 0 ? (
                 <p className="qm-focus-progress-cap" style={{ marginTop: 'var(--space-3)' }}>
-                  Henüz kaydedilmiş odak oturumu yok. Süreni başlatıp bitirdiğinde burada görünür.
+                  Henüz kaydedilmiş oturum yok.
                 </p>
               ) : (
                 <div className="qm-focus-list">
@@ -892,9 +884,6 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 <div className="qm-obp-card-grid">
                   <div>
                     <h2 className="qm-tools-section-title">Diploma Notu &amp; OBP</h2>
-                    <p className="qm-tools-section-sub">
-                      50–100 aralığında diploma notun otomatik OBP katkısına çevrilir
-                    </p>
                   </div>
 
                   <div className="qm-obp-top-row">
@@ -928,7 +917,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
                   <Switch
                     label="Kırık OBP (×0,3)"
-                    description="Bir önceki yıl bir yükseköğretim programına yerleştiysen OBP katsayısı yarıya düşer."
+                    description="Geçen yıl yerleştiysen OBP katsayısı yarıya düşer."
                     checked={kirikObp}
                     onChange={setKirikObp}
                   />
@@ -942,8 +931,8 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                     <h2 className="qm-tools-section-title">TYT Netleri (120 Soru)</h2>
                     <p className="qm-tools-section-sub">
                       {track === 'TYT'
-                        ? 'TYT puanının %100 ağırlığını oluşturur'
-                        : `${activeTrackMeta.label} puanına %40 oranında katkı verir`}
+                        ? '%100 ağırlık'
+                        : `${activeTrackMeta.label} puanına %40 katkı`}
                     </p>
                   </div>
                   <Badge tone="primary">
@@ -1099,7 +1088,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                     <div>
                       <div>{activeResult.ineligibleReason}</div>
                       <div style={{ fontWeight: 500, marginTop: 4, fontSize: 'var(--fs-xs)' }}>
-                        Netlerini girebilir veya tek dokunuşla “Son Denememden Doldur” ile mevcut denemeni aktarabilirsin.
+                        Netlerini gir veya “Son Denememden Doldur” ile aktar.
                       </div>
                     </div>
                   </div>
@@ -1143,10 +1132,11 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
           <Card glass className="qm-checklist-hero">
             <div className="qm-checklist-hero-head">
               <div>
-                <h2 className="qm-tools-section-title">Sınav Haftası Hazırlık Kontrolü</h2>
+                <h2 className="qm-tools-section-title">Sınav Haftası Kontrolü</h2>
                 <p className="qm-tools-section-sub">
-                  İşaretlediğin tüm maddeler cihazında çevrimdışı olarak saklanır
-                  {settings.examDate ? ` · Hedef sınav tarihi: ${formatTrDate(settings.examDate, 'long')}` : ''}
+                  {settings.examDate
+                    ? `Hedef sınav: ${formatTrDate(settings.examDate, 'long')}`
+                    : 'İşaretler cihazında çevrimdışı saklanır'}
                 </p>
               </div>
               <div className="qm-checklist-hero-stats">

@@ -30,6 +30,31 @@ import {
 const textDecoder = new TextDecoder();
 const BATCH_SIZE = 500;
 
+// Zip-bomb & path-traversal defenses for `.qmark` archives
+const MAX_ARCHIVE_BYTES = 250 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 10_000;
+const MAX_JSON_ENTRY_BYTES = 32 * 1024 * 1024;
+const MAX_BLOB_ENTRY_BYTES = 50 * 1024 * 1024;
+const MAX_TOTAL_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
+const ALLOWED_ARCHIVE_ENTRY_RE = /^(manifest\.json|data\/[a-zA-Z0-9_-]+\.json|blobs\/[a-zA-Z0-9._-]+)$/;
+const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function safeJsonParse<T>(jsonText: string): T {
+  return JSON.parse(jsonText, (key, value) => {
+    if (FORBIDDEN_JSON_KEYS.has(key)) {
+      return undefined;
+    }
+    return value;
+  }) as T;
+}
+
+function isAllowedArchiveEntryName(name: string): boolean {
+  if (!name || name.startsWith('/') || name.includes('\\') || name.includes('\0') || name.includes('..')) {
+    return false;
+  }
+  return ALLOWED_ARCHIVE_ENTRY_RE.test(name);
+}
+
 async function toUint8Array(input: Blob | Uint8Array | ArrayBuffer): Promise<Uint8Array> {
   if (input instanceof Uint8Array) return input;
   if (input instanceof ArrayBuffer) return new Uint8Array(input);
@@ -58,21 +83,65 @@ function concatChunks(chunks: Uint8Array[]): Uint8Array {
 }
 
 function extractZipEntries(zipBytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+  if (zipBytes.byteLength > MAX_ARCHIVE_BYTES) {
+    return Promise.reject(
+      new ArchiveError('INVALID_ARCHIVE', 'Arşiv dosyası izin verilen maksimum boyutu (250 MB) aşıyor.'),
+    );
+  }
+
   return new Promise((resolve, reject) => {
     const files = new Map<string, Uint8Array>();
     const inflight: Promise<void>[] = [];
-    let failed = false;
+    let settled = false;
+    let entryCount = 0;
+    let totalUncompressed = 0;
+
+    const fail = (err: ArchiveError) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
 
     const unzipper = new Unzip((file) => {
+      if (settled) return;
       if (file.name.endsWith('/')) return;
+
+      entryCount += 1;
+      if (entryCount > MAX_ZIP_ENTRIES) {
+        fail(new ArchiveError('INVALID_ARCHIVE', 'Arşiv izin verilen maksimum dosya sayısını aşıyor.'));
+        return;
+      }
+
+      if (!isAllowedArchiveEntryName(file.name)) {
+        fail(new ArchiveError('INVALID_ARCHIVE', `Güvenli olmayan arşiv yolu reddedildi: ${file.name}`));
+        return;
+      }
+
+      const maxEntryBytes = file.name.startsWith('blobs/') ? MAX_BLOB_ENTRY_BYTES : MAX_JSON_ENTRY_BYTES;
+      let entryBytes = 0;
       const chunks: Uint8Array[] = [];
       const p = new Promise<void>((res, rej) => {
         file.ondata = (err, data, final) => {
+          if (settled) {
+            res();
+            return;
+          }
           if (err) {
             rej(err);
             return;
           }
           if (data && data.byteLength > 0) {
+            entryBytes += data.byteLength;
+            totalUncompressed += data.byteLength;
+            if (entryBytes > maxEntryBytes || totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+              const limitErr = new ArchiveError(
+                'INVALID_ARCHIVE',
+                'Arşiv açılmış boyut sınırını aşıyor (güvenlik koruması).',
+              );
+              fail(limitErr);
+              rej(limitErr);
+              return;
+            }
             chunks.push(data);
           }
           if (final) {
@@ -85,8 +154,7 @@ function extractZipEntries(zipBytes: Uint8Array): Promise<Map<string, Uint8Array
       try {
         file.start();
       } catch (err) {
-        failed = true;
-        reject(new ArchiveError('INVALID_ARCHIVE', `Arşiv açılamadı: ${(err as Error).message}`));
+        fail(new ArchiveError('INVALID_ARCHIVE', `Arşiv açılamadı: ${(err as Error).message}`));
       }
     });
 
@@ -95,29 +163,61 @@ function extractZipEntries(zipBytes: Uint8Array): Promise<Map<string, Uint8Array
     try {
       unzipper.push(zipBytes, true);
     } catch (err) {
-      failed = true;
-      reject(new ArchiveError('INVALID_ARCHIVE', `ZIP dosyası bozuk veya okunamıyor: ${(err as Error).message}`));
+      fail(new ArchiveError('INVALID_ARCHIVE', `ZIP dosyası bozuk veya okunamıyor: ${(err as Error).message}`));
       return;
     }
 
-    if (failed) return;
+    if (settled) return;
 
     Promise.all(inflight)
-      .then(() => resolve(files))
+      .then(() => {
+        if (!settled) {
+          settled = true;
+          resolve(files);
+        }
+      })
       .catch((err) => {
-        reject(new ArchiveError('INVALID_ARCHIVE', `Arşiv içeriği çözülemedi: ${(err as Error).message}`));
+        if (err instanceof ArchiveError) {
+          fail(err);
+        } else {
+          fail(new ArchiveError('INVALID_ARCHIVE', `Arşiv içeriği çözülemedi: ${(err as Error).message}`));
+        }
       });
   });
 }
 
-function parseJsonEntry<T>(entries: Map<string, Uint8Array>, path: string, fallback: T): T {
+function parseJsonArrayEntry<T>(entries: Map<string, Uint8Array>, path: string, fallback: T[]): T[] {
   const bytes = entries.get(path);
   if (!bytes) return fallback;
+  let parsed: unknown;
   try {
-    return JSON.parse(textDecoder.decode(bytes)) as T;
+    parsed = safeJsonParse<unknown>(textDecoder.decode(bytes));
   } catch {
     throw new ArchiveError('INVALID_ARCHIVE', `JSON verisi bozuk: ${path}`);
   }
+  if (!Array.isArray(parsed)) {
+    throw new ArchiveError('INVALID_ARCHIVE', `Beklenen liste biçimi geçersiz: ${path}`);
+  }
+  return parsed as T[];
+}
+
+function parseJsonObjectEntry<T extends object>(
+  entries: Map<string, Uint8Array>,
+  path: string,
+): Partial<T> | null {
+  const bytes = entries.get(path);
+  if (!bytes) return null;
+  let parsed: unknown;
+  try {
+    parsed = safeJsonParse<unknown>(textDecoder.decode(bytes));
+  } catch {
+    throw new ArchiveError('INVALID_ARCHIVE', `JSON verisi bozuk: ${path}`);
+  }
+  if (parsed === null) return null;
+  if (typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ArchiveError('INVALID_ARCHIVE', `Beklenen nesne biçimi geçersiz: ${path}`);
+  }
+  return parsed as Partial<T>;
 }
 
 /**
@@ -239,7 +339,7 @@ export async function inspectArchive(
 
   let rawManifest: unknown;
   try {
-    rawManifest = JSON.parse(textDecoder.decode(manifestBytes));
+    rawManifest = safeJsonParse<unknown>(textDecoder.decode(manifestBytes));
   } catch {
     throw new ArchiveError('INVALID_ARCHIVE', 'manifest.json bozuk veya geçersiz JSON.');
   }
@@ -298,20 +398,20 @@ export async function inspectArchive(
   }
 
   const rawData: ArchiveDataBundle = {
-    questions: parseJsonEntry<Question[]>(entries, 'data/questions.json', []),
-    denemeler: parseJsonEntry<Deneme[]>(entries, 'data/denemeler.json', []),
-    reviewLogs: parseJsonEntry<ReviewLog[]>(entries, 'data/reviewLogs.json', []),
-    errorLog: parseJsonEntry<ErrorLogEntry[]>(entries, 'data/errorLog.json', []),
-    books: parseJsonEntry<Book[]>(entries, 'data/books.json', []),
-    scanDocs: parseJsonEntry<ScanDoc[]>(entries, 'data/scanDocs.json', []),
-    sessions: parseJsonEntry<Session[]>(entries, 'data/sessions.json', []),
-    aiCache: parseJsonEntry<AiHintPack[]>(entries, 'data/aiCache.json', []),
+    questions: parseJsonArrayEntry<Question>(entries, 'data/questions.json', []),
+    denemeler: parseJsonArrayEntry<Deneme>(entries, 'data/denemeler.json', []),
+    reviewLogs: parseJsonArrayEntry<ReviewLog>(entries, 'data/reviewLogs.json', []),
+    errorLog: parseJsonArrayEntry<ErrorLogEntry>(entries, 'data/errorLog.json', []),
+    books: parseJsonArrayEntry<Book>(entries, 'data/books.json', []),
+    scanDocs: parseJsonArrayEntry<ScanDoc>(entries, 'data/scanDocs.json', []),
+    sessions: parseJsonArrayEntry<Session>(entries, 'data/sessions.json', []),
+    aiCache: parseJsonArrayEntry<AiHintPack>(entries, 'data/aiCache.json', []),
     miniExams: entries.has('data/miniExams.json')
-      ? parseJsonEntry<MiniExamRecord[]>(entries, 'data/miniExams.json', [])
+      ? parseJsonArrayEntry<MiniExamRecord>(entries, 'data/miniExams.json', [])
       : [],
-    settings: parseJsonEntry<Partial<Settings> | null>(entries, 'data/settings.json', null),
+    settings: parseJsonObjectEntry<Settings>(entries, 'data/settings.json'),
     customTopics: entries.has('data/customTopics.json')
-      ? parseJsonEntry<Topic[]>(entries, 'data/customTopics.json', [])
+      ? parseJsonArrayEntry<Topic>(entries, 'data/customTopics.json', [])
       : undefined,
   };
 
@@ -462,6 +562,27 @@ export async function applyArchiveImport(
     await putInBatches(targetDb, targetDb.miniExams, incomingMiniExams, step);
 
     if (parsed.data.settings) {
+      const includeArchiveKeys = parsed.manifest.includes.apiKeys === true;
+      const resolveProvider = <K extends keyof Settings['ai']['providers']>(key: K) => {
+        const def = DEFAULT_SETTINGS.ai.providers[key];
+        const imp = parsed.data.settings?.ai?.providers?.[key];
+        const loc = existingSettings?.ai?.providers?.[key];
+        if (includeArchiveKeys) {
+          return {
+            ...def,
+            ...(imp ?? {}),
+            apiKey: imp?.apiKey ?? '',
+          };
+        }
+        // Security: when archive excludes apiKeys, NEVER overwrite local baseUrl over a preserved local apiKey
+        return {
+          ...def,
+          ...(imp ?? {}),
+          apiKey: loc?.apiKey ?? '',
+          baseUrl: loc?.baseUrl ?? def.baseUrl,
+        };
+      };
+
       const mergedReplaceSettings: Settings = {
         ...DEFAULT_SETTINGS,
         ...parsed.data.settings,
@@ -474,41 +595,11 @@ export async function applyArchiveImport(
           ...DEFAULT_SETTINGS.ai,
           ...(parsed.data.settings.ai ?? {}),
           providers: {
-            gemini: {
-              ...DEFAULT_SETTINGS.ai.providers.gemini,
-              ...(parsed.data.settings.ai?.providers?.gemini ?? {}),
-              apiKey: parsed.manifest.includes.apiKeys
-                ? (parsed.data.settings.ai?.providers?.gemini?.apiKey ?? '')
-                : (existingSettings?.ai?.providers?.gemini?.apiKey ?? ''),
-            },
-            openai: {
-              ...DEFAULT_SETTINGS.ai.providers.openai,
-              ...(parsed.data.settings.ai?.providers?.openai ?? {}),
-              apiKey: parsed.manifest.includes.apiKeys
-                ? (parsed.data.settings.ai?.providers?.openai?.apiKey ?? '')
-                : (existingSettings?.ai?.providers?.openai?.apiKey ?? ''),
-            },
-            anthropic: {
-              ...DEFAULT_SETTINGS.ai.providers.anthropic,
-              ...(parsed.data.settings.ai?.providers?.anthropic ?? {}),
-              apiKey: parsed.manifest.includes.apiKeys
-                ? (parsed.data.settings.ai?.providers?.anthropic?.apiKey ?? '')
-                : (existingSettings?.ai?.providers?.anthropic?.apiKey ?? ''),
-            },
-            openrouter: {
-              ...DEFAULT_SETTINGS.ai.providers.openrouter,
-              ...(parsed.data.settings.ai?.providers?.openrouter ?? {}),
-              apiKey: parsed.manifest.includes.apiKeys
-                ? (parsed.data.settings.ai?.providers?.openrouter?.apiKey ?? '')
-                : (existingSettings?.ai?.providers?.openrouter?.apiKey ?? ''),
-            },
-            custom: {
-              ...DEFAULT_SETTINGS.ai.providers.custom,
-              ...(parsed.data.settings.ai?.providers?.custom ?? {}),
-              apiKey: parsed.manifest.includes.apiKeys
-                ? (parsed.data.settings.ai?.providers?.custom?.apiKey ?? '')
-                : (existingSettings?.ai?.providers?.custom?.apiKey ?? ''),
-            },
+            gemini: resolveProvider('gemini'),
+            openai: resolveProvider('openai'),
+            anthropic: resolveProvider('anthropic'),
+            openrouter: resolveProvider('openrouter'),
+            custom: resolveProvider('custom'),
           },
         },
       };

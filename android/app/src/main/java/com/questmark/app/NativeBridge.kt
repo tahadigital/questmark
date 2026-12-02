@@ -5,11 +5,12 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
@@ -21,13 +22,46 @@ class NativeBridge(
     private val webView: WebView,
     private val saveService: SaveService,
 ) {
+    companion object {
+        private const val TAG = "QuestmarkBridge"
+        private const val MAX_BRIDGE_PAYLOAD_CHARS = 2 * 1024 * 1024 // 2M chars (~1.5 MB raw)
+        private const val MAX_HTTP_REQUEST_BYTES = 10 * 1024 * 1024 // 10 MB
+        private const val MAX_HTTP_RESPONSE_BYTES = 8 * 1024 * 1024 // 8 MB
+        private const val MAX_HTTP_HEADERS = 40
+        private val ALLOWED_HTTP_METHODS = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")
+    }
+
     private val ioExecutor: ExecutorService = Executors.newFixedThreadPool(4)
+
+    /**
+     * Direct theme sync hook for web code (`window.QuestmarkNative?.setTheme?.(mode)`),
+     * verified on the UI thread against our trusted app origin before mutating system bars.
+     */
+    @JavascriptInterface
+    fun setTheme(mode: String) {
+        val normalized = mode.trim().lowercase()
+        if (normalized != "light" && normalized != "dark" && normalized != "system") {
+            return
+        }
+        activity.runOnUiThread {
+            if (!activity.isTrustedWebViewOrigin()) {
+                Log.w(TAG, "Blocked setTheme from untrusted origin")
+                return@runOnUiThread
+            }
+            activity.applyTheme(normalized, null)
+        }
+    }
 
     @JavascriptInterface
     fun postMessage(jsonString: String) {
+        if (jsonString.isEmpty() || jsonString.length > MAX_BRIDGE_PAYLOAD_CHARS) {
+            Log.w(TAG, "Rejected oversized or empty bridge payload (${jsonString.length} chars)")
+            return
+        }
+
         val msg = try {
             JSONObject(jsonString)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return
         }
 
@@ -35,34 +69,42 @@ class NativeBridge(
         val method = msg.optString("method", "")
         val args = msg.optJSONObject("args") ?: JSONObject()
 
-        when (method) {
-            "saveBegin" -> handleSaveBegin(id, args)
-            "saveChunk" -> handleSaveChunk(id, args)
-            "saveEnd" -> handleSaveEnd(id, args)
-            "http" -> handleHttp(id, args)
-            "haptic" -> {
-                performHaptic(args.optString("kind", "light"))
-                resolveJs(id, true, "{}")
+        // Strictly verify active WebView origin on UI thread before running ANY native method
+        activity.runOnUiThread {
+            if (!activity.isTrustedWebViewOrigin()) {
+                Log.w(TAG, "Blocked bridge method '$method' from untrusted origin")
+                return@runOnUiThread
             }
-            "setTheme" -> {
-                val mode = args.optString("mode", "light")
-                val bg = args.optString("bg", if (mode == "dark") "#111315" else "#F6F5F1")
-                activity.applyTheme(mode, bg)
-                resolveJs(id, true, "{}")
-            }
-            "openExternal" -> {
-                val url = args.optString("url", "")
-                if (url.isNotBlank()) {
-                    activity.openExternalUrl(url)
+
+            when (method) {
+                "saveBegin" -> handleSaveBegin(id, args)
+                "saveChunk" -> handleSaveChunk(id, args)
+                "saveEnd" -> handleSaveEnd(id, args)
+                "http" -> handleHttp(id, args)
+                "haptic" -> {
+                    performHaptic(args.optString("kind", "light"))
+                    resolveJs(id, true, "{}")
                 }
-                resolveJs(id, true, "{}")
-            }
-            "exitApp" -> {
-                resolveJs(id, true, "{}")
-                activity.exitApp()
-            }
-            else -> {
-                rejectJs(id, "Unknown bridge method: $method")
+                "setTheme" -> {
+                    val mode = args.optString("mode", "light").trim().lowercase()
+                    val bg = args.optString("bg", "").takeIf { it.isNotBlank() }
+                    activity.applyTheme(mode, bg)
+                    resolveJs(id, true, "{}")
+                }
+                "openExternal" -> {
+                    val url = args.optString("url", "")
+                    if (url.isNotBlank()) {
+                        activity.openExternalUrl(url)
+                    }
+                    resolveJs(id, true, "{}")
+                }
+                "exitApp" -> {
+                    resolveJs(id, true, "{}")
+                    activity.exitApp()
+                }
+                else -> {
+                    rejectJs(id, "Unknown bridge method: $method")
+                }
             }
         }
     }
@@ -127,32 +169,53 @@ class NativeBridge(
         ioExecutor.execute {
             var conn: HttpURLConnection? = null
             try {
-                val urlStr = args.optString("url", "")
-                val method = args.optString("method", "GET").uppercase()
+                val urlStr = args.optString("url", "").trim()
+                val method = args.optString("method", "GET").trim().uppercase()
                 val headersObj = args.optJSONObject("headers")
                 val body = if (args.isNull("body")) null else args.optString("body", "")
                 val timeoutMs = args.optInt("timeoutMs", 45_000).coerceIn(1_000, 120_000)
 
+                if (method !in ALLOWED_HTTP_METHODS) {
+                    rejectJs(id, "Unsupported HTTP method: $method")
+                    return@execute
+                }
+
                 val url = URL(urlStr)
+                if (!url.protocol.equals("https", ignoreCase = true) || url.host.isNullOrBlank()) {
+                    rejectJs(id, "Only HTTPS URLs are permitted")
+                    return@execute
+                }
+
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = method
                     connectTimeout = timeoutMs
                     readTimeout = timeoutMs
-                    instanceFollowRedirects = true
+                    // Prevent cross-protocol or silent redirect surprises; Java blocks HTTPS->HTTP by default
+                    instanceFollowRedirects = false
                     doInput = true
                 }
 
                 if (headersObj != null) {
                     val keys = headersObj.keys()
+                    var count = 0
                     while (keys.hasNext()) {
+                        if (++count > MAX_HTTP_HEADERS) break
                         val k = keys.next()
-                        conn.setRequestProperty(k, headersObj.optString(k, ""))
+                        val v = headersObj.optString(k, "")
+                        if (k.contains('\r') || k.contains('\n') || v.contains('\r') || v.contains('\n')) {
+                            continue
+                        }
+                        conn.setRequestProperty(k, v)
                     }
                 }
 
                 if (body != null && (method == "POST" || method == "PUT" || method == "PATCH")) {
-                    conn.doOutput = true
                     val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                    if (bytes.size > MAX_HTTP_REQUEST_BYTES) {
+                        rejectJs(id, "Request body exceeds size limit")
+                        return@execute
+                    }
+                    conn.doOutput = true
                     conn.setFixedLengthStreamingMode(bytes.size)
                     conn.outputStream.use { os ->
                         os.write(bytes)
@@ -168,7 +231,7 @@ class NativeBridge(
                 }
 
                 val text = if (stream != null) {
-                    BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
+                    readStreamBounded(stream, MAX_HTTP_RESPONSE_BYTES)
                 } else {
                     ""
                 }
@@ -182,6 +245,24 @@ class NativeBridge(
             } finally {
                 conn?.disconnect()
             }
+        }
+    }
+
+    private fun readStreamBounded(stream: InputStream, maxBytes: Int): String {
+        stream.use { input ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                if (total + n > maxBytes) {
+                    throw IllegalStateException("HTTP response exceeds maximum allowed size")
+                }
+                out.write(buf, 0, n)
+                total += n
+            }
+            return out.toString(StandardCharsets.UTF_8.name())
         }
     }
 
@@ -226,10 +307,16 @@ class NativeBridge(
     private fun resolveJs(id: String, ok: Boolean, payloadJson: String) {
         if (id.isBlank()) return
         val quotedId = JSONObject.quote(id)
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
         val quotedPayload = JSONObject.quote(payloadJson)
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
         val js = "window.__qmNative && window.__qmNative.resolve($quotedId, $ok, $quotedPayload);"
         activity.runOnUiThread {
-            webView.evaluateJavascript(js, null)
+            if (!activity.isDestroyed && activity.isTrustedWebViewOrigin()) {
+                webView.evaluateJavascript(js, null)
+            }
         }
     }
 

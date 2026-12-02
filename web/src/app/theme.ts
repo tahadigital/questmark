@@ -28,6 +28,22 @@ export function applyTheme(theme: Settings['theme'], reduceMotion: Settings['red
     // ignore storage errors
   }
   platform.setTheme(resolved, bg);
+  if (typeof window !== 'undefined') {
+    try {
+      window.QuestmarkNative?.setTheme?.(resolved);
+    } catch {
+      // ignore Android native theme bridge errors
+    }
+    try {
+      window.webkit?.messageHandlers?.questmark?.postMessage({
+        type: 'theme',
+        theme: resolved,
+        bg,
+      });
+    } catch {
+      // ignore macOS native theme bridge errors
+    }
+  }
 }
 
 export function useThemeSync(settings: Settings): void {

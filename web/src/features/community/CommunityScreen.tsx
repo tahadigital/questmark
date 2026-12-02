@@ -703,10 +703,9 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
               <Icon name="users" size={14} />
               <span>Topluluk &amp; Not Havuzu · BETA</span>
             </span>
-            <h1 className="qm-comm-hero-title">Topluluk &amp; Not Havuzu</h1>
+            <h1 className="qm-comm-hero-title">Not &amp; Soru Havuzu</h1>
             <p className="qm-comm-hero-desc">
-              Hesap açmadan blog yazısı, soru tartışması ve PDF ders notu paylaşabilirsin — bir kişi
-              paylaştığında herkes anında görür.
+              Hesap açmadan not, soru ve PDF paylaş.
             </p>
           </div>
           <div className="qm-comm-hero-actions">
@@ -748,7 +747,7 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
             <div>
               <h2 className="qm-comm-composer-title">Yeni Paylaşım Oluştur</h2>
               <p className="qm-comm-composer-sub">
-                Hesap gerekmez · Paylaşımı silme anahtarı yalnızca bu cihazda saklanır.
+                Hesap gerekmez · Silme anahtarı yalnızca bu cihazda saklanır.
               </p>
             </div>
             <IconButton
@@ -1059,7 +1058,7 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
           <EmptyState
             icon="globe"
             title="Topluluk akışına şu an ulaşılamıyor"
-            description="İnternet bağlantını kontrol edip tekrar deneyebilirsin. Yerel soru kasan ve çalışma araçların çevrimdışı çalışmaya devam eder."
+            description="Bağlantını kontrol edip tekrar dene. Yerel soru kasan çevrimdışı çalışır."
             action={
               <Button
                 variant="primary"
@@ -1083,8 +1082,8 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
             }
             description={
               hasActiveFilters
-                ? 'Arama sözcüğünü veya kategori filtresini temizleyip tüm paylaşımları görebilirsin.'
-                : 'İlk blog yazısını, soru tartışmasını veya PDF ders notunu hemen paylaşabilirsin.'
+                ? 'Aramayı veya filtreleri temizleyip tüm paylaşımları gör.'
+                : 'İlk notu, soruyu veya PDF’i paylaş.'
             }
             action={
               hasActiveFilters ? (

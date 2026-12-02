@@ -130,8 +130,15 @@ export function createWebPlatform(kind: PlatformAdapter['kind'] = 'web'): Platfo
     },
 
     async openExternal(url: string): Promise<void> {
-      if (typeof window !== 'undefined') {
-        window.open(url, '_blank', 'noopener,noreferrer');
+      if (typeof window === 'undefined') return;
+      try {
+        const parsed = new URL(url.trim());
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:' && parsed.protocol !== 'mailto:') {
+          return;
+        }
+        window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+      } catch {
+        // Ignore malformed external URLs
       }
     },
 

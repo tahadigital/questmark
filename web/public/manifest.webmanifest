@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Questmark — YKS Hata Defteri",
   "short_name": "Questmark",
-  "description": "Sorularını işaretle, eksiklerini kitaba dönüştür. %100 yerel, aboneliksiz ve reklamsız YKS (TYT/AYT/YDT) aktif tekrar, belge tarayıcı, Sokratik AI rehberi ve kişisel PDF soru kitabı atölyesi.",
+  "description": "YKS aktif tekrar, belge tarayıcı, Instants, YKS araçları ve kişisel PDF soru kitabı. %100 yerel.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./",
@@ -88,8 +88,34 @@
     {
       "name": "Kitap Atölyesi",
       "short_name": "Kitap",
-      "description": "Kişisel baskıya hazır YKS soru kitabı oluştur",
+      "description": "Kişisel PDF soru fasikülü oluştur",
       "url": "./#/books",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Instants & Oyunlar",
+      "short_name": "Instants",
+      "description": "Hızlı hatırlama ve YKS mini oyunları",
+      "url": "./#/play",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "YKS Araçları",
+      "short_name": "Araçlar",
+      "description": "Odak kronometresi, puan hesaplayıcı ve sınav kontrolü",
+      "url": "./#/tools",
       "icons": [
         {
           "src": "./icons/icon-192.png",

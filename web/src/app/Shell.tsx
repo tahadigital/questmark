@@ -409,7 +409,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             <div>
               <div className="qm-action-tile-title">Hızlı Soru Ekle</div>
               <div className="qm-action-tile-desc">
-                Fotoğraf çek veya seç, kırp ve 3 dokunuşta kaydet
+                Çek, kırp ve saniyeler içinde kaydet
               </div>
             </div>
           </button>
@@ -428,7 +428,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             <div>
               <div className="qm-action-tile-title">Belge Tara &amp; Sorulara Böl</div>
               <div className="qm-action-tile-desc">
-                Perspektif düzelt, gölge temizle, tek sayfadan çoklu soru çıkar
+                Perspektif düzelt, gölge temizle, sorulara böl
               </div>
             </div>
           </button>
@@ -447,7 +447,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             <div>
               <div className="qm-action-tile-title">PDF&apos;den Soru Kırp</div>
               <div className="qm-action-tile-desc">
-                Dijital deneme veya ÖSYM çıkmış PDF dosyasından soru seç
+                PDF deneme veya çıkmış sorudan kırp
               </div>
             </div>
           </button>
