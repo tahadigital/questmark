@@ -822,9 +822,11 @@ async function handleApiRequest(request, env, url) {
       service: 'questmark-community',
       version: '3.0.0-beta',
       canonicalUrl: CANONICAL_URL,
+      appUrl: CANONICAL_URL + '/app/',
       contact: CONTACT_EMAIL,
       dbBound: Boolean(env.DB),
       filesBound: Boolean(env.FILES),
+      assetsBound: Boolean(env.ASSETS),
       timestamp: Date.now(),
     });
   }
@@ -948,6 +950,84 @@ export function createWorkerHandler(staticAssets) {
           }
         }
 
+        // 2c. Full Questmark v3.0 Web App (/app/) & Direct Installers (/downloads/*)
+        if (pathname === '/app') {
+          return new Response(null, {
+            status: 301,
+            headers: {
+              Location: '/app/' + (url.search || ''),
+              'Cache-Control': 'public, max-age=300',
+              ...PAGE_SECURITY_HEADERS,
+            },
+          });
+        }
+
+        if (pathname.startsWith('/app/') || pathname.startsWith('/downloads/')) {
+          if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+            let assetRes = await env.ASSETS.fetch(request);
+
+            // SPA fallback for client-side routes under /app/ without a file extension
+            if (
+              pathname.startsWith('/app/') &&
+              assetRes &&
+              assetRes.status === 404 &&
+              !/\.[a-zA-Z0-9]{1,10}$/.test(pathname)
+            ) {
+              const fallbackReq = new Request(new URL('/app/index.html', url.origin), {
+                method: request.method,
+                headers: request.headers,
+              });
+              assetRes = await env.ASSETS.fetch(fallbackReq);
+            }
+
+            if (assetRes && assetRes.status !== 404) {
+              const headers = new Headers(assetRes.headers);
+              headers.set('X-Content-Type-Options', 'nosniff');
+              headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+              if (pathname === '/app/sw.js') {
+                headers.set('Cache-Control', 'no-cache');
+                headers.set('Service-Worker-Allowed', '/app/');
+              } else if (pathname === '/app/' || pathname === '/app/index.html') {
+                headers.set('Cache-Control', 'public, max-age=120');
+              } else if (pathname.startsWith('/app/assets/')) {
+                headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+              } else if (pathname.startsWith('/downloads/')) {
+                const filename = pathname.slice('/downloads/'.length);
+                if (filename.endsWith('.apk')) {
+                  headers.set('Content-Type', 'application/vnd.android.package-archive');
+                  headers.set('Content-Disposition', `attachment; filename="${toAsciiFilename(filename, 'apk')}"`);
+                  headers.set('Cache-Control', 'public, max-age=3600');
+                } else if (filename.endsWith('.dmg')) {
+                  headers.set('Content-Type', 'application/x-apple-diskimage');
+                  headers.set('Content-Disposition', `attachment; filename="${toAsciiFilename(filename, 'dmg')}"`);
+                  headers.set('Cache-Control', 'public, max-age=3600');
+                } else if (filename.endsWith('.txt')) {
+                  headers.set('Content-Type', 'text/plain; charset=utf-8');
+                  headers.set('Cache-Control', 'public, max-age=300');
+                }
+              }
+
+              return new Response(request.method === 'HEAD' ? null : assetRes.body, {
+                status: assetRes.status,
+                statusText: assetRes.statusText,
+                headers,
+              });
+            }
+          } else if (url.origin !== CANONICAL_URL) {
+            // Backup Worker (questmark.mavie.workers.dev) forwards /app/* and /downloads/*
+            // cleanly to Cloudflare Pages (https://questmark.pages.dev) where ASSETS live.
+            return new Response(null, {
+              status: 302,
+              headers: {
+                Location: CANONICAL_URL + pathname + (url.search || ''),
+                'Cache-Control': 'no-store',
+                ...PAGE_SECURITY_HEADERS,
+              },
+            });
+          }
+        }
+
         // 3. Fallback to Cloudflare Pages ASSETS binding if present (e.g. extra icons/assets)
         if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
           const assetRes = await env.ASSETS.fetch(request);
@@ -976,6 +1056,7 @@ export function createWorkerHandler(staticAssets) {
         <p>Aradığın sayfa taşınmış veya silinmiş olabilir. Ana sayfaya ya da Açık Beta Topluluk alanına dönebilirsin.</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px;">
           <a class="btn btn-primary" href="/">Ana Sayfa</a>
+          <a class="btn btn-secondary" href="/app/">Web Uygulaması</a>
           <a class="btn btn-secondary" href="/topluluk">Topluluk · Beta</a>
         </div>
       </div>

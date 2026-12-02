@@ -1,0 +1,16 @@
+# Questmark v3.0 — Cloudflare Pages Configuration
+# Primary Clean URL: https://questmark.pages.dev
+# Developer: Taha Yasin Altaş (tahayasinaltas25@gmail.com)
+
+name = "questmark"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "dist/cloudflare-site"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "questmark-community"
+database_id = "f19f9c8c-4fc8-4b6f-9eef-ffd37e127662"
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "40d160dc083e49c5b7b7c5af1c9e5c6b"

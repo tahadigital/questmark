@@ -41,8 +41,9 @@
       </a>
 
       <nav class="nav-links" aria-label="Ana menü">
-        <a href="#ozellikler">Özellikler</a>
+        <a href="/app/">Web Uygulaması</a>
         <a href="/topluluk"><span class="nav-beta-dot" aria-hidden="true"></span>Topluluk · Beta</a>
+        <a href="#ozellikler">Özellikler</a>
         <a href="#karsilastirma">Karşılaştırma</a>
         <a href="#indir">İndir</a>
         <a href="/privacy.html">Gizlilik</a>
@@ -50,14 +51,14 @@
 
       <div class="header-actions">
         <button class="theme-btn" id="themeToggle" type="button" aria-label="Tema değiştir" title="Aydınlık / Karanlık tema">◐</button>
-        <a class="btn btn-primary btn-sm" href="/topluluk">Topluluk (Beta)</a>
+        <a class="btn btn-primary btn-sm" href="/app/">Web'de Aç →</a>
       </div>
     </div>
 
     <nav class="mobile-subnav" aria-label="Mobil hızlı menü">
       <a href="/" class="active">Ana Sayfa</a>
+      <a href="/app/">Web Uygulaması</a>
       <a href="/topluluk">Topluluk · Beta</a>
-      <a href="#ozellikler">Özellikler</a>
       <a href="#indir">İndir</a>
       <a href="/privacy.html">Gizlilik</a>
     </nav>
@@ -77,7 +78,8 @@
             Sakin, aboneliksiz ve %100 cihaz içi YKS çalışma stüdyosu. FSRS + Kör Nokta tekrarları, Instagram tarzı <strong>Instants &amp; Mini Oyunlar</strong>, YKS puan/odak araçları, baskıya hazır ÖSYM PDF kitap atölyesi ve hesapsız <strong>Açık Beta Topluluk</strong> tek yerde.
           </p>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="/topluluk">Açık Beta Topluluğa Gir →</a>
+            <a class="btn btn-primary" href="/app/">Web Uygulamasını Aç →</a>
+            <a class="btn btn-secondary" href="/topluluk">Topluluk · Beta</a>
             <a class="btn btn-secondary" href="#indir">Android &amp; macOS İndir</a>
           </div>
           <div class="trust-strip">
@@ -161,6 +163,7 @@
               <div class="instants-feedback" id="instantsFeedback">
                 Tahminini seç: Otobüste veya teneffüste 30 saniyelik ÖSYM tuzak kontrolü.
               </div>
+              <a class="btn btn-secondary btn-sm" href="/app/#/play" style="width:100%;margin-top:10px;">Instants &amp; 3 Mini Oyunu Aç →</a>
             </div>
           </div>
 
@@ -191,9 +194,10 @@
                 </div>
                 <span class="chip chip-amber">165 dk Kronometre</span>
               </div>
-              <div class="stage-q-rule" style="margin-top:10px;margin-bottom:0;">
+              <div class="stage-q-rule" style="margin-top:10px;margin-bottom:10px;">
                 Uygulama içinde TYT · AYT SAY/EA/SÖZ · YDT detaylı katsayı, kırık OBP ve 165/180 dk sınav dayanıklılık kronometresi hazır.
               </div>
+              <a class="btn btn-secondary btn-sm" href="/app/#/tools" style="width:100%;">YKS Araç Stüdyosunu Aç →</a>
             </div>
           </div>
 
@@ -400,8 +404,8 @@
               </ul>
             </div>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="/topluluk">Canlı Topluluk (Web)</a>
-              <a class="btn btn-secondary" href="mailto:tahayasinaltas25@gmail.com?subject=Questmark%20Android%20Test%20Eri%C5%9Fimi">Play Kapalı Test Talep Et</a>
+              <a class="btn btn-primary" href="/downloads/Questmark-Android.apk" download="Questmark-Android.apk">Android APK İndir (3.4 MB)</a>
+              <a class="btn btn-secondary" href="/app/">Tarayıcıda Aç (PWA)</a>
             </div>
           </div>
 
@@ -420,18 +424,18 @@
               </ul>
             </div>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="mailto:tahayasinaltas25@gmail.com?subject=Questmark%20macOS%20DMG">Geliştiriciyle İletişim</a>
-              <a class="btn btn-secondary" href="/privacy.html">Gizlilik Politikası</a>
+              <a class="btn btn-primary" href="/downloads/Questmark-macOS.dmg" download="Questmark-macOS.dmg">macOS DMG İndir (3.7 MB)</a>
+              <a class="btn btn-secondary" href="/app/">Tarayıcıda Aç (PWA)</a>
             </div>
           </div>
         </div>
 
         <div class="sync-banner">
           <div>
-            <strong>Bulutsuz Taşınabilirlik (.qmark):</strong>
-            <span>Tüm soruların, ses notların, mini deneme geçmişin ve altın kuralların tek bir sıkıştırılmış <code>.qmark</code> arşivinde dışa aktarılır ve cihazlar arasında saniyeler içinde taşınır.</span>
+            <strong>Bulutsuz Taşınabilirlik (.qmark) &amp; SHA-256 Doğrulama:</strong>
+            <span>Tüm soruların, ses notların, mini deneme geçmişin ve altın kuralların tek bir sıkıştırılmış <code>.qmark</code> arşivinde dışa aktarılır ve cihazlar arasında saniyeler içinde taşınır. Paket bütünlüğü için <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a> dosyasına bakabilir, Google Play kapalı test için <a href="mailto:tahayasinaltas25@gmail.com?subject=Questmark%20Play%20Test">tahayasinaltas25@gmail.com</a> adresine yazabilirsin.</span>
           </div>
-          <a class="btn btn-secondary btn-sm" href="/privacy.html">Gizlilik Detayları →</a>
+          <a class="btn btn-secondary btn-sm" href="/app/">Uygulamayı Başlat →</a>
         </div>
       </div>
     </section>
@@ -446,6 +450,7 @@
         </div>
       </div>
       <div class="footer-links">
+        <a href="/app/">Web Uygulaması</a>
         <a href="#ozellikler">Özellikler</a>
         <a href="/topluluk">Topluluk · Beta</a>
         <a href="#karsilastirma">Karşılaştırma</a>

@@ -22,14 +22,23 @@
 
 ## Architecture & Build
 
-- `publish/landing/{index.html,topluluk.html,privacy.html,styles.css,community.js,assets/*}` — Single source of truth for the Liquid Glass site and XSS-safe Beta Community client.
+- `publish/landing/{index.html,topluluk.html,privacy.html,styles.css,community.js,assets/*}` — Single source of truth for the Liquid Glass showcase, direct download cards, and XSS-safe Beta Community client.
 - `cloudflare/schema.sql` — D1 schema for `posts` and `comments` with ordered indexes.
-- `cloudflare/worker-core.js` — Edge HTTP router, CORS-enabled REST API, magic-byte file validator (`%PDF-`, PNG, JPEG, WebP), SHA-256 delete token auth, KV rate limiting, and idempotent Turkish starter-post seeding.
-- `cloudflare/build-worker.mjs` — Compiles `worker-core.js` + `publish/landing/**` into a single self-contained ESM module at `cloudflare/worker.js` suitable for both Workers and Pages `_worker.js`.
+- `cloudflare/worker-core.js` — Edge HTTP router, CORS-enabled REST API, magic-byte file validator (`%PDF-`, PNG, JPEG, WebP), SHA-256 delete token auth, KV rate limiting, idempotent Turkish starter-post seeding, `/app/` PWA routing (with SPA fallback & `Service-Worker-Allowed`), and `/downloads/` APK/DMG attachment headers (with `302` forwarding from `questmark.mavie.workers.dev` to `questmark.pages.dev`).
+- `cloudflare/build-worker.mjs` — Compiles `worker-core.js` + `publish/landing/**` into `cloudflare/worker.js` and `cloudflare/worker-slim.js`.
+- `wrangler.toml` — Cloudflare Pages configuration binding `DB` (D1) and `FILES` (KV) to `dist/cloudflare-site`.
+- `scripts/deploy-cloudflare.sh` — Stages the complete Cloudflare Pages output into `dist/cloudflare-site/` (`/` landing + `/topluluk` + `/privacy.html` + `/app/` full v3.0 PWA + `/downloads/` Android APK, macOS DMG, and `SHA256SUMS.txt` + `_worker.js`) and deploys via `wrangler`.
 
 ```bash
-source scripts/env.sh
-node cloudflare/build-worker.mjs
+# Stage full site + /app/ PWA + /downloads/ APK & DMG locally
+bash scripts/deploy-cloudflare.sh --stage-only
+
+# Verify the staged full site with real worker handler + Playwright Chromium
+source scripts/env.sh && node scripts/verify-cloudflare-site.mjs
+
+# Publish full site (including /app/ and /downloads/) live to https://questmark.pages.dev
+source scripts/env.sh && pnpm dlx wrangler@latest login
+bash scripts/deploy-cloudflare.sh --deploy
 ```
 
 ---
