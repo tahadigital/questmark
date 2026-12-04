@@ -355,26 +355,38 @@ describe('PDF renderer + Turkish glyph verification (pdf-lib, pdfjs-dist, Popple
     expect(normalizedPdfJs).toContain('ÇÖZÜMLER VE NOTLAR');
     expect(normalizedPdfJs).toContain('CEVAP ANAHTARI');
 
-    // 4. Poppler pdftotext & pdftoppm -r 60 verification
+    // 4. Poppler pdftotext & pdftoppm -r 60 verification (portable macOS bundle or system poppler-utils)
     const popplerRoot =
       env.POPPLER ||
       '/Users/tahay/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/poppler';
-    const pdftotextBin = path.join(popplerRoot, 'poppler/bin/pdftotext');
-    const pdftoppmBin = path.join(popplerRoot, 'bin/pdftoppm');
+    const pdftotextBin =
+      [
+        path.join(popplerRoot, 'poppler/bin/pdftotext'),
+        '/usr/bin/pdftotext',
+        '/opt/homebrew/bin/pdftotext',
+        '/usr/local/bin/pdftotext',
+      ].find((p) => fs.existsSync(p)) || '';
+    const pdftoppmBin =
+      [
+        path.join(popplerRoot, 'bin/pdftoppm'),
+        path.join(popplerRoot, 'poppler/bin/pdftoppm'),
+        '/usr/bin/pdftoppm',
+        '/opt/homebrew/bin/pdftoppm',
+        '/usr/local/bin/pdftoppm',
+      ].find((p) => fs.existsSync(p)) || '';
     const popplerLib = path.join(popplerRoot, 'poppler/lib');
 
-    expect(fs.existsSync(pdftotextBin)).toBe(true);
-    expect(fs.existsSync(pdftoppmBin)).toBe(true);
+    expect(pdftotextBin.length > 0 && fs.existsSync(pdftotextBin)).toBe(true);
+    expect(pdftoppmBin.length > 0 && fs.existsSync(pdftoppmBin)).toBe(true);
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-pdf-test-'));
     try {
       const pdfPath = path.join(tmpDir, 'turkish-book.pdf');
       fs.writeFileSync(pdfPath, result.bytes);
 
-      const childEnv = {
-        ...env,
-        DYLD_FALLBACK_LIBRARY_PATH: popplerLib,
-      };
+      const childEnv = fs.existsSync(popplerLib)
+        ? { ...env, DYLD_FALLBACK_LIBRARY_PATH: popplerLib }
+        : { ...env };
 
       const popplerText = cp.execFileSync(pdftotextBin, [pdfPath, '-'], {
         encoding: 'utf8',

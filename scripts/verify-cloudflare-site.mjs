@@ -280,13 +280,28 @@ async function main() {
         assert(initialTheme === 'dark', `Expected default dark theme on /, got ${initialTheme}`);
         await assertNoHorizontalOverflow(page, 'landing-desktop-dark');
 
-        const apkHref = await page.locator('a[href="/downloads/Questmark-Android.apk"]').getAttribute('href');
-        const dmgHref = await page.locator('a[href="/downloads/Questmark-macOS.dmg"]').getAttribute('href');
-        const sumsHref = await page.locator('a[href="/downloads/SHA256SUMS.txt"]').getAttribute('href');
+        const apkHref = await page
+          .locator('a[href="https://github.com/tahadigital/questmark/releases/latest/download/Questmark-Android.apk"]')
+          .getAttribute('href');
+        const dmgHref = await page
+          .locator('a[href="https://github.com/tahadigital/questmark/releases/latest/download/Questmark-macOS.dmg"]')
+          .getAttribute('href');
+        const releasesHref = await page
+          .locator('a.release-link[href="https://github.com/tahadigital/questmark/releases/latest"]')
+          .getAttribute('href');
         const appHref = await page.locator('.hero-cta a[href="/app/"]').getAttribute('href');
-        assert(apkHref === '/downloads/Questmark-Android.apk', 'Landing missing APK download link');
-        assert(dmgHref === '/downloads/Questmark-macOS.dmg', 'Landing missing DMG download link');
-        assert(sumsHref === '/downloads/SHA256SUMS.txt', 'Landing missing SHA256SUMS link');
+        assert(
+          apkHref === 'https://github.com/tahadigital/questmark/releases/latest/download/Questmark-Android.apk',
+          'Landing missing GitHub Releases APK download link',
+        );
+        assert(
+          dmgHref === 'https://github.com/tahadigital/questmark/releases/latest/download/Questmark-macOS.dmg',
+          'Landing missing GitHub Releases DMG download link',
+        );
+        assert(
+          releasesHref === 'https://github.com/tahadigital/questmark/releases/latest',
+          'Landing missing GitHub Releases link',
+        );
         assert(appHref === '/app/', 'Landing missing hero /app/ CTA link');
 
         const bodyText = await page.locator('body').innerText();

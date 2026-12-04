@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-and-worker:
+    name: Web Typecheck, Unit Tests & Worker Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Poppler (for PDF UTF-8 & render tests)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & Unit Tests
+        working-directory: web
+        run: pnpm typecheck && pnpm test
+
+      - name: Build Web PWA
+        working-directory: web
+        run: pnpm build
+
+      - name: Build & Syntax-Check Cloudflare Workers
+        run: |
+          node cloudflare/build-worker.mjs
+          node --check cloudflare/worker.js
+          node --check cloudflare/worker-slim.js
+
+  android-check:
+    name: Android Release APK & Play AAB Check
+    needs: web-and-worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build Android APK & AAB
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          bash scripts/build-android.sh

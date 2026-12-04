@@ -64,6 +64,17 @@ bash scripts/deploy-cloudflare.sh --deploy
 
 ---
 
+## Otomatik Derleme & Yayın (GitHub Actions)
+
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Her `main` push ve PR'da `pnpm typecheck`, 29/29 birim testi (`poppler-utils` ile PDF UTF-8 doğrulaması dahil), Cloudflare Worker sözdizimi ve Android derleme kontrolünü çalıştırır.
+- **Release ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** `v*` etiketi gönderildiğinde (veya Actions sekmesinden manuel tetiklendiğinde) otomatik olarak:
+  1. `ubuntu-latest` üzerinde Web PWA + Android Release APK + Google Play AAB derler.
+  2. `macos-15` (Apple Silicon) üzerinde macOS `.app` ve `.dmg` paketler.
+  3. `SHA256SUMS.txt` üretip tüm paketleri **GitHub Releases** altında yayınlar.
+  4. Depo Secrets'ında `CLOUDFLARE_API_TOKEN` tanımlıysa tam siteyi (`/`, `/topluluk`, `/app/` PWA) otomatik olarak `https://questmark.pages.dev` adresine yayınlar.
+
+---
+
 ## Geliştirici & Lisans
 
 - **Geliştirici:** Taha Yasin Altaş (`tahayasinaltas25@gmail.com`)

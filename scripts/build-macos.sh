@@ -32,11 +32,13 @@ ICONSET_DIR="$STAGE_DIR/AppIcon.iconset"
 mkdir -p "$DIST_DIR" "$STAGE_DIR"
 rm -rf "$APP_BUNDLE" "$ICONSET_DIR"
 
-# Select a Swift-compatible macOS SDK (critical: MacOSX27.0.sdk breaks swiftc 6.3.3)
+# Select a Swift-compatible macOS SDK (critical: MacOSX27.0.sdk breaks swiftc 6.3.3; also supports Xcode on GitHub Actions)
+XCRUN_SDK="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
 SDK_PATH=""
 for cand in \
-  "$MACOS_SDK" \
+  "${MACOS_SDK:-}" \
   "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" \
+  "$XCRUN_SDK" \
   "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk" \
   /Library/Developer/CommandLineTools/SDKs/MacOSX*.sdk; do
   if [[ -n "$cand" && -d "$cand" ]]; then

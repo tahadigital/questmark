@@ -225,17 +225,26 @@ function extractPopplerText(
   const popplerRoot =
     env.POPPLER ||
     '/Users/tahay/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/poppler';
-  const pdftotextBin = path.join(popplerRoot, 'poppler/bin/pdftotext');
+  const pdftotextBin =
+    [
+      path.join(popplerRoot, 'poppler/bin/pdftotext'),
+      '/usr/bin/pdftotext',
+      '/opt/homebrew/bin/pdftotext',
+      '/usr/local/bin/pdftotext',
+    ].find((p) => fs.existsSync(p)) || '';
   const popplerLib = path.join(popplerRoot, 'poppler/lib');
-  expect(fs.existsSync(pdftotextBin)).toBe(true);
+  expect(pdftotextBin.length > 0 && fs.existsSync(pdftotextBin)).toBe(true);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-v2-pdf-'));
   try {
     const pdfPath = path.join(tmpDir, filename);
     fs.writeFileSync(pdfPath, bytes);
+    const childEnv = fs.existsSync(popplerLib)
+      ? { ...env, DYLD_FALLBACK_LIBRARY_PATH: popplerLib }
+      : { ...env };
     return cp.execFileSync(pdftotextBin, [pdfPath, '-'], {
       encoding: 'utf8',
-      env: { ...env, DYLD_FALLBACK_LIBRARY_PATH: popplerLib },
+      env: childEnv,
     });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
