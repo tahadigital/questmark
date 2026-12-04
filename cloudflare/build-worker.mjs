@@ -39,6 +39,10 @@ function readUtf8(relPath) {
   return fs.readFileSync(path.join(landingDir, relPath), 'utf8');
 }
 
+function readBase64(relPath) {
+  return fs.readFileSync(path.join(landingDir, relPath)).toString('base64');
+}
+
 // Keep publish/landing/assets/og-banner.svg synced as well
 fs.writeFileSync(path.join(landingDir, 'assets', 'og-banner.svg'), ogBannerSvg, 'utf8');
 
@@ -108,6 +112,12 @@ const staticAssets = {
     cacheControl: 'public, max-age=86400',
     encoding: 'utf8',
     body: ogBannerSvg,
+  },
+  '/assets/apple-touch-icon.png': {
+    contentType: 'image/png',
+    cacheControl: 'public, max-age=86400',
+    encoding: 'base64',
+    body: readBase64('assets/apple-touch-icon.png'),
   },
 };
 

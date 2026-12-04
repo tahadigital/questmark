@@ -72,7 +72,7 @@ else
   WEB_OUT="$QM_ROOT/web/dist"
 fi
 
-APP_VERSION="$(node -e "const p=require('$QM_ROOT/web/package.json'); console.log(p.version || '2.0.0');")"
+APP_VERSION="$(node -e 'const p=require(process.argv[1]); console.log(p.version || "2.0.0");' "$QM_ROOT/web/package.json")"
 
 echo "==> Generating macOS AppIcon.icns..."
 python3 "$QM_ROOT/scripts/generate-icons.py" --root "$QM_ROOT" --macos-only --macos-iconset "$ICONSET_DIR"

@@ -1149,6 +1149,8 @@ export function createWorkerHandler(staticAssets) {
           '/assets/logo-mark.svg': 'image/svg+xml; charset=utf-8',
           '/assets/logo-mark-dark.svg': 'image/svg+xml; charset=utf-8',
           '/assets/og-banner.svg': 'image/svg+xml; charset=utf-8',
+          '/assets/apple-touch-icon.png': 'image/png',
+          '/assets/og-banner.png': 'image/png',
         };
 
         if (mappedKey && staticAssets[mappedKey]) {
@@ -1167,14 +1169,46 @@ export function createWorkerHandler(staticAssets) {
 
         // 2b. KV-backed static site assets (used by worker-slim.js on Workers & Pages _worker.js)
         if (mappedKey && mimeByKey[mappedKey] && env && env.FILES) {
-          const kvBody = await env.FILES.get('site:' + mappedKey);
+          const mime = mimeByKey[mappedKey];
+          const isBinary = mime.startsWith('image/') && !mime.startsWith('image/svg+xml');
+          let kvBody = null;
+
+          if (isBinary) {
+            const rawBuf = await env.FILES.get('site:' + mappedKey, { type: 'arrayBuffer' });
+            if (rawBuf && rawBuf.byteLength > 0) {
+              const bytes = new Uint8Array(rawBuf);
+              const isRawPng =
+                bytes.length >= 8 &&
+                bytes[0] === 0x89 &&
+                bytes[1] === 0x50 &&
+                bytes[2] === 0x4e &&
+                bytes[3] === 0x47 &&
+                bytes[4] === 0x0d &&
+                bytes[5] === 0x0a &&
+                bytes[6] === 0x1a &&
+                bytes[7] === 0x0a;
+              if (isRawPng) {
+                kvBody = rawBuf;
+              } else {
+                const textVal = new TextDecoder().decode(bytes).replace(/\s+/g, '');
+                if (textVal.length > 16 && /^[A-Za-z0-9+/=]+$/.test(textVal)) {
+                  try {
+                    kvBody = decodeBase64ToBytes(textVal);
+                  } catch (e) {}
+                }
+              }
+            }
+          } else {
+            kvBody = await env.FILES.get('site:' + mappedKey);
+          }
+
           if (kvBody !== null) {
             const isAsset = mappedKey.startsWith('/assets/');
-            const isHtml = mimeByKey[mappedKey].startsWith('text/html');
+            const isHtml = mime.startsWith('text/html');
             return new Response(request.method === 'HEAD' ? null : kvBody, {
               status: 200,
               headers: {
-                'Content-Type': mimeByKey[mappedKey],
+                'Content-Type': mime,
                 'Cache-Control': isAsset ? 'public, max-age=86400' : 'public, max-age=180',
                 ...(isHtml ? PAGE_SECURITY_HEADERS : ASSET_SECURITY_HEADERS),
               },
@@ -1194,8 +1228,10 @@ export function createWorkerHandler(staticAssets) {
           });
         }
 
+        let checkedAssetsBinding = false;
         if (pathname.startsWith('/app/') || pathname.startsWith('/downloads/')) {
           if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+            checkedAssetsBinding = true;
             let assetRes = await env.ASSETS.fetch(request);
 
             // SPA fallback for client-side routes under /app/ without a file extension
@@ -1271,10 +1307,52 @@ export function createWorkerHandler(staticAssets) {
               },
             });
           }
+
+          // Graceful branded fallback if /app/ is requested before the PWA static assets bundle is deployed
+          if (pathname.startsWith('/app/') && !/\.[a-zA-Z0-9]{1,10}$/.test(pathname)) {
+            const appPendingHtml = `<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Web Stüdyosu Hazırlanıyor — Questmark</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <main class="prose-page">
+    <div class="container">
+      <div class="prose-card centered-404">
+        <span class="chip chip-emerald">Web Stüdyosu · v3.1</span>
+        <h1>Web uygulaması yayınlanıyor.</h1>
+        <p>Questmark v3.1 çevrimdışı Web/PWA paketi şu anda Cloudflare Pages varlık dağıtımı bekliyor. Bu sırada Android veya macOS uygulamasını indirebilir, Topluluk alanını kullanabilirsin.</p>
+        <div class="notfound-actions">
+          <a class="btn" href="/#indir">Uygulamayı İndir</a>
+          <a class="btn secondary" href="/topluluk">Topluluk (Beta)</a>
+          <a class="btn secondary" href="/">Ana Sayfa</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>`;
+            return new Response(request.method === 'HEAD' ? null : appPendingHtml, {
+              status: 503,
+              headers: {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'Retry-After': '300',
+                ...PAGE_SECURITY_HEADERS,
+              },
+            });
+          }
         }
 
         // 3. Fallback to Cloudflare Pages ASSETS binding with hardened security headers
-        if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+        if (!checkedAssetsBinding && env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
           const assetRes = await env.ASSETS.fetch(request);
           if (assetRes && assetRes.status !== 404) {
             const headers = new Headers(assetRes.headers);
@@ -1302,9 +1380,10 @@ export function createWorkerHandler(staticAssets) {
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Sayfa Bulunamadı — Questmark</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="/styles.css" />
   <script src="/theme.js"></script>
 </head>

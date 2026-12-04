@@ -32,13 +32,16 @@
         hint.textContent = 'macOS algılandı · Apple Silicon DMG, Android APK ve Web hazır · v3.1';
       } else if (detected === 'android') {
         hint.textContent = 'Android algılandı · Doğrudan APK, macOS ve Web hazır · v3.1';
+      } else if (detected === 'ios') {
+        hint.textContent = 'iOS / iPadOS algılandı · Safari ile Web / PWA olarak Ana Ekrana Ekle · v3.1';
       } else {
         hint.textContent = 'macOS, Android ve Web için hazır · Ücretsiz & Hesapsız · v3.1';
       }
     }
 
+    var recommendedCard = detected === 'ios' ? 'web' : detected;
     cards.forEach(function (card) {
-      var match = card.getAttribute('data-platform-card') === detected;
+      var match = card.getAttribute('data-platform-card') === recommendedCard;
       card.classList.toggle('is-recommended', match);
     });
   }

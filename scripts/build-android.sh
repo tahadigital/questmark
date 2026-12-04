@@ -59,13 +59,39 @@ rm -rf "$ASSETS_WWW"
 mkdir -p "$(dirname "$ASSETS_WWW")"
 cp -R "$WEB_OUT" "$ASSETS_WWW"
 
+if [[ -z "${ANDROID_SDK_ROOT:-}" || ! -d "$ANDROID_SDK_ROOT" ]]; then
+  echo "ERROR: ANDROID_SDK_ROOT is not set or does not exist." >&2
+  exit 1
+fi
+
 echo "==> Writing android/local.properties (read-only SDK reference)..."
 printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > "$ANDROID_DIR/local.properties"
+
+# Normalize empty signing env vars (e.g. unset GitHub Actions secrets exported as "")
+# so Gradle's `System.getenv(...) ?: "android"` fallback receives null instead of "".
+[[ -z "${QM_KEYSTORE_PATH:-}" ]] && unset QM_KEYSTORE_PATH
+[[ -z "${QM_KEYSTORE_PASS:-}" ]] && unset QM_KEYSTORE_PASS
+[[ -z "${QM_KEY_ALIAS:-}" ]] && unset QM_KEY_ALIAS
+[[ -z "${QM_KEY_PASS:-}" ]] && unset QM_KEY_PASS
 
 if [[ -n "${QM_KEYSTORE_PATH:-}" ]]; then
   echo "==> Release signing: custom keystore ($QM_KEYSTORE_PATH, alias=${QM_KEY_ALIAS:-unset})"
 else
-  echo "==> Release signing: local fallback (~/.android/debug.keystore)"
+  DEFAULT_DEBUG_KEYSTORE="${HOME}/.android/debug.keystore"
+  if [[ ! -f "$DEFAULT_DEBUG_KEYSTORE" ]]; then
+    echo "==> Generating fallback debug keystore at $DEFAULT_DEBUG_KEYSTORE..."
+    mkdir -p "$(dirname "$DEFAULT_DEBUG_KEYSTORE")"
+    keytool -genkeypair -noprompt \
+      -keystore "$DEFAULT_DEBUG_KEYSTORE" \
+      -storepass android \
+      -alias androiddebugkey \
+      -keypass android \
+      -keyalg RSA \
+      -keysize 2048 \
+      -validity 10000 \
+      -dname "CN=Android Debug,O=Android,C=US"
+  fi
+  echo "==> Release signing: local fallback ($DEFAULT_DEBUG_KEYSTORE)"
 fi
 
 echo "==> Building Android Debug APK, Release APK (R8), and Google Play AAB via Gradle..."
@@ -83,10 +109,19 @@ cp "$RELEASE_APK" "$DIST_DIR/Questmark-Android.apk"
 cp "$RELEASE_AAB" "$DIST_DIR/Questmark-Android.aab"
 
 echo "==> Verifying APK manifests via apkanalyzer..."
-DEBUG_APP_ID="$(apkanalyzer manifest application-id "$DIST_DIR/Questmark-Android-debug.apk")"
-RELEASE_APP_ID="$(apkanalyzer manifest application-id "$DIST_DIR/Questmark-Android.apk")"
-RELEASE_VER_NAME="$(apkanalyzer manifest version-name "$DIST_DIR/Questmark-Android.apk")"
-RELEASE_VER_CODE="$(apkanalyzer manifest version-code "$DIST_DIR/Questmark-Android.apk")"
+APKANALYZER="$(command -v apkanalyzer || true)"
+if [[ -z "$APKANALYZER" && -d "$ANDROID_SDK_ROOT/cmdline-tools" ]]; then
+  APKANALYZER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name apkanalyzer 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+if [[ -z "$APKANALYZER" || ! -x "$APKANALYZER" ]]; then
+  echo "ERROR: apkanalyzer not found in PATH or $ANDROID_SDK_ROOT/cmdline-tools." >&2
+  exit 1
+fi
+
+DEBUG_APP_ID="$("$APKANALYZER" manifest application-id "$DIST_DIR/Questmark-Android-debug.apk")"
+RELEASE_APP_ID="$("$APKANALYZER" manifest application-id "$DIST_DIR/Questmark-Android.apk")"
+RELEASE_VER_NAME="$("$APKANALYZER" manifest version-name "$DIST_DIR/Questmark-Android.apk")"
+RELEASE_VER_CODE="$("$APKANALYZER" manifest version-code "$DIST_DIR/Questmark-Android.apk")"
 
 echo "  Debug APK:   $DIST_DIR/Questmark-Android-debug.apk ($(du -h "$DIST_DIR/Questmark-Android-debug.apk" | awk '{print $1}')) [applicationId=$DEBUG_APP_ID]"
 echo "  Release APK: $DIST_DIR/Questmark-Android.apk ($(du -h "$DIST_DIR/Questmark-Android.apk" | awk '{print $1}')) [applicationId=$RELEASE_APP_ID, v${RELEASE_VER_NAME} (${RELEASE_VER_CODE})]"
@@ -97,7 +132,7 @@ if [[ "$DEBUG_APP_ID" != "com.questmark.app" ]] || [[ "$RELEASE_APP_ID" != "com.
   exit 1
 fi
 
-RELEASE_MANIFEST="$(apkanalyzer manifest print "$DIST_DIR/Questmark-Android.apk")"
+RELEASE_MANIFEST="$("$APKANALYZER" manifest print "$DIST_DIR/Questmark-Android.apk")"
 if ! printf '%s\n' "$RELEASE_MANIFEST" | grep -q 'android:usesCleartextTraffic="false"'; then
   echo "ERROR: Release manifest missing android:usesCleartextTraffic=\"false\"!" >&2
   exit 1
@@ -118,7 +153,8 @@ fi
 APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
 if [[ -n "$APKSIGNER" && -x "$APKSIGNER" ]]; then
   echo "==> Verifying APK signatures via apksigner..."
-  "$APKSIGNER" verify --print-certs "$DIST_DIR/Questmark-Android.apk" | head -n 6
+  APKSIGNER_CERTS="$("$APKSIGNER" verify --print-certs "$DIST_DIR/Questmark-Android.apk")"
+  printf '%s\n' "$APKSIGNER_CERTS" | head -n 6 || true
   "$APKSIGNER" verify "$DIST_DIR/Questmark-Android-debug.apk"
 fi
 

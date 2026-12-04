@@ -15,16 +15,16 @@ jobs:
     name: Web Typecheck, Unit Tests & Worker Bundle
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Poppler (for PDF UTF-8 & render tests)
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -48,32 +48,35 @@ jobs:
           node --check cloudflare/worker.js
           node --check cloudflare/worker-slim.js
 
+      - name: Shell Script Syntax Check
+        run: bash -n scripts/*.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-web-dist
+          path: web/dist
+          retention-days: 1
+
   android-check:
     name: Android Release APK & Play AAB Check
     needs: web-and-worker
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: actions/download-artifact@v8
         with:
-          version: 10
+          name: ci-web-dist
+          path: web/dist
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-java@v6
         with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: zulu
+          distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
       - name: Build Android APK & AAB
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
-          bash scripts/build-android.sh
+        run: bash scripts/build-android.sh --prebuilt "$GITHUB_WORKSPACE/web/dist"

@@ -86,7 +86,11 @@ fi
 if [[ ${#DOWNLOAD_FILES[@]} -gt 0 ]]; then
   (
     cd "$SITE_DIR/downloads"
-    shasum -a 256 "${DOWNLOAD_FILES[@]}" > SHA256SUMS.txt
+    if command -v sha256sum >/dev/null 2>&1; then
+      sha256sum "${DOWNLOAD_FILES[@]}" > SHA256SUMS.txt
+    else
+      shasum -a 256 "${DOWNLOAD_FILES[@]}" > SHA256SUMS.txt
+    fi
   )
 fi
 

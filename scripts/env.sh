@@ -35,7 +35,20 @@ fi
 if [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then
   export ANDROID_HOME="$ANDROID_SDK_ROOT"
   export ANDROID_EMULATOR="$ANDROID_SDK_ROOT/emulator/emulator"
-  export PATH="$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+  if [[ -d "$ANDROID_SDK_ROOT/platform-tools" ]] && ! command -v adb >/dev/null 2>&1; then
+    export PATH="$ANDROID_SDK_ROOT/platform-tools:$PATH"
+  fi
+  if ! command -v apkanalyzer >/dev/null 2>&1; then
+    if [[ -d "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" ]]; then
+      export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+    elif [[ -d "$ANDROID_SDK_ROOT/cmdline-tools" ]]; then
+      QM_CMDLINE_BIN="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name apkanalyzer 2>/dev/null | sort -V | tail -n 1 || true)"
+      if [[ -n "$QM_CMDLINE_BIN" ]]; then
+        export PATH="$(dirname "$QM_CMDLINE_BIN"):$PATH"
+      fi
+      unset QM_CMDLINE_BIN
+    fi
+  fi
 fi
 
 if [[ -z "${MACOS_SDK:-}" && -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" ]]; then

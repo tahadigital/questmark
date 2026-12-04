@@ -22,16 +22,16 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Poppler
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -39,12 +39,14 @@ jobs:
 
       - name: Resolve Release Tag & Version
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           PKG_VER="$(node -e "console.log(require('./web/package.json').version)")"
           if [[ "${{ github.event_name }}" == "push" ]]; then
             TAG="${GITHUB_REF_NAME}"
-          elif [[ -n "${{ inputs.tag }}" ]]; then
-            TAG="${{ inputs.tag }}"
+          elif [[ -n "$INPUT_TAG" ]]; then
+            TAG="$INPUT_TAG"
           else
             TAG="v${PKG_VER}"
           fi
@@ -59,7 +61,7 @@ jobs:
           pnpm test
           pnpm build
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: web/dist
@@ -70,26 +72,28 @@ jobs:
     needs: web
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: web-dist
           path: web/dist
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
-          distribution: zulu
+          distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
       - name: Decode Optional Play Signing Keystore
         env:
           QM_KEYSTORE_BASE64: ${{ secrets.QM_KEYSTORE_BASE64 }}
         run: |
           if [[ -n "$QM_KEYSTORE_BASE64" ]]; then
-            echo "$QM_KEYSTORE_BASE64" | base64 --decode > /tmp/questmark-upload.jks
+            printf '%s' "$QM_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > /tmp/questmark-upload.jks
             echo "QM_KEYSTORE_PATH=/tmp/questmark-upload.jks" >> "$GITHUB_ENV"
           fi
 
@@ -98,12 +102,9 @@ jobs:
           QM_KEYSTORE_PASS: ${{ secrets.QM_KEYSTORE_PASS }}
           QM_KEY_ALIAS: ${{ secrets.QM_KEY_ALIAS }}
           QM_KEY_PASS: ${{ secrets.QM_KEY_PASS }}
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
-          bash scripts/build-android.sh --prebuilt "$GITHUB_WORKSPACE/web/dist"
+        run: bash scripts/build-android.sh --prebuilt "$GITHUB_WORKSPACE/web/dist"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-artifacts
           path: |
@@ -117,26 +118,30 @@ jobs:
     needs: web
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: web-dist
           path: web/dist
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - name: Ensure Pillow for macOS Iconset Generation
-        run: python3 -c "import PIL" 2>/dev/null || python3 -m pip install --break-system-packages pillow
+      - name: Ensure Pillow & SVG Rasterizer for macOS Iconset
+        run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --break-system-packages pillow || python3 -m pip install --user pillow
+          if [[ ! -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]] && ! command -v rsvg-convert >/dev/null 2>&1 && ! command -v resvg >/dev/null 2>&1; then
+            brew install librsvg
+          fi
 
       - name: Build macOS .app & .dmg
         run: |
           bash scripts/build-macos.sh --prebuilt "$GITHUB_WORKSPACE/web/dist"
           bash scripts/build-macos-dmg.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-artifacts
           path: dist/Questmark-macOS.dmg
@@ -147,14 +152,14 @@ jobs:
     needs: [web, android, macos]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: android-artifacts
           path: release-assets
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: macos-artifacts
           path: release-assets
@@ -166,12 +171,15 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Create / Update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.web.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Questmark ${{ needs.web.outputs.tag }}
           draft: false
           prerelease: false
+          make_latest: "true"
+          fail_on_unmatched_files: true
           body: |
             ## Questmark ${{ needs.web.outputs.tag }}
 
@@ -197,36 +205,53 @@ jobs:
   deploy-cloudflare-pages:
     name: Deploy Full Site & /app/ PWA to Cloudflare Pages
     needs: [web, android, macos]
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check Cloudflare Deploy Secret
+        id: cf-check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -n "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN secret is not configured — skipping Cloudflare Pages deployment."
+          fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+        if: steps.cf-check.outputs.enabled == 'true'
+
+      - uses: actions/download-artifact@v8
+        if: steps.cf-check.outputs.enabled == 'true'
         with:
           name: web-dist
           path: web/dist
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
+        if: steps.cf-check.outputs.enabled == 'true'
         with:
           name: android-artifacts
           path: dist
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
+        if: steps.cf-check.outputs.enabled == 'true'
         with:
           name: macos-artifacts
           path: dist
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
+        if: steps.cf-check.outputs.enabled == 'true'
         with:
           node-version: 22
 
       - name: Stage Full Cloudflare Pages Bundle
+        if: steps.cf-check.outputs.enabled == 'true'
         run: bash scripts/deploy-cloudflare.sh --stage-only
 
       - name: Deploy to Cloudflare Pages (questmark.pages.dev)
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: de3f76b7ac483ee34d75f5390142ea95
-          command: pages deploy dist/cloudflare-site --project-name=questmark --branch=main
+        if: steps.cf-check.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'de3f76b7ac483ee34d75f5390142ea95' }}
+        run: npx --yes wrangler@latest pages deploy dist/cloudflare-site --project-name=questmark --branch=main

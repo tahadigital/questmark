@@ -62,13 +62,26 @@ cp -R "$APP_BUNDLE" "$STAGE_DIR/Questmark.app"
 ln -s /Applications "$STAGE_DIR/Applications"
 
 echo "==> Creating compressed DMG at $DMG_PATH..."
-hdiutil create \
-  -volname "Questmark" \
-  -srcfolder "$STAGE_DIR" \
-  -ov \
-  -format UDZO \
-  -imagekey zlib-level=9 \
-  "$DMG_PATH"
+DMG_CREATED=0
+for attempt in 1 2 3; do
+  rm -f "$DMG_PATH"
+  if hdiutil create \
+    -volname "Questmark" \
+    -srcfolder "$STAGE_DIR" \
+    -ov \
+    -format UDZO \
+    -imagekey zlib-level=9 \
+    "$DMG_PATH"; then
+    DMG_CREATED=1
+    break
+  fi
+  echo "WARN: hdiutil create attempt $attempt failed (transient Resource busy on macOS VM?); retrying in 3s..." >&2
+  sleep 3
+done
+if [[ "$DMG_CREATED" -ne 1 ]]; then
+  echo "ERROR: hdiutil create failed after 3 attempts." >&2
+  exit 1
+fi
 
 rm -rf "$STAGE_DIR"
 
