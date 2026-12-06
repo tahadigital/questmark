@@ -15,7 +15,16 @@ export const DATA_FILES = [
   'data/aiCache.json',
 ] as const;
 
-export const OPTIONAL_DATA_FILES = ['data/customTopics.json', 'data/miniExams.json'] as const;
+export const OPTIONAL_DATA_FILES = [
+  'data/customTopics.json',
+  'data/miniExams.json',
+  'data/topicProgress.json',
+  'data/studyPlans.json',
+  'data/studyPlanLogs.json',
+  'data/studyStopwatchLogs.json',
+  'data/dailyActivity.json',
+  'data/streakState.json',
+] as const;
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',

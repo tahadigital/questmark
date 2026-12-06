@@ -28,6 +28,8 @@ class NativeBridge(
         private const val MAX_HTTP_REQUEST_BYTES = 10 * 1024 * 1024 // 10 MB
         private const val MAX_HTTP_RESPONSE_BYTES = 8 * 1024 * 1024 // 8 MB
         private const val MAX_HTTP_HEADERS = 40
+        private const val MAX_NOTIFICATION_TITLE_CHARS = 120
+        private const val MAX_NOTIFICATION_BODY_CHARS = 320
         private val ALLOWED_HTTP_METHODS = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")
     }
 
@@ -102,6 +104,9 @@ class NativeBridge(
                     resolveJs(id, true, "{}")
                     activity.exitApp()
                 }
+                "requestNotificationPermission" -> handleRequestNotificationPermission(id)
+                "scheduleStreakReminder" -> handleScheduleStreakReminder(id, args)
+                "cancelStreakReminder" -> handleCancelStreakReminder(id)
                 else -> {
                     rejectJs(id, "Unknown bridge method: $method")
                 }
@@ -302,6 +307,53 @@ class NativeBridge(
         } catch (_: Exception) {
             // Ignore vibration failures on devices/emulators without vibrator
         }
+    }
+
+    private fun handleRequestNotificationPermission(id: String) {
+        activity.requestNotificationPermission { status ->
+            val out = JSONObject()
+                .put("status", status)
+                .put("granted", status == "granted")
+            resolveJs(id, true, out.toString())
+        }
+    }
+
+    private fun handleScheduleStreakReminder(id: String, args: JSONObject) {
+        val rawHour = args.optInt("hour", -1)
+        val rawMinute = args.optInt("minute", -1)
+        if (rawHour !in 0..23 || rawMinute !in 0..59) {
+            rejectJs(id, "Invalid reminder time (expected hour 0..23 and minute 0..59)")
+            return
+        }
+        val title = sanitizeNotificationText(
+            if (args.isNull("title")) "" else args.optString("title", ""),
+            MAX_NOTIFICATION_TITLE_CHARS,
+        )
+        val body = sanitizeNotificationText(
+            if (args.isNull("body")) "" else args.optString("body", ""),
+            MAX_NOTIFICATION_BODY_CHARS,
+        )
+        val scheduled = StreakReminderScheduler.schedule(
+            context = activity.applicationContext,
+            hour = rawHour,
+            minute = rawMinute,
+            title = title,
+            body = body,
+        )
+        resolveJs(id, true, JSONObject().put("ok", scheduled).toString())
+    }
+
+    private fun handleCancelStreakReminder(id: String) {
+        StreakReminderScheduler.cancel(activity.applicationContext)
+        resolveJs(id, true, JSONObject().put("ok", true).toString())
+    }
+
+    private fun sanitizeNotificationText(raw: String, maxChars: Int): String {
+        val cleaned = raw
+            .replace(Regex("[\\p{Cntrl}&&[^\\t\\n\\r]]"), "")
+            .replace(Regex("[\\r\\n]+"), " ")
+            .trim()
+        return if (cleaned.length > maxChars) cleaned.substring(0, maxChars).trimEnd() else cleaned
     }
 
     private fun resolveJs(id: String, ok: Boolean, payloadJson: String) {

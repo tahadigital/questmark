@@ -2,8 +2,9 @@ import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { db, SCHEMA_VERSION, type QuestmarkDB } from '../core/db/db';
 import { newId } from '../core/ids';
 import { platform } from '../core/platform';
-import { DEFAULT_SETTINGS } from '../core/settings';
-import type { QmarkManifest, Settings, StoredBlob, Topic } from '../core/types';
+import { DEFAULT_SETTINGS, DEFAULT_STREAK_REMINDERS } from '../core/settings';
+import { normalizeStreakState, STREAK_STATE_KV_KEY } from '../core/streak';
+import type { QmarkManifest, Settings, StoredBlob, StreakState, Topic } from '../core/types';
 import { blobArchivePath, sha256Bytes } from './manifest';
 import {
   APP_VERSION,
@@ -44,11 +45,13 @@ async function readSettingsFromDb(targetDb: QuestmarkDB): Promise<{
   settings: Settings;
   deviceId: string;
   customTopics: Topic[];
+  streakState: StreakState | null;
 }> {
-  const [settingsEntry, deviceEntry, topicsEntry] = await Promise.all([
+  const [settingsEntry, deviceEntry, topicsEntry, streakEntry] = await Promise.all([
     targetDb.kv.get('settings'),
     targetDb.kv.get('deviceId'),
     targetDb.kv.get('customTopics'),
+    targetDb.kv.get(STREAK_STATE_KV_KEY),
   ]);
 
   const rawSettings = (settingsEntry?.value as Partial<Settings> | undefined) ?? {};
@@ -58,6 +61,10 @@ async function readSettingsFromDb(targetDb: QuestmarkDB): Promise<{
     pressureSecondsPerQuestion: {
       ...DEFAULT_SETTINGS.pressureSecondsPerQuestion,
       ...(rawSettings.pressureSecondsPerQuestion ?? {}),
+    },
+    streakReminders: {
+      ...DEFAULT_STREAK_REMINDERS,
+      ...(rawSettings.streakReminders ?? {}),
     },
     ai: {
       ...DEFAULT_SETTINGS.ai,
@@ -85,7 +92,11 @@ async function readSettingsFromDb(targetDb: QuestmarkDB): Promise<{
   }
 
   const customTopics = Array.isArray(topicsEntry?.value) ? (topicsEntry.value as Topic[]) : [];
-  return { settings, deviceId, customTopics };
+  const streakState =
+    streakEntry?.value && typeof streakEntry.value === 'object'
+      ? normalizeStreakState(streakEntry.value as Partial<StreakState>)
+      : null;
+  return { settings, deviceId, customTopics, streakState };
 }
 
 export function formatBackupFilename(now: number = Date.now(), suffix = ''): string {
@@ -136,6 +147,11 @@ export async function exportArchive(
     sessions,
     aiCache,
     miniExams,
+    topicProgress,
+    studyPlans,
+    studyPlanLogs,
+    studyStopwatchLogs,
+    dailyActivity,
     allBlobs,
     kvMeta,
   ] = await Promise.all([
@@ -148,6 +164,11 @@ export async function exportArchive(
     includeSecondaryTables ? targetDb.sessions.toArray() : Promise.resolve([]),
     includeAiCache ? targetDb.aiCache.toArray() : Promise.resolve([]),
     includeMiniExams ? targetDb.miniExams.toArray() : Promise.resolve([]),
+    includeSecondaryTables ? targetDb.topicProgress.toArray() : Promise.resolve([]),
+    includeSecondaryTables ? targetDb.studyPlans.toArray() : Promise.resolve([]),
+    includeSecondaryTables ? targetDb.studyPlanLogs.toArray() : Promise.resolve([]),
+    includeSecondaryTables ? targetDb.studyStopwatchLogs.toArray() : Promise.resolve([]),
+    includeSecondaryTables ? targetDb.dailyActivity.toArray() : Promise.resolve([]),
     targetDb.blobs.toArray(),
     readSettingsFromDb(targetDb),
   ]);
@@ -187,6 +208,40 @@ export async function exportArchive(
     jsonPayloads.push({
       path: 'data/miniExams.json',
       bytes: textEncoder.encode(JSON.stringify(miniExams)),
+    });
+  }
+
+  const includeStreakState = includeSecondaryTables && kvMeta.streakState !== null;
+
+  if (includeSecondaryTables) {
+    jsonPayloads.push(
+      {
+        path: 'data/topicProgress.json',
+        bytes: textEncoder.encode(JSON.stringify(topicProgress)),
+      },
+      {
+        path: 'data/studyPlans.json',
+        bytes: textEncoder.encode(JSON.stringify(studyPlans)),
+      },
+      {
+        path: 'data/studyPlanLogs.json',
+        bytes: textEncoder.encode(JSON.stringify(studyPlanLogs)),
+      },
+      {
+        path: 'data/studyStopwatchLogs.json',
+        bytes: textEncoder.encode(JSON.stringify(studyStopwatchLogs)),
+      },
+      {
+        path: 'data/dailyActivity.json',
+        bytes: textEncoder.encode(JSON.stringify(dailyActivity)),
+      },
+    );
+  }
+
+  if (includeStreakState) {
+    jsonPayloads.push({
+      path: 'data/streakState.json',
+      bytes: textEncoder.encode(JSON.stringify(kvMeta.streakState)),
     });
   }
 
@@ -232,6 +287,11 @@ export async function exportArchive(
       sessions: sessions.length,
       aiCache: aiCache.length,
       miniExams: miniExams.length,
+      topicProgress: topicProgress.length,
+      studyPlans: studyPlans.length,
+      studyPlanLogs: studyPlanLogs.length,
+      studyStopwatchLogs: studyStopwatchLogs.length,
+      dailyActivity: dailyActivity.length,
       blobs: manifestBlobs.length,
     },
     blobs: manifestBlobs,
@@ -243,6 +303,8 @@ export async function exportArchive(
       apiKeys: includeApiKeys,
       audioNotes: includeAudioNotes,
       miniExams: includeMiniExams,
+      v4StudyData: includeSecondaryTables,
+      streakState: includeStreakState,
     },
     checksums,
   };

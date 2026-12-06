@@ -1,8 +1,10 @@
 package com.questmark.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -25,7 +27,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -65,6 +70,8 @@ class MainActivity : AppCompatActivity() {
             "#/capture",
             "#/play",
             "#/tools",
+            "#/curriculum",
+            "#/planner",
             "#/vault",
             "#/books",
             "#/scanner",
@@ -121,6 +128,8 @@ class MainActivity : AppCompatActivity() {
 
     private val shareExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val pendingSharePayloads = mutableListOf<String>()
+    private val pendingNotificationCallbacks = mutableListOf<(String) -> Unit>()
+    private var notificationRequestInFlight = false
     private var pendingRoute: String? = null
     private var isPageLoaded = false
     private var isTrustedOriginLoaded = false
@@ -129,6 +138,20 @@ class MainActivity : AppCompatActivity() {
     private var currentBgColor: Int = LIGHT_BG
     private var currentThemeMode: String = "system"
     private var lastBackPressedAtMs: Long = 0L
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationRequestInFlight = false
+        val status = if (granted && NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            "granted"
+        } else {
+            "denied"
+        }
+        val callbacks = pendingNotificationCallbacks.toList()
+        pendingNotificationCallbacks.clear()
+        callbacks.forEach { it(status) }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -828,6 +851,42 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (_: Exception) {
                 // Ignore if no external handler installed
+            }
+        }
+    }
+
+    fun requestNotificationPermission(callback: (String) -> Unit) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                callback("denied")
+                return@runOnUiThread
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+                callback(if (enabled) "granted" else "denied")
+                return@runOnUiThread
+            }
+            val alreadyGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (alreadyGranted) {
+                val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+                callback(if (enabled) "granted" else "denied")
+                return@runOnUiThread
+            }
+            pendingNotificationCallbacks.add(callback)
+            if (!notificationRequestInFlight) {
+                notificationRequestInFlight = true
+                try {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to request POST_NOTIFICATIONS permission", e)
+                    notificationRequestInFlight = false
+                    val callbacks = pendingNotificationCallbacks.toList()
+                    pendingNotificationCallbacks.clear()
+                    callbacks.forEach { it("denied") }
+                }
             }
         }
     }

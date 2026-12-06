@@ -263,6 +263,8 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
         reviewMenu.addItem(makeItem("Tekrar Ekranı", action: #selector(menuStartReview), key: "1"))
         reviewMenu.addItem(makeItem("Soru Kasası", action: #selector(menuOpenVault), key: "2"))
         reviewMenu.addItem(makeItem("Kitap Atölyesi", action: #selector(menuOpenBooks), key: "3"))
+        reviewMenu.addItem(makeItem("Konular & Testler", action: #selector(menuCurriculumTracker), key: "4"))
+        reviewMenu.addItem(makeItem("Program & Kronometre", action: #selector(menuStudyPlanner), key: "5"))
         reviewMenu.addItem(NSMenuItem.separator())
         reviewMenu.addItem(makeItem("ÖSYM Mini Deneme", action: #selector(menuMiniExam), key: "d", mods: [.command, .shift]))
         reviewMenu.addItem(makeItem("Altın Kurallar", action: #selector(menuGoldenRules), key: "k", mods: [.command, .shift]))
@@ -349,6 +351,8 @@ final class QuestmarkAppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate,
     @objc private func menuStartReview() { navigateHash("#/review") }
     @objc private func menuOpenVault() { navigateHash("#/vault") }
     @objc private func menuOpenBooks() { navigateHash("#/books") }
+    @objc private func menuCurriculumTracker() { navigateHash("#/curriculum") }
+    @objc private func menuStudyPlanner() { navigateHash("#/planner") }
     @objc private func menuMiniExam() { navigateHash("#/review/exam") }
     @objc private func menuGoldenRules() { navigateHash("#/vault/rules") }
     @objc private func menuCurriculumMap() { navigateHash("#/vault/map") }

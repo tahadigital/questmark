@@ -3,6 +3,8 @@ import type { GameMode, MiniExamType } from '../core/types';
 import { BookStudioScreen } from '../features/books';
 import { CaptureScreen } from '../features/capture';
 import { CommunityScreen } from '../features/community/CommunityScreen';
+import { CurriculumTrackerScreen } from '../features/curriculum';
+import { PlannerScreen, type PlannerTab } from '../features/planner';
 import { PlayArcadeScreen } from '../features/play/PlayArcadeScreen';
 import { ReviewSession, ReviewSetupScreen } from '../features/review';
 import { MiniExamScreen } from '../features/review/MiniExamScreen';
@@ -51,6 +53,22 @@ function parseCommunityCategory(raw: string | null): CommunityCategory | undefin
   return undefined;
 }
 
+function parseCurriculumStage(
+  raw: string | null,
+): 'tyt' | '11' | '12' | 'ydt' | 'missing' | undefined {
+  if (raw === 'tyt' || raw === '11' || raw === '12' || raw === 'ydt' || raw === 'missing') {
+    return raw;
+  }
+  return undefined;
+}
+
+function parsePlannerTab(raw: string | null): PlannerTab | undefined {
+  if (raw === 'schedule' || raw === 'stopwatch') {
+    return raw;
+  }
+  return undefined;
+}
+
 export function RouteView({ route }: { route: RouteState }) {
   const { path, query } = route;
 
@@ -88,6 +106,22 @@ export function RouteView({ route }: { route: RouteState }) {
   const scanParams = matchRoute('/scan/:docId', path) ?? matchRoute('/scanner/:docId', path);
   if (scanParams) {
     return <ScannerScreen docId={scanParams.docId} />;
+  }
+  if (path === '/curriculum') {
+    return (
+      <CurriculumTrackerScreen
+        initialStage={parseCurriculumStage(query.get('stage'))}
+        initialSubjectId={query.get('subject') ?? undefined}
+      />
+    );
+  }
+  if (path === '/planner') {
+    return (
+      <PlannerScreen
+        initialTab={parsePlannerTab(query.get('tab'))}
+        initialSubjectId={query.get('subject') ?? undefined}
+      />
+    );
   }
   if (path === '/vault') {
     const view = query.get('view') === 'list' ? 'list' : 'grid';

@@ -1,6 +1,6 @@
 // ============================================================================
-// Questmark Frozen Code Contracts v3.0 (ARCHITECTURE.md §4 + V3_PLAN.md)
-// Changes only via @v3-core / @architect.
+// Questmark Frozen Code Contracts v4.0 (ARCHITECTURE.md §4 + V4_PLAN)
+// Changes only via @v4-core / @architect.
 // ============================================================================
 
 // ===== Enums (string unions; Turkish labels live in core/taxonomy/labels.ts) =====
@@ -274,6 +274,140 @@ export type NewFocusSessionInput = Omit<FocusSessionRecord, 'id' | 'completedAt'
   completedAt?: number;
 };
 
+// ===== v4.0 YKS Year, Dual Curriculum (Maarif / Klasik), Streak, Planner & Stopwatch =====
+export type YksYear = 2027 | 2028 | 2029;
+export type YksField = 'SAY' | 'EA' | 'SOZ' | 'DIL';
+export type GradeLevel = '10' | '11' | '12' | 'mezun';
+export type CurriculumSystem = 'klasik' | 'maarif';
+export type CurriculumOverride = 'auto' | CurriculumSystem;
+export type TopicStatus = 'eksik' | 'calisiliyor' | 'tamamlandi' | 'tekrar_gerekli';
+export type StreakActivityKind =
+  | 'review'
+  | 'mini_exam'
+  | 'topic_quiz'
+  | 'game'
+  | 'stopwatch'
+  | 'focus'
+  | 'plan_block';
+
+export interface StreakReminderSettings {
+  enabled: boolean;
+  permissionAsked: boolean;
+  reminderTime: string; // 'HH:MM' local time, default '19:30'
+  motivationalTone: 'calm' | 'energetic';
+  lastNotifiedDate?: string | null;
+}
+
+export interface DailyActivityRecord {
+  date: string; // YYYY-MM-DD PK
+  activities: StreakActivityKind[];
+  count: number;
+  totalStudySec: number;
+  shieldUsed?: boolean;
+  firstActivityAt: number;
+  updatedAt: number;
+}
+
+export interface StreakState {
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: string | null;
+  lastCelebratedDate: string | null;
+  unlockedMilestones: number[];
+  shieldWeekKey: string | null;
+  shieldUsedThisWeek: boolean;
+  shieldUsedDates: string[];
+  totalActiveDays: number;
+}
+
+export interface StreakBadgeTier {
+  milestone: number;
+  id: string;
+  title: string;
+  subtitle: string;
+  gradientFrom: string;
+  gradientTo: string;
+  accent: string;
+  iconKey: 'spark' | 'bronze' | 'silver' | 'gold' | 'emerald' | 'sapphire' | 'diamond';
+}
+
+export interface StreakUpgradeEvent {
+  prevStreak: number;
+  nextStreak: number;
+  isFirstActivityToday: boolean;
+  crossedMilestone: StreakBadgeTier | null;
+  prevTier: StreakBadgeTier;
+  nextTier: StreakBadgeTier;
+  shieldSavedStreak: boolean;
+  activityKind: StreakActivityKind;
+  date: string;
+}
+
+export interface TopicProgressRecord {
+  id: string; // `${system}:${topicId}`
+  system: CurriculumSystem;
+  subjectId: string;
+  topicId: string;
+  status: TopicStatus;
+  easyBestPct: number | null;
+  hardBestPct: number | null;
+  quizAttempts: number;
+  notes?: string;
+  updatedAt: number;
+}
+
+export interface StudyPlanBlock {
+  id: string;
+  dayOfWeek: number; // 0=Pzt..6=Paz, -1=Her Gün
+  startTime: string; // '17:00'
+  durationMin: number;
+  subjectId: string;
+  topicId?: string | null;
+  title: string;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+export type NewStudyPlanBlockInput = Omit<
+  StudyPlanBlock,
+  'id' | 'active' | 'createdAt' | 'updatedAt' | 'deletedAt'
+> & {
+  id?: string;
+  active?: boolean;
+  createdAt?: number;
+  updatedAt?: number;
+  deletedAt?: number | null;
+};
+
+export interface StudyPlanLog {
+  id: string; // `${date}:${blockId}`
+  date: string; // YYYY-MM-DD
+  blockId: string;
+  status: 'done' | 'skipped';
+  completedAt: number;
+  actualMin?: number;
+}
+
+export interface StudyStopwatchLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  subjectId: string;
+  topicId?: string | null;
+  label?: string;
+  durationSec: number;
+  startedAt: number;
+  endedAt: number;
+  countedForStreak: boolean;
+}
+
+export type NewStudyStopwatchLogInput = Omit<StudyStopwatchLog, 'id' | 'date' | 'countedForStreak'> & {
+  id?: string;
+  date?: string;
+  countedForStreak?: boolean;
+};
+
 // ===== Filtering (shared by Review setup, Vault, Books picker) =====
 export type DeckMode = 'standard' | 'due' | 'blindspot' | 'last48' | 'deneme' | 'cram' | 'leech';
 // leech = Kronik Hatalar (lapses >= 4 or >= 3 stuck outcomes)
@@ -343,6 +477,12 @@ export interface Settings {
   dailyStudyMinutes?: number; // 15..600, default 90
   // v3.0 Community Beta optional nickname preference
   communityNickname?: string;
+  // v4.0 YKS Year, Dual Curriculum & Streak Reminders (backwards-compatible optional)
+  yksYear?: YksYear;
+  yksField?: YksField;
+  gradeLevel?: GradeLevel;
+  curriculumOverride?: CurriculumOverride;
+  streakReminders?: StreakReminderSettings;
 }
 
 // ===== Books (§9.1 + §14 A14 + v2.0) =====
@@ -385,11 +525,11 @@ export interface Book {
   pageCount: number | null;
 }
 
-// ===== Archive (§10.1 + v2.0) =====
+// ===== Archive (§10.1 + v2.0 + v4.0) =====
 export interface QmarkManifest {
   format: 'questmark-archive';
   formatVersion: 1;
-  schemaVersion: number; // Dexie version (1, 2, or 3)
+  schemaVersion: number; // Dexie version (1, 2, 3, or 4)
   appVersion: string;
   createdAt: string; // ISO
   deviceId: string;
@@ -408,6 +548,11 @@ export interface QmarkManifest {
     number
   > & {
     miniExams?: number;
+    topicProgress?: number;
+    studyPlans?: number;
+    studyPlanLogs?: number;
+    studyStopwatchLogs?: number;
+    dailyActivity?: number;
   };
   blobs: {
     id: string;
@@ -427,6 +572,8 @@ export interface QmarkManifest {
     apiKeys: boolean;
     audioNotes?: boolean;
     miniExams?: boolean;
+    v4StudyData?: boolean;
+    streakState?: boolean;
   };
   checksums: Record<string, string>; // sha256 of each data/*.json
 }
@@ -441,6 +588,12 @@ export interface QmarkTables {
   sessions: Session[];
   aiCache: AiHintPack[];
   miniExams?: MiniExamRecord[];
+  topicProgress?: TopicProgressRecord[];
+  studyPlans?: StudyPlanBlock[];
+  studyPlanLogs?: StudyPlanLog[];
+  studyStopwatchLogs?: StudyStopwatchLog[];
+  dailyActivity?: DailyActivityRecord[];
+  streakState?: StreakState | null;
   settings: Partial<Settings> | null;
   customTopics?: Topic[];
 }

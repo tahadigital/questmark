@@ -4,6 +4,7 @@ import { navigate } from '../../app/router';
 import { Denemeler, FocusSessions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { useSettings } from '../../core/settings';
+import { MIN_TIMED_STREAK_SEC, recordStreakActivity } from '../../core/streak';
 import { SUBJECTS, subjectById } from '../../core/taxonomy/subjects';
 import { daysUntil, formatRelativeDays, formatTrDate } from '../../core/time';
 import type { FocusPreset, FocusSessionRecord } from '../../core/types';
@@ -264,6 +265,9 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
           ...(subjectId ? { subjectId } : {}),
           completed,
         });
+        if (saved.actualSec >= MIN_TIMED_STREAK_SEC) {
+          void recordStreakActivity('focus', { durationSec: saved.actualSec });
+        }
         toast(
           successMessage ??
             `${formatSessionDuration(saved.actualSec)} odak oturumu kaydedildi.`,
@@ -469,9 +473,12 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
   // ===== TAB 3: Exam Checklist State =====
   const [checklist, setChecklist] = useState<ChecklistState>({});
+  const checklistRef = useRef<ChecklistState>({});
+  const checklistWritesInFlightRef = useRef<number>(0);
 
   useEffect(() => {
-    if (storedChecklist !== null) {
+    if (storedChecklist !== null && checklistWritesInFlightRef.current === 0) {
+      checklistRef.current = storedChecklist;
       setChecklist(storedChecklist);
     }
   }, [storedChecklist]);
@@ -479,14 +486,26 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
   const checklistProgress = useMemo(() => computeChecklistProgress(checklist), [checklist]);
 
   const handleToggleChecklist = async (id: string) => {
-    const next = toggleChecklistItem(checklist, id);
+    const next = toggleChecklistItem(checklistRef.current, id);
+    checklistRef.current = next;
     setChecklist(next);
-    await saveChecklistState(next);
+    checklistWritesInFlightRef.current += 1;
+    try {
+      await saveChecklistState(next);
+    } finally {
+      checklistWritesInFlightRef.current = Math.max(0, checklistWritesInFlightRef.current - 1);
+    }
   };
 
   const handleResetChecklist = async () => {
+    checklistRef.current = {};
     setChecklist({});
-    await resetChecklistState();
+    checklistWritesInFlightRef.current += 1;
+    try {
+      await resetChecklistState();
+    } finally {
+      checklistWritesInFlightRef.current = Math.max(0, checklistWritesInFlightRef.current - 1);
+    }
     toast('Sınav kontrol listesi sıfırlandı.', 'info');
   };
 

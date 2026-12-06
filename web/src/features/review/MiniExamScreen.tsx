@@ -7,6 +7,7 @@ import { encodeDeckOptions } from '../../core/db/query';
 import { MiniExams, Questions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
+import { recordStreakActivity } from '../../core/streak';
 import { CHOICE_LIST } from '../../core/taxonomy/labels';
 import { SUBJECTS, subjectById, subjectsByExam } from '../../core/taxonomy/subjects';
 import { topicById } from '../../core/taxonomy/topics';
@@ -398,6 +399,7 @@ export function MiniExamScreen({
         setSavedRecord(created);
         setStage('results');
         platform.haptic('success');
+        void recordStreakActivity('mini_exam');
 
         if (autoSubmitted) {
           toast('Süre doldu! Sınav otomatik tamamlandı.', 'info');

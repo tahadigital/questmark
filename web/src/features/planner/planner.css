@@ -1,0 +1,1382 @@
+/* Questmark v4.0 — Program & Kronometre (Apple Editorial Liquid Glass) */
+
+.qm-planner-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.qm-planner-header {
+  margin-bottom: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.qm-planner-header-copy {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.qm-planner-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Live running stopwatch pill in header */
+.qm-planner-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--success) 42%, transparent);
+  background: color-mix(in srgb, var(--success-soft) 84%, var(--glass-bg));
+  backdrop-filter: blur(12px) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(12px) saturate(var(--glass-saturate));
+  color: var(--success);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  box-shadow: var(--glass-highlight), 0 4px 14px color-mix(in srgb, var(--success) 18%, transparent);
+  transition: transform var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
+  max-width: 100%;
+}
+
+.qm-planner-live-pill:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.qm-planner-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent);
+  animation: qm-planner-pulse 1.8s ease-out infinite;
+}
+
+.qm-planner-live-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.qm-planner-live-subj {
+  padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+
+@keyframes qm-planner-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* Segmented Tab Switcher Bar */
+.qm-planner-switcher-bar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 460px;
+}
+
+.qm-planner-segmented-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.qm-planner-tab-indicator {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  pointer-events: none;
+  box-shadow: 0 0 0 2px var(--surface);
+  animation: qm-planner-pulse 1.8s ease-out infinite;
+}
+
+/* Shared Section Headers & Dots */
+.qm-planner-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.qm-planner-section-title {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.qm-planner-section-sub {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-planner-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.qm-planner-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.qm-planner-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-subtle);
+  color: var(--text-2);
+  flex-shrink: 0;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.qm-planner-icon-btn:hover {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.qm-planner-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.qm-planner-icon-btn-primary:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.qm-planner-icon-btn-danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+/* ==========================================================================
+   TAB 1: WEEKLY SCHEDULE & DAILY COMPLIANCE
+   ========================================================================== */
+
+.qm-planner-schedule-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Section A: Today's Compliance Card */
+.qm-compliance-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-compliance-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.qm-compliance-head-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.qm-compliance-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+
+.qm-compliance-summary {
+  margin: 6px 0 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+}
+
+.qm-compliance-summary strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.qm-compliance-minutes {
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* Circular SVG Compliance Ring */
+.qm-compliance-ring {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+}
+
+.qm-compliance-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.qm-compliance-ring-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--border) 75%, transparent);
+  stroke-width: 7;
+}
+
+.qm-compliance-ring-fill {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 320ms var(--ease), stroke 240ms var(--ease);
+}
+
+.qm-compliance-ring-fill.is-complete {
+  stroke: var(--success);
+}
+
+.qm-compliance-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.qm-compliance-ring-pct {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-compliance-ring-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+/* Today's Checklist */
+.qm-today-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px dashed var(--border);
+}
+
+.qm-today-empty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.qm-today-empty-copy strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.qm-today-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.qm-today-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qm-today-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease);
+}
+
+.qm-today-item.is-done {
+  background: color-mix(in srgb, var(--success-soft) 55%, var(--glass-bg-subtle));
+  border-color: color-mix(in srgb, var(--success) 32%, transparent);
+}
+
+.qm-today-item.is-skipped {
+  opacity: 0.68;
+}
+
+.qm-plan-checkbox {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 2px solid color-mix(in srgb, var(--text-3) 55%, transparent);
+  background: var(--surface);
+  color: var(--primary-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease-spring);
+}
+
+.qm-plan-checkbox:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.qm-plan-checkbox.checked {
+  background: var(--success);
+  border-color: var(--success);
+  color: #ffffff;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--success) 32%, transparent);
+}
+
+.qm-plan-checkbox:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.qm-today-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qm-today-item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-today-time {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.qm-plan-subj-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  max-width: 100%;
+}
+
+.qm-today-item-title {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.qm-today-item.is-done .qm-today-item-title,
+.qm-today-item.is-skipped .qm-today-item-title {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
+.qm-today-item-topic {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-today-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.qm-today-skip-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.qm-today-skip-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.qm-today-skip-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Last 7 Days Mini Compliance Bar Chart */
+.qm-week-chart-box {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-week-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.qm-week-chart-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+
+.qm-week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.qm-week-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qm-week-bar-pct {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.qm-week-bar-col.is-today .qm-week-bar-pct {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.qm-week-bar-track {
+  width: 100%;
+  max-width: 34px;
+  height: 58px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: flex-end;
+  padding: 3px;
+  overflow: hidden;
+}
+
+.qm-week-bar-col.is-today .qm-week-bar-track {
+  border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+  background: color-mix(in srgb, var(--primary-soft) 42%, var(--surface-2));
+}
+
+.qm-week-bar-fill {
+  width: 100%;
+  border-radius: 7px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 88%, #ffffff 12%),
+    var(--primary)
+  );
+  transition: height 320ms var(--ease);
+}
+
+.qm-week-bar-fill.is-full {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--success) 88%, #ffffff 12%),
+    var(--success)
+  );
+}
+
+.qm-week-bar-fill.is-empty {
+  background: color-mix(in srgb, var(--text-3) 26%, transparent);
+}
+
+.qm-week-bar-day {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.qm-week-bar-col.is-today .qm-week-bar-day {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Section B: Weekly Schedule Editor */
+.qm-schedule-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-schedule-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.qm-day-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.qm-day-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.qm-day-pill {
+  flex-shrink: 0;
+  gap: 5px;
+}
+
+.qm-day-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.qm-schedule-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-schedule-day-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-schedule-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 2px;
+}
+
+.qm-schedule-day-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-schedule-today-badge {
+  font-size: 11px;
+}
+
+.qm-schedule-day-total {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.qm-plan-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-plan-edit-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  overflow: hidden;
+}
+
+.qm-plan-edit-stripe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.qm-plan-edit-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 56px;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.qm-plan-time-main {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-plan-time-end {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.qm-plan-time-dur {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.qm-plan-edit-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qm-plan-edit-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-plan-edit-title {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.qm-plan-edit-topic {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-plan-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Starter Templates */
+.qm-templates-onboarding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-template-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 720px) {
+  .qm-template-cards:not(.is-stacked) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qm-template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+.qm-template-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qm-template-hours {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.qm-template-title {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-template-desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--text-2);
+  flex: 1;
+}
+
+.qm-templates-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-templates-modal-note {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+}
+
+/* Block Form Modal */
+.qm-plan-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-plan-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.qm-plan-form-duration,
+.qm-plan-exam-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-plan-dur-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-planner-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+/* ==========================================================================
+   TAB 2: SUBJECT STUDY STOPWATCH & DAILY HOURS ANALYTICS
+   ========================================================================== */
+
+.qm-planner-stopwatch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 920px) {
+  .qm-planner-stopwatch-grid {
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: var(--space-5);
+  }
+}
+
+.qm-sw-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-sw-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.qm-sw-subject-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-sw-clock-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--space-5) var(--space-3);
+  border-radius: var(--radius-l);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  text-align: center;
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.qm-sw-clock-stage.is-running {
+  border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+  box-shadow:
+    var(--glass-highlight),
+    0 0 0 4px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.qm-sw-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(38px, 10vw, 56px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.06;
+  color: var(--text);
+}
+
+.qm-sw-active-note {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+  max-width: 100%;
+  word-break: break-word;
+}
+
+/* Streak eligibility status pill */
+.qm-sw-streak-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.4;
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.qm-sw-streak-pill.is-ready {
+  background: color-mix(in srgb, var(--success-soft) 88%, var(--surface));
+  border-color: color-mix(in srgb, var(--success) 48%, transparent);
+  color: var(--success);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--success) 18%, transparent);
+}
+
+.qm-sw-streak-icon {
+  flex-shrink: 0;
+}
+
+.qm-sw-streak-mini-bar {
+  width: 100%;
+  height: 4px;
+  margin-top: calc(var(--space-2) * -1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.qm-sw-streak-mini-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--primary), var(--success));
+  transition: width 300ms var(--ease);
+}
+
+.qm-sw-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.qm-sw-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-border);
+}
+
+.qm-sw-persist-hint {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* Manual Entry Expandable Card */
+.qm-sw-manual-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-sw-manual-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  color: var(--text);
+}
+
+.qm-sw-manual-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.qm-sw-manual-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-s);
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.qm-sw-manual-title {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qm-sw-manual-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-sw-chevron {
+  color: var(--text-3);
+  flex-shrink: 0;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.qm-sw-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.qm-sw-manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-border);
+}
+
+.qm-sw-manual-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-sw-manual-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+  gap: var(--space-3);
+}
+
+.qm-sw-manual-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.qm-sw-manual-hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* Daily / Weekly Subject Breakdown Analytics Card */
+.qm-sw-analytics-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-sw-totals-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.qm-sw-total-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+}
+
+.qm-sw-total-tile.is-active {
+  background: color-mix(in srgb, var(--primary-soft) 58%, var(--glass-bg-subtle));
+  border-color: color-mix(in srgb, var(--primary) 34%, transparent);
+}
+
+.qm-sw-total-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.qm-sw-total-value {
+  font-size: var(--fs-l);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.qm-sw-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qm-sw-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qm-sw-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-s);
+}
+
+.qm-sw-bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 0;
+}
+
+.qm-sw-bar-name > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-sw-bar-meta {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qm-sw-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface-3) 85%, transparent);
+  overflow: hidden;
+}
+
+.qm-sw-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 320ms var(--ease);
+}
+
+/* Today's Logged Sessions */
+.qm-sw-sessions-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-sw-sessions-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px dashed var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.qm-sw-session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qm-sw-session-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+}
+
+.qm-sw-session-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.qm-sw-session-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qm-sw-session-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qm-sw-session-subj {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.qm-sw-session-time {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.qm-sw-session-detail {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-sw-session-topic {
+  color: var(--text-3);
+}
+
+.qm-sw-session-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.qm-sw-session-dur {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.qm-sw-session-streak-badge {
+  font-size: 10.5px;
+}
+
+/* ==========================================================================
+   RESPONSIVE POLISH (ZERO OVERFLOW AT 390px MOBILE)
+   ========================================================================== */
+
+@media (max-width: 600px) {
+  .qm-compliance-top {
+    gap: var(--space-3);
+  }
+
+  .qm-compliance-ring {
+    width: 72px;
+    height: 72px;
+  }
+
+  .qm-compliance-ring-pct {
+    font-size: 14px;
+  }
+
+  .qm-today-item {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .qm-today-item-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 4px;
+    border-top: 1px solid var(--glass-border);
+  }
+
+  .qm-plan-edit-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .qm-plan-edit-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 4px;
+    border-top: 1px solid var(--glass-border);
+  }
+
+  .qm-plan-form-row,
+  .qm-sw-manual-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qm-sw-controls > .qm-btn {
+    flex: 1 1 auto;
+  }
+
+  .qm-week-bars {
+    gap: 5px;
+  }
+
+  .qm-week-bar-pct {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .qm-planner-segmented-wrap .qm-segmented-btn {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}

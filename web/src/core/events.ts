@@ -1,4 +1,11 @@
-import type { FocusPreset, GameMode, Settings } from './types';
+import type {
+  CurriculumSystem,
+  FocusPreset,
+  GameMode,
+  Settings,
+  StreakUpgradeEvent,
+  TopicStatus,
+} from './types';
 
 export type QmEvents = {
   'question:saved': { id: string; isNew: boolean };
@@ -7,6 +14,27 @@ export type QmEvents = {
   'miniExam:saved': { id: string };
   'gameScore:saved': { id: string; mode: GameMode; score: number };
   'focusSession:saved': { id: string; preset: FocusPreset; actualSec: number };
+  'streak:upgraded': StreakUpgradeEvent;
+  'topicProgress:saved': {
+    id: string;
+    system: CurriculumSystem;
+    subjectId: string;
+    topicId: string;
+    status: TopicStatus;
+  };
+  'studyPlan:saved': { id: string };
+  'studyPlanLog:saved': {
+    id: string;
+    date: string;
+    blockId: string;
+    status: 'done' | 'skipped';
+  };
+  'stopwatch:saved': {
+    id: string;
+    subjectId: string;
+    durationSec: number;
+    countedForStreak: boolean;
+  };
   'archive:imported': { mode: 'merge' | 'replace'; counts: Record<string, number> };
   'settings:changed': { keys: (keyof Settings)[] };
   toast: {

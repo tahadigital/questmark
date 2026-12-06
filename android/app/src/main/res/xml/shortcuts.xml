@@ -65,4 +65,20 @@
         </intent>
     </shortcut>
 
+    <shortcut
+        android:shortcutId="shortcut_planner"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tools"
+        android:shortcutShortLabel="@string/shortcut_planner_short"
+        android:shortcutLongLabel="@string/shortcut_planner_long">
+        <intent
+            android:action="com.questmark.app.ACTION_OPEN_ROUTE"
+            android:targetPackage="com.questmark.app"
+            android:targetClass="com.questmark.app.MainActivity">
+            <extra
+                android:name="com.questmark.app.EXTRA_ROUTE"
+                android:value="#/planner" />
+        </intent>
+    </shortcut>
+
 </shortcuts>

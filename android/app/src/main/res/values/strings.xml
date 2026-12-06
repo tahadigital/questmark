@@ -9,5 +9,11 @@
     <string name="shortcut_play_long">Instants ve Mini Oyunlar</string>
     <string name="shortcut_tools_short">YKS Araçları</string>
     <string name="shortcut_tools_long">YKS Puan ve Sayaç Araçları</string>
+    <string name="shortcut_planner_short">Kronometre</string>
+    <string name="shortcut_planner_long">Program ve Ders Kronometresi</string>
+    <string name="notification_channel_streak_name">Günlük Seri Hatırlatıcıları</string>
+    <string name="notification_channel_streak_desc">Günlük çalışma serini sürdürmen için sakin hatırlatmalar</string>
+    <string name="notification_streak_default_title">Questmark · Günlük Seri Hatırlatması</string>
+    <string name="notification_streak_default_body">Bugün kısa bir tekrar veya 5 dakikalık çalışma serini canlı tutar.</string>
     <string name="back_press_again_to_exit">Çıkmak için tekrar geri git</string>
 </resources>

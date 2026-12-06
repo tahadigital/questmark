@@ -1,9 +1,25 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { navigate } from '../../app/router';
+import { CURRICULUM_METADATA } from '../../core/curriculum';
+import { db } from '../../core/db/db';
 import { toast } from '../../core/events';
-import { updateSettings, useSettings } from '../../core/settings';
+import {
+  DEFAULT_STREAK_REMINDERS,
+  defaultExamDateForYksYear,
+  detectCurriculumSystem,
+  setCommunityBannerDismissed,
+  updateSettings,
+  useSettings,
+} from '../../core/settings';
+import {
+  getEffectiveStreakSummary,
+  requestStreakNotificationPermission,
+  sendTestStreakNotification,
+  syncStreakReminderSchedule,
+} from '../../core/streak';
 import { daysUntil } from '../../core/time';
+import type { CurriculumOverride, GradeLevel, YksField, YksYear } from '../../core/types';
 import { clearSeed, isSeedLoaded, seedDemoData } from '../../dev/seed';
 import {
   Badge,
@@ -14,14 +30,40 @@ import {
   Switch,
   TextField,
 } from '../../ui';
+import { startAppTour } from '../tour';
+
+function getBrowserNotificationPermission(): 'granted' | 'denied' | 'default' | 'unsupported' {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+    return 'unsupported';
+  }
+  return Notification.permission;
+}
 
 export function GeneralSection() {
   const settings = useSettings();
   const seedPresent = useLiveQuery(() => isSeedLoaded(), [], false) ?? false;
+  const bannerDismissed = useLiveQuery(
+    async () => {
+      const row = await db.kv.get('communityBannerDismissed');
+      return row?.value === true;
+    },
+    [],
+    false,
+  );
   const [busyDemo, setBusyDemo] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [testingNotif, setTestingNotif] = useState(false);
+  const [permState, setPermState] = useState<'granted' | 'denied' | 'default' | 'unsupported'>(() =>
+    getBrowserNotificationPermission(),
+  );
 
   const remainingDays = daysUntil(settings.examDate);
+  const activeYksYear: YksYear = settings.yksYear ?? 2027;
+  const activeField: YksField = settings.yksField ?? 'SAY';
+  const activeGrade: GradeLevel = settings.gradeLevel ?? '11';
+  const activeOverride: CurriculumOverride = settings.curriculumOverride ?? 'auto';
+  const activeSystem = detectCurriculumSystem(activeYksYear, activeOverride);
+  const reminders = settings.streakReminders ?? DEFAULT_STREAK_REMINDERS;
 
   const handleLoadSeed = async () => {
     setBusyDemo(true);
@@ -47,6 +89,79 @@ export function GeneralSection() {
       setBusyDemo(false);
     }
   };
+
+  const handleChangeYksYear = async (year: YksYear) => {
+    const nextGrade: GradeLevel = year === 2028 ? '11' : year === 2029 ? '10' : '12';
+    const nextExamDate = defaultExamDateForYksYear(year);
+    await updateSettings({
+      yksYear: year,
+      gradeLevel: nextGrade,
+      examDate: nextExamDate,
+    });
+    const sys = detectCurriculumSystem(year, activeOverride);
+    toast(
+      `YKS ${year} seçildi · ${CURRICULUM_METADATA[sys].shortTitle} aktif.`,
+      'success',
+    );
+  };
+
+  const handleReminderToggle = async (enabled: boolean) => {
+    let permissionAsked = reminders.permissionAsked;
+    if (enabled) {
+      permissionAsked = true;
+      const result = await requestStreakNotificationPermission();
+      setPermState(result === 'granted' ? 'granted' : result === 'denied' ? 'denied' : 'unsupported');
+    }
+    const next = await updateSettings({
+      streakReminders: {
+        ...reminders,
+        enabled,
+        permissionAsked,
+      },
+    });
+    await syncStreakReminderSchedule(next);
+    toast(
+      enabled
+        ? `Günlük seri hatırlatıcısı ${next.streakReminders?.reminderTime ?? '19:30'} için açıldı.`
+        : 'Günlük seri hatırlatıcısı kapatıldı.',
+      'info',
+    );
+  };
+
+  const handleReminderPatch = async (patch: Partial<typeof DEFAULT_STREAK_REMINDERS>) => {
+    const next = await updateSettings({
+      streakReminders: {
+        ...reminders,
+        ...patch,
+      },
+    });
+    await syncStreakReminderSchedule(next);
+  };
+
+  const handleSendTestNotification = async () => {
+    setTestingNotif(true);
+    try {
+      const summary = await getEffectiveStreakSummary();
+      await sendTestStreakNotification(summary.displayStreak, reminders.motivationalTone);
+      setPermState(getBrowserNotificationPermission());
+    } finally {
+      setTestingNotif(false);
+    }
+  };
+
+  const handleRestoreCommunityBanner = async () => {
+    await setCommunityBannerDismissed(false);
+    toast('Topluluk & Blog duyuru şeridi ana sayfada yeniden gösterilecek.', 'success');
+  };
+
+  const permBadge =
+    permState === 'granted'
+      ? { tone: 'success' as const, label: 'Bildirim İzni Açık' }
+      : permState === 'denied'
+        ? { tone: 'danger' as const, label: 'İzin Kapalı' }
+        : permState === 'default'
+          ? { tone: 'warning' as const, label: 'İzin Bekliyor' }
+          : { tone: 'neutral' as const, label: 'Yerel Önizleme' };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
@@ -98,6 +213,211 @@ export function GeneralSection() {
               onChange={(e) => void updateSettings({ deviceName: e.target.value })}
               hint="Yedek (.qmark) ve kitap yazar bilgisinde kullanılır."
             />
+          </div>
+        </div>
+      </Card>
+
+      {/* v4.0 YKS Year, Field & Curriculum System */}
+      <Card data-testid="settings-curriculum-card">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 'var(--space-2)',
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>YKS Yılı, Alan &amp; Müfredat</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
+                Konu takip havuzu ve testler seçili müfredata göre uyarlanır.
+              </p>
+            </div>
+            <Badge tone={activeSystem === 'maarif' ? 'primary' : 'info'} data-testid="settings-active-curriculum-badge">
+              {CURRICULUM_METADATA[activeSystem].shortTitle}
+            </Badge>
+          </div>
+
+          <div className="qm-field">
+            <span className="qm-field-label">Hedef YKS Yılı</span>
+            <SegmentedControl<'2027' | '2028' | '2029'>
+              ariaLabel="Hedef YKS yılı"
+              fullWidth
+              value={String(activeYksYear) as '2027' | '2028' | '2029'}
+              options={[
+                { value: '2027', label: 'YKS 2027' },
+                { value: '2028', label: 'YKS 2028' },
+                { value: '2029', label: 'YKS 2029' },
+              ]}
+              onChange={(yr) => void handleChangeYksYear(Number(yr) as YksYear)}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 'var(--space-3)',
+            }}
+          >
+            <div className="qm-field">
+              <span className="qm-field-label">Alan</span>
+              <SegmentedControl<YksField>
+                ariaLabel="YKS alanı"
+                fullWidth
+                value={activeField}
+                options={[
+                  { value: 'SAY', label: 'SAY' },
+                  { value: 'EA', label: 'EA' },
+                  { value: 'SOZ', label: 'SÖZ' },
+                  { value: 'DIL', label: 'DİL' },
+                ]}
+                onChange={(yksField) => void updateSettings({ yksField })}
+              />
+            </div>
+
+            <div className="qm-field">
+              <span className="qm-field-label">Sınıf Düzeyi</span>
+              <SegmentedControl<GradeLevel>
+                ariaLabel="Sınıf düzeyi"
+                fullWidth
+                value={activeGrade}
+                options={[
+                  { value: '10', label: '10' },
+                  { value: '11', label: '11' },
+                  { value: '12', label: '12' },
+                  { value: 'mezun', label: 'Mezun' },
+                ]}
+                onChange={(gradeLevel) => void updateSettings({ gradeLevel })}
+              />
+            </div>
+          </div>
+
+          <div className="qm-field">
+            <span className="qm-field-label">Müfredat Modu</span>
+            <SegmentedControl<CurriculumOverride>
+              ariaLabel="Müfredat modu"
+              fullWidth
+              value={activeOverride}
+              options={[
+                { value: 'auto', label: 'Otomatik Algıla' },
+                { value: 'maarif', label: 'Maarif Modeli' },
+                { value: 'klasik', label: 'Klasik MEB' },
+              ]}
+              onChange={(curriculumOverride) => void updateSettings({ curriculumOverride })}
+            />
+            <span className="qm-field-hint">
+              Aktif sistem: <strong>{CURRICULUM_METADATA[activeSystem].title}</strong>. YKS 2028 ve
+              sonrası otomatik olarak Türkiye Yüzyılı Maarif Modeli kullanır.
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="book-open"
+              onClick={() => navigate('#/curriculum')}
+            >
+              Konular &amp; Testleri Aç
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="calendar"
+              onClick={() => navigate('#/planner')}
+            >
+              Program &amp; Kronometre
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* v4.0 Streak Reminder Notifications */}
+      <Card data-testid="settings-streak-reminders-card">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 'var(--space-2)',
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Seri Hatırlatma Bildirimleri</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
+                Günlük aktiviten henüz yoksa seçtiğin saatte tek bir nazik hatırlatma gönderir.
+              </p>
+            </div>
+            <Badge tone={permBadge.tone} data-testid="reminder-permission-badge">
+              {permBadge.label}
+            </Badge>
+          </div>
+
+          <Switch
+            label="Günlük seri & motivasyon hatırlatıcısı"
+            description="İsteğe bağlıdır; dilediğin an tek dokunuşla kapatabilirsin."
+            checked={reminders.enabled}
+            onChange={(checked) => void handleReminderToggle(checked)}
+          />
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: 'var(--space-3)',
+              opacity: reminders.enabled ? 1 : 0.72,
+            }}
+          >
+            <div className="qm-field">
+              <label htmlFor="qm-settings-rem-time" className="qm-field-label">
+                Hatırlatma Saati
+              </label>
+              <input
+                id="qm-settings-rem-time"
+                type="time"
+                className="qm-input tabular"
+                value={reminders.reminderTime}
+                onChange={(e) => {
+                  const val = e.target.value || '19:30';
+                  void handleReminderPatch({ reminderTime: val });
+                }}
+              />
+            </div>
+
+            <div className="qm-field">
+              <span className="qm-field-label">Bildirim Tonu</span>
+              <SegmentedControl<'calm' | 'energetic'>
+                ariaLabel="Seri bildirim tonu"
+                fullWidth
+                value={reminders.motivationalTone}
+                options={[
+                  { value: 'calm', label: 'Sakin' },
+                  { value: 'energetic', label: 'Enerjik' },
+                ]}
+                onChange={(motivationalTone) => void handleReminderPatch({ motivationalTone })}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="bell"
+              loading={testingNotif}
+              data-testid="send-test-notification-btn"
+              onClick={() => void handleSendTestNotification()}
+            >
+              Test Bildirimi Gönder
+            </Button>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
+              Bugün zaten aktivite yaptıysan bildirim gönderilmez.
+            </span>
           </div>
         </div>
       </Card>
@@ -200,14 +520,14 @@ export function GeneralSection() {
 
           <Switch
             label="Animasyonları Azalt"
-            description="Kart uçuşu yerine sade geçiş kullan."
+            description="Kart uçuşu ve rozet efektleri yerine sade geçiş kullan."
             checked={settings.reduceMotion === true}
             onChange={(reduce) => void updateSettings({ reduceMotion: reduce ? true : 'system' })}
           />
         </div>
       </Card>
 
-      {/* YKS Net Targets & Study Plan (v2.0) */}
+      {/* YKS Net Targets & Study Plan */}
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           <div
@@ -291,20 +611,38 @@ export function GeneralSection() {
         </div>
       </Card>
 
-      {/* Demo Data & Onboarding */}
+      {/* Guide, Tour & Demo Data */}
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Örnek Veri &amp; Tanıtım</h2>
+              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Rehber, Görünüm &amp; Örnek Veri</h2>
               <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                20 örnek YKS sorusu ve denemelerle tüm modülleri hemen dene.
+                6 adımlı uygulama turunu tekrar aç veya 20 örnek YKS sorusuyla tüm modülleri dene.
               </p>
             </div>
             {seedPresent && <Badge tone="success">Yüklü</Badge>}
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <Button
+              variant="secondary"
+              icon="compass"
+              data-testid="settings-start-tour-btn"
+              onClick={() => startAppTour()}
+            >
+              Uygulama Turunu Başlat
+            </Button>
+            {bannerDismissed && (
+              <Button
+                variant="secondary"
+                icon="users"
+                data-testid="settings-restore-banner-btn"
+                onClick={() => void handleRestoreCommunityBanner()}
+              >
+                Topluluk Bannerını Göster
+              </Button>
+            )}
             <Button
               variant="secondary"
               icon="sparkles"

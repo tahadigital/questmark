@@ -26,6 +26,17 @@ export interface PlatformAdapter {
    * when an adapter (e.g., native.ts prior to Wave 2) omits this method.
    */
   onIncomingShare?: (cb: (files: File[]) => void) => () => void;
+  /**
+   * Optional v4.0 notification permission & daily streak reminder bridge.
+   */
+  requestNotificationPermission?: () => Promise<'granted' | 'denied' | 'unsupported'>;
+  scheduleStreakReminder?: (opts: {
+    hour: number;
+    minute: number;
+    title: string;
+    body: string;
+  }) => Promise<boolean>;
+  cancelStreakReminder?: () => Promise<void>;
 }
 
 declare global {

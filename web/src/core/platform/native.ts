@@ -444,5 +444,54 @@ export function createNativePlatform(kind: 'android' | 'desktop'): PlatformAdapt
         }
       };
     },
+
+    async requestNotificationPermission(): Promise<'granted' | 'denied' | 'unsupported'> {
+      try {
+        const res = await callNative<{ status?: string; granted?: boolean }>(
+          kind,
+          'requestNotificationPermission',
+          {},
+          { timeoutMs: 15_000 },
+        );
+        if (res?.status === 'granted' || res?.granted === true) return 'granted';
+        if (res?.status === 'denied' || res?.granted === false) return 'denied';
+        if (res?.status === 'unsupported') return 'unsupported';
+        return 'denied';
+      } catch {
+        return (await webFallback.requestNotificationPermission?.()) ?? 'unsupported';
+      }
+    },
+
+    async scheduleStreakReminder(opts: {
+      hour: number;
+      minute: number;
+      title: string;
+      body: string;
+    }): Promise<boolean> {
+      try {
+        const res = await callNative<{ ok?: boolean }>(
+          kind,
+          'scheduleStreakReminder',
+          {
+            hour: Math.max(0, Math.min(23, Math.floor(opts.hour))),
+            minute: Math.max(0, Math.min(59, Math.floor(opts.minute))),
+            title: opts.title,
+            body: opts.body,
+          },
+          { timeoutMs: 5000 },
+        );
+        return res?.ok !== false;
+      } catch {
+        return false;
+      }
+    },
+
+    async cancelStreakReminder(): Promise<void> {
+      try {
+        await callNative(kind, 'cancelStreakReminder', {}, { timeoutMs: 5000 });
+      } catch {
+        // Ignore if native shell does not implement notification cancellation yet
+      }
+    },
   };
 }

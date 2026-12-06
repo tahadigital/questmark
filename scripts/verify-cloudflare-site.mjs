@@ -8,9 +8,9 @@
  *      `/downloads/SHA256SUMS.txt`) with proper MIME, Content-Disposition, PK magic bytes, and SHA-256 verification
  *   3. Apple/Mavie Landing Page (`/`) in Dark & Light themes across Desktop (1280×900) and Mobile (412×915)
  *      plus `/topluluk`, verifying interactive stage tabs, theme toggle, 0 horizontal overflow, and 0 CSP/console/asset errors
- *   4. Full Questmark v3.1.0 PWA booting at `/app/` under strict `APP_CSP` in headless Chrome (Playwright)
+ *   4. Full Questmark v4.0.0 PWA booting at `/app/` under strict `APP_CSP` in headless Chrome (Playwright)
  *      with 0 console.error, 0 pageerror, 0 CSP violations, 0 4xx/5xx asset errors across:
- *      onboarding -> #/review -> #/play -> #/tools -> #/books -> #/settings (asserting v3.1.0 / Sürüm 3.1).
+ *      onboarding -> #/review -> #/curriculum -> #/planner -> #/play -> #/tools -> #/books -> #/settings (asserting v4.0.0 / v4.0).
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -306,7 +306,7 @@ async function main() {
 
         const bodyText = await page.locator('body').innerText();
         assert(bodyText.includes('Taha Yasin Altaş'), 'Landing missing developer attribution');
-        assert(bodyText.includes('v3.1') || bodyText.includes('Questmark 3.1'), 'Landing missing v3.1 release indicator');
+        assert(bodyText.includes('v4.0') || bodyText.includes('Questmark 4.0'), 'Landing missing v4.0 release indicator');
 
         // Verify interactive Apple Studio Stage tabs
         await page.locator('[data-stage-tab="instants"]').click();
@@ -368,7 +368,7 @@ async function main() {
         console.log('✓ Mobile Landing (412×915 Dark & Light) verified (0 CSP/console/overflow)');
       }
 
-      // 4C. Full Questmark v3.1.0 PWA at /app/ under strict APP_CSP
+      // 4C. Full Questmark v4.0.0 PWA at /app/ under strict APP_CSP
       {
         const context = await browser.newContext({ viewport: { width: 1280, height: 840 } });
         const page = await context.newPage();
@@ -387,6 +387,14 @@ async function main() {
         await page.screenshot({ path: path.join(shotsDir, 'cf-app-review-desktop.png'), fullPage: false });
         console.log('✓ Landing -> /app/ PWA onboarding + #/review booted cleanly under APP_CSP');
 
+        await page.goto(`${baseUrl}/app/#/curriculum`, { waitUntil: 'networkidle' });
+        await page.getByTestId('curriculum-screen').waitFor({ state: 'visible', timeout: 10_000 });
+        console.log('✓ /app/#/curriculum rendered (Konular & Testler visible)');
+
+        await page.goto(`${baseUrl}/app/#/planner`, { waitUntil: 'networkidle' });
+        await page.getByTestId('planner-screen').waitFor({ state: 'visible', timeout: 10_000 });
+        console.log('✓ /app/#/planner rendered (Program & Kronometre visible)');
+
         await page.goto(`${baseUrl}/app/#/play`, { waitUntil: 'networkidle' });
         await page.waitForSelector('text=YKS Instants', { timeout: 10_000 });
         console.log('✓ /app/#/play rendered (YKS Instants visible)');
@@ -400,16 +408,16 @@ async function main() {
         console.log('✓ /app/#/books rendered (Kitap Atölyesi visible)');
 
         await page.goto(`${baseUrl}/app/#/settings`, { waitUntil: 'networkidle' });
-        const vBadge = page.getByText('v3.1.0');
+        const vBadge = page.getByText('v4.0.0');
         await vBadge.scrollIntoViewIfNeeded();
         await vBadge.waitFor({ state: 'visible', timeout: 10_000 });
-        await page.getByText('Sürüm 3.1', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.getByText('v4.0', { exact: true }).first().waitFor({ state: 'visible', timeout: 10_000 });
         await page.getByTestId('about-developer-card').waitFor({ state: 'visible', timeout: 10_000 });
         const devText = await page.getByTestId('about-developer-card').innerText();
         assert(devText.includes('Taha Yasin Altaş'), 'Settings About missing developer name');
         assert(devText.includes('tahayasinaltas25@gmail.com'), 'Settings About missing developer email');
         await page.screenshot({ path: path.join(shotsDir, 'cf-app-settings-desktop.png'), fullPage: false });
-        console.log('✓ /app/#/settings rendered (v3.1.0, Sürüm 3.1, developer attribution verified)');
+        console.log('✓ /app/#/settings rendered (v4.0.0, v4.0, developer attribution verified)');
 
         await guard.collectCsp();
         guard.assertClean();

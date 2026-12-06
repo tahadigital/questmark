@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import type {
   AiHintPack,
   Book,
+  DailyActivityRecord,
   Deneme,
   ErrorLogEntry,
   FocusSessionRecord,
@@ -13,9 +14,13 @@ import type {
   ScanDoc,
   Session,
   StoredBlob,
+  StudyPlanBlock,
+  StudyPlanLog,
+  StudyStopwatchLog,
+  TopicProgressRecord,
 } from '../types';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export class QuestmarkDB extends Dexie {
   questions!: EntityTable<Question, 'id'>;
@@ -30,6 +35,11 @@ export class QuestmarkDB extends Dexie {
   miniExams!: EntityTable<MiniExamRecord, 'id'>;
   gameScores!: EntityTable<GameScoreRecord, 'id'>;
   focusSessions!: EntityTable<FocusSessionRecord, 'id'>;
+  dailyActivity!: EntityTable<DailyActivityRecord, 'date'>;
+  topicProgress!: EntityTable<TopicProgressRecord, 'id'>;
+  studyPlans!: EntityTable<StudyPlanBlock, 'id'>;
+  studyPlanLogs!: EntityTable<StudyPlanLog, 'id'>;
+  studyStopwatchLogs!: EntityTable<StudyStopwatchLog, 'id'>;
   kv!: EntityTable<KvEntry, 'key'>;
 
   constructor(name = 'questmark-db') {
@@ -58,6 +68,15 @@ export class QuestmarkDB extends Dexie {
     this.version(3).stores({
       gameScores: 'id, mode, createdAt',
       focusSessions: 'id, preset, completedAt',
+    });
+
+    // v4.0 schema — adds streak activity, topic progress, study planner, and stopwatch logs
+    this.version(4).stores({
+      dailyActivity: 'date, updatedAt',
+      topicProgress: 'id, system, subjectId, topicId, status, updatedAt',
+      studyPlans: 'id, dayOfWeek, subjectId, active, updatedAt, deletedAt',
+      studyPlanLogs: 'id, date, blockId, status, completedAt',
+      studyStopwatchLogs: 'id, date, subjectId, startedAt, endedAt',
     });
   }
 }

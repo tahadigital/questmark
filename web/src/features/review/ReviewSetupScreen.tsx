@@ -5,7 +5,7 @@ import { db } from '../../core/db/db';
 import { countActiveFilters, encodeDeckOptions, queryQuestions } from '../../core/db/query';
 import { Denemeler, MiniExams } from '../../core/db/repos';
 import { toast } from '../../core/events';
-import { useSettings } from '../../core/settings';
+import { detectCurriculumSystem, useSettings } from '../../core/settings';
 import type { DeckFilter, DeckOptions } from '../../core/types';
 import { seedDemoData } from '../../dev/seed';
 import {
@@ -19,6 +19,7 @@ import {
   SegmentedControl,
   Switch,
 } from '../../ui';
+import { CommunityBanner } from '../community/CommunityBanner';
 import { HomeHeader } from './HomeHeader';
 import { MINI_EXAM_TYPE_LABELS } from './miniExam';
 import { computeSmartPresets } from './presets';
@@ -106,10 +107,58 @@ export function ReviewSetupScreen(): JSX.Element {
   };
 
   const activeFilters = countActiveFilters(customFilter);
+  const yksYear = settings.yksYear ?? 2027;
+  const activeSystem = detectCurriculumSystem(yksYear, settings.curriculumOverride);
+  const curriculumSubtitle =
+    activeSystem === 'maarif'
+      ? `YKS ${yksYear} · Maarif Modeli & Testler`
+      : `YKS ${yksYear} · Klasik Müfredat & Testler`;
 
   return (
     <div className="qm-page qm-review-setup">
-      <HomeHeader settings={settings} activity={activity} totalQuestions={questions.length} />
+      <div data-tour="streak">
+        <HomeHeader settings={settings} activity={activity} totalQuestions={questions.length} />
+      </div>
+
+      {/* v4.0 Quick Launcher: Konular & Testler + Program & Kronometre */}
+      <section className="qm-v4-quick-launch" aria-label="Hızlı modüller">
+        <button
+          type="button"
+          className="qm-v4-launch-card"
+          data-testid="home-quick-curriculum"
+          data-tour="curriculum"
+          onClick={() => navigate('#/curriculum')}
+        >
+          <span className="qm-v4-launch-icon tone-primary">
+            <Icon name="book-open" size={18} />
+          </span>
+          <span className="qm-v4-launch-copy">
+            <span className="qm-v4-launch-title">Konular &amp; Testler</span>
+            <span className="qm-v4-launch-sub">{curriculumSubtitle}</span>
+          </span>
+          <Icon name="chevron-right" size={16} className="qm-v4-launch-arrow" />
+        </button>
+
+        <button
+          type="button"
+          className="qm-v4-launch-card"
+          data-testid="home-quick-planner"
+          data-tour="planner"
+          onClick={() => navigate('#/planner')}
+        >
+          <span className="qm-v4-launch-icon tone-accent">
+            <Icon name="calendar" size={18} />
+          </span>
+          <span className="qm-v4-launch-copy">
+            <span className="qm-v4-launch-title">Program &amp; Kronometre</span>
+            <span className="qm-v4-launch-sub">Haftalık uyum &amp; ders sayacı</span>
+          </span>
+          <Icon name="chevron-right" size={16} className="qm-v4-launch-arrow" />
+        </button>
+      </section>
+
+      {/* v4.0 Calm, Dismissible Blog & Community Banner */}
+      <CommunityBanner />
 
       {questions.length === 0 ? (
         <Card>

@@ -1,54 +1,88 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { navigate } from '../../app/router';
 import { toast } from '../../core/events';
-import { setOnboardingDone, updateSettings, useSettings } from '../../core/settings';
+import {
+  DEFAULT_STREAK_REMINDERS,
+  defaultExamDateForYksYear,
+  detectCurriculumSystem,
+  setOnboardingDone,
+  updateSettings,
+  useSettings,
+} from '../../core/settings';
+import {
+  requestStreakNotificationPermission,
+  syncStreakReminderSchedule,
+} from '../../core/streak';
 import { daysUntil } from '../../core/time';
+import type { GradeLevel, YksField, YksYear } from '../../core/types';
 import { seedDemoData } from '../../dev/seed';
-import { Badge, BrandMark, Button, Icon, type IconName, Modal, TextField } from '../../ui';
+import {
+  Badge,
+  BrandMark,
+  Button,
+  Chip,
+  Icon,
+  Modal,
+  SegmentedControl,
+  Switch,
+  TextField,
+  type IconName,
+} from '../../ui';
+import { startAppTour } from '../tour';
 
-interface Slide {
-  icon: IconName;
-  badge: string;
-  title: string;
-  body: string;
-  bullets: string[];
+interface YearOption {
+  year: YksYear;
+  label: string;
+  gradeLabel: string;
+  curriculumLabel: string;
+  defaultGrade: GradeLevel;
 }
 
-const SLIDES: Slide[] = [
+const YEAR_OPTIONS: readonly YearOption[] = [
   {
-    icon: 'repeat',
-    badge: '1 / 3 · Aktif Tekrar',
-    title: 'Kaydırarak Hatırla',
-    body: 'Önce kendin çöz, tek kaydırmayla FSRS tekrar planına al.',
-    bullets: [
-      'Sağa kaydır (Çözdüm) → tekrar aralığı otomatik uzar.',
-      'Sola kaydır (Takıldım) → Sokratik ipucu ve hata etiketi.',
-      'Yukarı kaydır → PDF kitap seçkine ekle.',
-    ],
+    year: 2027,
+    label: 'YKS 2027',
+    gradeLabel: '12. Sınıf / Mezun',
+    curriculumLabel: 'Klasik MEB Müfredatı',
+    defaultGrade: '12',
   },
   {
-    icon: 'sparkles',
-    badge: '2 / 3 · Kör Nokta',
-    title: 'Kör Noktayı Yakala',
-    body: 'Unutulmaya yaklaşan “tam kavradım” kartları sessizce tekrar karşına çıkar.',
-    bullets: [
-      'Aralıklar YKS sınav tarihine göre tavanlanır.',
-      'Kronik hatalarını tek dokunuşla PDF fasiküle dönüştür.',
-      'Deneme analizi, Instants ve YKS araçları tek yerde.',
-    ],
+    year: 2028,
+    label: 'YKS 2028',
+    gradeLabel: '11. Sınıf',
+    curriculumLabel: 'Türkiye Yüzyılı Maarif Modeli',
+    defaultGrade: '11',
   },
   {
-    icon: 'shield',
-    badge: '3 / 3 · Yerel & Gizli',
-    title: '%100 Cihazında ve Çevrimdışı',
-    body: 'Hesap yok, reklam yok, abonelik yok. Verilerin yalnızca sende.',
-    bullets: [
-      'İnternetsiz tam hızla çalış.',
-      'Tek .qmark dosyasıyla cihazlar arası kolayca aktar.',
-      'Kendi AI anahtarını ekle veya çevrimdışı rehberle devam et.',
-    ],
+    year: 2029,
+    label: 'YKS 2029',
+    gradeLabel: '10. Sınıf',
+    curriculumLabel: 'Türkiye Yüzyılı Maarif Modeli',
+    defaultGrade: '10',
   },
+] as const;
+
+const FIELD_OPTIONS: ReadonlyArray<{ value: YksField; label: string }> = [
+  { value: 'SAY', label: 'SAY (Sayısal)' },
+  { value: 'EA', label: 'EA (Eşit Ağırlık)' },
+  { value: 'SOZ', label: 'SÖZ (Sözel)' },
+  { value: 'DIL', label: 'DİL (YDT)' },
 ];
+
+const DAILY_GOAL_PRESETS = [10, 20, 30, 50] as const;
+const STUDY_MINUTE_PRESETS = [45, 90, 120, 180] as const;
+
+const STEP_BADGES = [
+  '1 / 3 · Aktif Tekrar',
+  '2 / 3 · Kör Nokta',
+  '3 / 3 · Yerel & Gizli',
+] as const;
+
+function defaultGradeForYear(year: YksYear): GradeLevel {
+  if (year === 2028) return '11';
+  if (year === 2029) return '10';
+  return '12';
+}
 
 export interface OnboardingModalProps {
   open: boolean;
@@ -58,27 +92,116 @@ export interface OnboardingModalProps {
 export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
   const settings = useSettings();
   const [step, setStep] = useState(0);
+  const [yksYear, setYksYear] = useState<YksYear>(settings.yksYear ?? 2027);
+  const [yksField, setYksField] = useState<YksField>(settings.yksField ?? 'SAY');
+  const [gradeLevel, setGradeLevel] = useState<GradeLevel>(
+    settings.gradeLevel ?? defaultGradeForYear(settings.yksYear ?? 2027),
+  );
   const [examDate, setExamDate] = useState(settings.examDate);
+  const [dailyGoal, setDailyGoal] = useState(settings.dailyGoal);
+  const [dailyStudyMinutes, setDailyStudyMinutes] = useState(settings.dailyStudyMinutes ?? 90);
+
+  const [remindersEnabled, setRemindersEnabled] = useState(
+    settings.streakReminders?.enabled ?? false,
+  );
+  const [permissionAsked, setPermissionAsked] = useState(
+    settings.streakReminders?.permissionAsked ?? false,
+  );
+  const [reminderTime, setReminderTime] = useState(
+    settings.streakReminders?.reminderTime ?? DEFAULT_STREAK_REMINDERS.reminderTime,
+  );
+  const [reminderTone, setReminderTone] = useState<'calm' | 'energetic'>(
+    settings.streakReminders?.motivationalTone ?? DEFAULT_STREAK_REMINDERS.motivationalTone,
+  );
+  const [permHint, setPermHint] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
 
-  const slide = SLIDES[step];
-  const isLast = step === SLIDES.length - 1;
+  // Sync local state cleanly whenever the onboarding modal opens
+  useEffect(() => {
+    if (!open) return;
+    const yr = settings.yksYear ?? 2027;
+    setStep(0);
+    setYksYear(yr);
+    setYksField(settings.yksField ?? 'SAY');
+    setGradeLevel(settings.gradeLevel ?? defaultGradeForYear(yr));
+    setExamDate(settings.examDate);
+    setDailyGoal(settings.dailyGoal);
+    setDailyStudyMinutes(settings.dailyStudyMinutes ?? 90);
+    setRemindersEnabled(settings.streakReminders?.enabled ?? false);
+    setPermissionAsked(settings.streakReminders?.permissionAsked ?? false);
+    setReminderTime(settings.streakReminders?.reminderTime ?? '19:30');
+    setReminderTone(settings.streakReminders?.motivationalTone ?? 'calm');
+    setPermHint(null);
+  }, [open]);
+
+  const detectedSystem = detectCurriculumSystem(yksYear, 'auto');
+  const isMaarif = detectedSystem === 'maarif';
+  const isLast = step === STEP_BADGES.length - 1;
   const remaining = daysUntil(examDate);
 
-  const finishEmpty = async () => {
-    if (examDate && examDate !== settings.examDate) {
-      await updateSettings({ examDate });
+  const handleSelectYear = (year: YksYear) => {
+    setYksYear(year);
+    setExamDate(defaultExamDateForYksYear(year));
+    setGradeLevel(defaultGradeForYear(year));
+  };
+
+  const handleToggleReminders = async (enabled: boolean) => {
+    setRemindersEnabled(enabled);
+    setPermHint(null);
+    if (!enabled) return;
+
+    setPermissionAsked(true);
+    const status = await requestStreakNotificationPermission();
+    if (status === 'denied') {
+      setPermHint('Tarayıcı bildirim izni kapalı; dilediğinde Ayarlar’dan izin verebilirsin.');
+    } else if (status === 'unsupported') {
+      setPermHint('Bu tarayıcı yerel bildirimleri desteklemiyor; uygulama içi seri takibin aktif kalır.');
+    } else {
+      setPermHint('Harika! Her gün seçtiğin saatte sakin bir hatırlatma hazır.');
     }
+  };
+
+  const persistOnboardingSettings = async () => {
+    const saved = await updateSettings({
+      yksYear,
+      yksField,
+      gradeLevel,
+      curriculumOverride: 'auto',
+      examDate: examDate || defaultExamDateForYksYear(yksYear),
+      dailyGoal,
+      dailyStudyMinutes,
+      streakReminders: {
+        ...DEFAULT_STREAK_REMINDERS,
+        ...(settings.streakReminders ?? {}),
+        enabled: remindersEnabled,
+        permissionAsked,
+        reminderTime,
+        motivationalTone: reminderTone,
+      },
+    });
+    void syncStreakReminderSchedule(saved);
+  };
+
+  const finishEmpty = async () => {
+    await persistOnboardingSettings();
     await setOnboardingDone(true);
     onClose();
+  };
+
+  const finishWithTour = async () => {
+    await persistOnboardingSettings();
+    await setOnboardingDone(true);
+    onClose();
+    navigate('#/review');
+    window.setTimeout(() => {
+      startAppTour();
+    }, 120);
   };
 
   const finishWithDemo = async () => {
     setLoadingDemo(true);
     try {
-      if (examDate && examDate !== settings.examDate) {
-        await updateSettings({ examDate });
-      }
+      await persistOnboardingSettings();
       const counts = await seedDemoData();
       await setOnboardingDone(true);
       toast(`${counts.questions} örnek YKS sorusu ve ${counts.denemeler} deneme yüklendi.`, 'success');
@@ -92,116 +215,245 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
     }
   };
 
+  const readyPills: ReadonlyArray<{ icon: IconName; title: string; sub: string }> = [
+    { icon: 'flame', title: 'Seri Rozetleri', sub: '10–200 gün ödülleri' },
+    {
+      icon: 'book-open',
+      title: isMaarif ? 'Maarif Konuları' : 'Klasik Konular',
+      sub: isMaarif ? `YKS ${yksYear} Maarif` : 'YKS 2027 TYT–AYT',
+    },
+    { icon: 'calendar', title: 'Program & Kronometre', sub: 'Uyum + ders sayacı' },
+    { icon: 'vault', title: 'Soru Kasası', sub: 'FSRS & Kör Nokta' },
+  ];
+
   return (
     <Modal open={open} onClose={finishEmpty} title="Questmark'a Hoş Geldin" dismissible={!loadingDemo}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div className="qm-onb-wrap">
+        {/* Progress Header */}
+        <div className="qm-onb-top">
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <BrandMark size={24} variant="tile" />
-            <Badge tone="primary">{slide.badge}</Badge>
+            <Badge tone="primary">{STEP_BADGES[step]}</Badge>
           </div>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            {SLIDES.map((_, idx) => (
+          <div className="qm-onb-dots" aria-hidden="true">
+            {STEP_BADGES.map((_, idx) => (
               <span
                 key={idx}
-                style={{
-                  width: idx === step ? 20 : 8,
-                  height: 8,
-                  borderRadius: 999,
-                  background: idx === step ? 'var(--primary)' : 'var(--border)',
-                  transition: 'width 180ms ease',
-                }}
+                className={`qm-onb-dot ${idx === step ? 'active' : idx < step ? 'done' : ''}`}
               />
             ))}
           </div>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-3)',
-          }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 'var(--radius-m)',
-              background: 'var(--primary-soft)',
-              color: 'var(--primary)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Icon name={slide.icon} size={24} />
-          </div>
-          <h3 style={{ margin: 0, fontSize: 'var(--fs-l)', lineHeight: 1.3 }}>{slide.title}</h3>
-        </div>
+        {/* STEP 1 — YKS Year & Auto Curriculum Detection */}
+        {step === 0 && (
+          <div className="qm-onb-step">
+            <div>
+              <h3 className="qm-onb-title">Hangi YKS&apos;ye Giriyorsun?</h3>
+              <p className="qm-onb-sub">
+                Sınav yılına göre müfredat havuzun ve geri sayımın otomatik ayarlanır.
+              </p>
+            </div>
 
-        <p style={{ margin: 0, color: 'var(--text-2)', fontSize: 'var(--fs-s)' }}>{slide.body}</p>
+            <div className="qm-onb-year-grid" role="radiogroup" aria-label="YKS Sınav Yılı">
+              {YEAR_OPTIONS.map((opt) => {
+                const selected = yksYear === opt.year;
+                return (
+                  <button
+                    key={opt.year}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    data-testid={`onboarding-year-${opt.year}`}
+                    className={`qm-onb-year-card ${selected ? 'selected' : ''}`}
+                    onClick={() => handleSelectYear(opt.year)}
+                  >
+                    <div className="qm-onb-year-head">
+                      <span className="qm-onb-year-label tabular">{opt.label}</span>
+                      <span className="qm-onb-year-grade">{opt.gradeLabel}</span>
+                    </div>
+                    <span className="qm-onb-year-curr">{opt.curriculumLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-        <ul
-          style={{
-            margin: 0,
-            paddingLeft: 18,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            fontSize: 'var(--fs-s)',
-            color: 'var(--text)',
-          }}
-        >
-          {slide.bullets.map((b) => (
-            <li key={b}>{b}</li>
-          ))}
-        </ul>
+            <div className="qm-field">
+              <span className="qm-field-label">Hedef Alanın</span>
+              <div className="qm-chip-group">
+                {FIELD_OPTIONS.map((opt) => (
+                  <Chip
+                    key={opt.value}
+                    selected={yksField === opt.value}
+                    onClick={() => setYksField(opt.value)}
+                  >
+                    {opt.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
 
-        {isLast && (
-          <div
-            style={{
-              padding: 'var(--space-3)',
-              borderRadius: 'var(--radius-m)',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 'var(--space-2)',
-            }}
-          >
-            <TextField
-              type="date"
-              label="Hedef YKS (TYT) Sınav Tarihin"
-              value={examDate}
-              onChange={(e) => setExamDate(e.target.value)}
-              hint={
-                remaining > 0
-                  ? `Geri sayım: YKS'ye ${remaining} gün. ÖSYM takvimine göre istediğin zaman Ayarlar'dan güncelleyebilirsin.`
-                  : 'ÖSYM takvimine göre hedef tarihini seç.'
-              }
-            />
+            <div
+              className={`qm-onb-callout ${isMaarif ? 'is-maarif' : 'is-klasik'}`}
+              data-testid="onboarding-curriculum-detected"
+            >
+              <span className="qm-onb-callout-icon">
+                <Icon name={isMaarif ? 'sparkles' : 'book-open'} size={18} />
+              </span>
+              <div className="qm-onb-callout-copy">
+                <strong className="qm-onb-callout-title">
+                  {isMaarif
+                    ? 'Türkiye Yüzyılı Maarif Modeli algılandı'
+                    : 'Klasik MEB Müfredatı (YKS 2027) seçildi'}
+                </strong>
+                <p className="qm-onb-callout-desc">
+                  {yksYear === 2028
+                    ? '11. sınıf Maarif konuları + YKS 2028 TYT havuzu senin için otomatik hazırlandı.'
+                    : yksYear === 2029
+                      ? '10. sınıf Maarif temeli + YKS 2029 TYT havuzu senin için otomatik hazırlandı.'
+                      : 'Güncel YKS 2027 TYT ve AYT konu havuzu aktif.'}
+                </p>
+              </div>
+            </div>
           </div>
         )}
 
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-2)',
-            paddingTop: 'var(--space-2)',
-            borderTop: '1px solid var(--border)',
-          }}
-        >
+        {/* STEP 2 — Daily Goal & Opt-In Streak Reminder */}
+        {step === 1 && (
+          <div className="qm-onb-step">
+            <div>
+              <h3 className="qm-onb-title">Günlük Hedef &amp; Seri Hatırlatıcı</h3>
+              <p className="qm-onb-sub">
+                Kendi temponu seç. Kör Nokta kontrolü ve FSRS tekrarların bu hedefe göre dengelenir.
+              </p>
+            </div>
+
+            <div className="qm-field">
+              <span className="qm-field-label">Günlük Tekrar Hedefi (Kart)</span>
+              <div className="qm-chip-group">
+                {DAILY_GOAL_PRESETS.map((goal) => (
+                  <Chip
+                    key={goal}
+                    selected={dailyGoal === goal}
+                    onClick={() => setDailyGoal(goal)}
+                  >
+                    {goal} kart
+                  </Chip>
+                ))}
+              </div>
+            </div>
+
+            <div className="qm-field">
+              <span className="qm-field-label">Günlük Çalışma Süresi</span>
+              <div className="qm-chip-group">
+                {STUDY_MINUTE_PRESETS.map((mins) => (
+                  <Chip
+                    key={mins}
+                    selected={dailyStudyMinutes === mins}
+                    onClick={() => setDailyStudyMinutes(mins)}
+                  >
+                    {mins} dk
+                  </Chip>
+                ))}
+              </div>
+            </div>
+
+            <div className="qm-onb-reminder-box">
+              <Switch
+                label="Günlük seri & motivasyon hatırlatıcısı"
+                description="İsteğe bağlı — gün içinde çalışmadıysan nazikçe hatırlatır."
+                checked={remindersEnabled}
+                onChange={(checked) => void handleToggleReminders(checked)}
+              />
+
+              {remindersEnabled && (
+                <div className="qm-onb-reminder-controls">
+                  <div className="qm-onb-reminder-row">
+                    <div className="qm-field" style={{ flex: '1 1 130px' }}>
+                      <label htmlFor="qm-onb-rem-time" className="qm-field-label">
+                        Hatırlatma Saati
+                      </label>
+                      <input
+                        id="qm-onb-rem-time"
+                        type="time"
+                        className="qm-input tabular"
+                        value={reminderTime}
+                        onChange={(e) => setReminderTime(e.target.value || '19:30')}
+                      />
+                    </div>
+                    <div className="qm-field" style={{ flex: '1.2 1 160px' }}>
+                      <span className="qm-field-label">Mesaj Tonu</span>
+                      <SegmentedControl<'calm' | 'energetic'>
+                        ariaLabel="Hatırlatma tonu"
+                        fullWidth
+                        value={reminderTone}
+                        options={[
+                          { value: 'calm', label: 'Sakin' },
+                          { value: 'energetic', label: 'Enerjik' },
+                        ]}
+                        onChange={setReminderTone}
+                      />
+                    </div>
+                  </div>
+                  {permHint && <p className="qm-onb-perm-hint">{permHint}</p>}
+                </div>
+              )}
+
+              <p className="qm-onb-reminder-note">
+                İstemediğin an Ayarlar&apos;dan tek dokunuşla kapatabilirsin.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3 — Ready Preview & Launch Tour / Direct / Demo */}
+        {step === 2 && (
+          <div className="qm-onb-step">
+            <div>
+              <h3 className="qm-onb-title">%100 Cihazında · Başlamaya Hazırsın</h3>
+              <p className="qm-onb-sub">
+                Hesap yok, reklam yok, abonelik yok. Tüm soruların ve programın yalnızca sende saklanır.
+              </p>
+            </div>
+
+            <div className="qm-onb-ready-grid">
+              {readyPills.map((item) => (
+                <div key={item.title} className="qm-onb-ready-pill">
+                  <span className="qm-onb-ready-icon">
+                    <Icon name={item.icon} size={17} />
+                  </span>
+                  <div className="qm-onb-ready-copy">
+                    <strong>{item.title}</strong>
+                    <span>{item.sub}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="qm-onb-date-box">
+              <TextField
+                type="date"
+                label="Hedef YKS (TYT) Sınav Tarihin"
+                value={examDate}
+                onChange={(e) => setExamDate(e.target.value)}
+                hint={
+                  remaining > 0
+                    ? `Geri sayım: YKS ${yksYear}'ye ${remaining} gün. İstediğin zaman Ayarlar'dan güncelleyebilirsin.`
+                    : 'ÖSYM takvimine göre hedef tarihini seç.'
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Footer Actions */}
+        <div className="qm-onb-footer">
           {step > 0 ? (
             <Button variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={loadingDemo}>
               Geri
             </Button>
           ) : (
-            <Button variant="ghost" onClick={finishEmpty} disabled={loadingDemo}>
+            <Button variant="ghost" onClick={() => void finishEmpty()} disabled={loadingDemo}>
               Atla
             </Button>
           )}
@@ -211,17 +463,34 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
               Devam
             </Button>
           ) : (
-            <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-              <Button variant="secondary" onClick={finishEmpty} disabled={loadingDemo}>
-                Boş başla
+            <div className="qm-onb-finish-actions">
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="onboarding-finish-direct"
+                onClick={() => void finishEmpty()}
+                disabled={loadingDemo}
+              >
+                Direkt Başla
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="sparkles"
+                loading={loadingDemo}
+                onClick={() => void finishWithDemo()}
+              >
+                Örnek verilerle dene
               </Button>
               <Button
                 variant="primary"
-                icon="sparkles"
-                loading={loadingDemo}
-                onClick={finishWithDemo}
+                size="sm"
+                icon="compass"
+                data-testid="onboarding-start-tour"
+                onClick={() => void finishWithTour()}
+                disabled={loadingDemo}
               >
-                Örnek verilerle dene
+                Uygulama Turuyla Başla
               </Button>
             </div>
           )}

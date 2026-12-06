@@ -3,6 +3,15 @@ import { filesFromIncomingShareEvent } from '../incomingShare';
 import type { PlatformAdapter } from './index';
 
 export function createWebPlatform(kind: PlatformAdapter['kind'] = 'web'): PlatformAdapter {
+  let streakReminderTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearWebReminderTimer = () => {
+    if (streakReminderTimer !== null) {
+      clearTimeout(streakReminderTimer);
+      streakReminderTimer = null;
+    }
+  };
+
   return {
     kind,
 
@@ -179,6 +188,70 @@ export function createWebPlatform(kind: PlatformAdapter['kind'] = 'web'): Platfo
       };
       window.addEventListener('qm-incoming-share', listener);
       return () => window.removeEventListener('qm-incoming-share', listener);
+    },
+
+    async requestNotificationPermission(): Promise<'granted' | 'denied' | 'unsupported'> {
+      if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+        return 'unsupported';
+      }
+      if (Notification.permission === 'granted') return 'granted';
+      if (Notification.permission === 'denied') return 'denied';
+      try {
+        const result = await Notification.requestPermission();
+        return result === 'granted' ? 'granted' : 'denied';
+      } catch {
+        return 'denied';
+      }
+    },
+
+    async scheduleStreakReminder(opts: {
+      hour: number;
+      minute: number;
+      title: string;
+      body: string;
+    }): Promise<boolean> {
+      clearWebReminderTimer();
+      if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+        return false;
+      }
+      if (Notification.permission !== 'granted') {
+        return false;
+      }
+
+      const now = new Date();
+      const target = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        Math.max(0, Math.min(23, Math.floor(opts.hour))),
+        Math.max(0, Math.min(59, Math.floor(opts.minute))),
+        0,
+        0,
+      );
+      if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 1);
+      }
+      const delayMs = Math.max(1000, target.getTime() - now.getTime());
+
+      streakReminderTimer = setTimeout(() => {
+        streakReminderTimer = null;
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(opts.title, {
+              body: opts.body,
+              tag: 'questmark-streak-reminder',
+            });
+          }
+        } catch {
+          // Ignore browser notification runtime errors
+        }
+      }, delayMs);
+
+      return true;
+    },
+
+    async cancelStreakReminder(): Promise<void> {
+      clearWebReminderTimer();
     },
   };
 }

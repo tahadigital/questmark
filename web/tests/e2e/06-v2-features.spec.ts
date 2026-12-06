@@ -274,6 +274,12 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     await expect(page.getByText(/4 soruyu işaretledin, 1 soru boş kaldı/)).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Sınavı Bitir' }).click();
 
+    // v4: First qualifying activity of the day pops BadgeUpgradeModal — close it cleanly
+    const streakCloseBtn = page.getByTestId('streak-upgrade-close-btn');
+    await expect(streakCloseBtn).toBeVisible({ timeout: 5_000 });
+    await streakCloseBtn.click();
+    await expect(page.getByTestId('badge-upgrade-modal')).toBeHidden();
+
     // Scorecard renders with ÖSYM Net (D − Y/4)
     await expect(page.getByTestId('mini-exam-results')).toBeVisible();
     await expect(page.getByText('ÖSYM NET (D − Y/4)')).toBeVisible();
@@ -761,11 +767,11 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
 
           // 1. Settings About + BrandMark
           await page.goto('/#/settings');
-          const aboutHeading = page.getByText('Gizlilik Özeti — %100 Yerel ve Çevrimdışı');
+          const aboutHeading = page.getByText(/Gizlilik Özeti — .*100 Yerel ve Çevrimdışı/);
           await aboutHeading.scrollIntoViewIfNeeded();
           await expect(aboutHeading).toBeVisible();
-          await expect(page.getByText('v3.1.0')).toBeVisible();
-          await expect(page.getByText('Sürüm 3.1', { exact: true })).toBeVisible();
+          await expect(page.getByText('v4.0.0')).toBeVisible();
+          await expect(page.getByText('v4.0', { exact: true }).first()).toBeVisible();
           await expect(page.getByTestId('about-developer-card')).toContainText('Taha Yasin Altaş');
           await expect(page.getByTestId('about-developer-card')).toContainText(
             'tahayasinaltas25@gmail.com',

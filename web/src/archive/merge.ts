@@ -1,8 +1,10 @@
 import { newId } from '../core/ids';
 import { DEFAULT_SETTINGS } from '../core/settings';
+import { normalizeStreakState } from '../core/streak';
 import type {
   AiHintPack,
   Book,
+  DailyActivityRecord,
   Deneme,
   ErrorLogEntry,
   MiniExamRecord,
@@ -12,7 +14,12 @@ import type {
   ScanDoc,
   Session,
   Settings,
+  StreakState,
+  StudyPlanBlock,
+  StudyPlanLog,
+  StudyStopwatchLog,
   Topic,
+  TopicProgressRecord,
 } from '../core/types';
 import type {
   ArchiveBlobMeta,
@@ -154,6 +161,41 @@ export function mergeSettingsValues(
       next[key] = remoteVal;
       changed = true;
     }
+  }
+
+  // Adopt v4 curriculum / YKS profile preferences if local is still at default
+  if (
+    remote.yksYear !== undefined &&
+    (local.yksYear ?? DEFAULT_SETTINGS.yksYear) === DEFAULT_SETTINGS.yksYear &&
+    remote.yksYear !== (local.yksYear ?? DEFAULT_SETTINGS.yksYear)
+  ) {
+    next.yksYear = remote.yksYear;
+    changed = true;
+  }
+  if (
+    remote.yksField !== undefined &&
+    (local.yksField ?? DEFAULT_SETTINGS.yksField) === DEFAULT_SETTINGS.yksField &&
+    remote.yksField !== (local.yksField ?? DEFAULT_SETTINGS.yksField)
+  ) {
+    next.yksField = remote.yksField;
+    changed = true;
+  }
+  if (
+    remote.gradeLevel !== undefined &&
+    (local.gradeLevel ?? DEFAULT_SETTINGS.gradeLevel) === DEFAULT_SETTINGS.gradeLevel &&
+    remote.gradeLevel !== (local.gradeLevel ?? DEFAULT_SETTINGS.gradeLevel)
+  ) {
+    next.gradeLevel = remote.gradeLevel;
+    changed = true;
+  }
+  if (
+    remote.curriculumOverride !== undefined &&
+    (local.curriculumOverride ?? DEFAULT_SETTINGS.curriculumOverride) ===
+      DEFAULT_SETTINGS.curriculumOverride &&
+    remote.curriculumOverride !== (local.curriculumOverride ?? DEFAULT_SETTINGS.curriculumOverride)
+  ) {
+    next.curriculumOverride = remote.curriculumOverride;
+    changed = true;
   }
 
   if (includesApiKeys && remote.ai?.providers) {
@@ -390,6 +432,157 @@ export function computeMergePlan(
     }
   }
 
+  // 10b. TopicProgress (v4.0: LWW by updatedAt)
+  const localTopicProgress = new Map<string, TopicProgressRecord>(
+    (local.topicProgress ?? []).map((t) => [t.id, t]),
+  );
+  const topicProgressToPut: TopicProgressRecord[] = [];
+  let topicProgressAdded = 0;
+  let topicProgressUpdated = 0;
+
+  for (const remote of remoteData.topicProgress ?? []) {
+    const existing = localTopicProgress.get(remote.id);
+    if (!existing) {
+      topicProgressToPut.push(remote);
+      topicProgressAdded += 1;
+      continue;
+    }
+    if (deepEqual(existing, remote)) continue;
+    if (remote.updatedAt > existing.updatedAt) {
+      topicProgressToPut.push(remote);
+      topicProgressUpdated += 1;
+    }
+  }
+
+  // 10c. StudyPlans (v4.0: LWW by updatedAt + deletedAt tombstones)
+  const localStudyPlans = new Map<string, StudyPlanBlock>(
+    (local.studyPlans ?? []).map((p) => [p.id, p]),
+  );
+  const studyPlansToPut: StudyPlanBlock[] = [];
+  let studyPlansAdded = 0;
+  let studyPlansUpdated = 0;
+
+  for (const remote of remoteData.studyPlans ?? []) {
+    const existing = localStudyPlans.get(remote.id);
+    if (!existing) {
+      studyPlansToPut.push(remote);
+      studyPlansAdded += 1;
+      continue;
+    }
+    if (deepEqual(existing, remote)) continue;
+    if (resolveLww(existing, remote) === 'remote') {
+      studyPlansToPut.push(remote);
+      studyPlansUpdated += 1;
+    }
+  }
+
+  // 10d. StudyPlanLogs (v4.0: newer completedAt wins)
+  const localStudyPlanLogs = new Map<string, StudyPlanLog>(
+    (local.studyPlanLogs ?? []).map((l) => [l.id, l]),
+  );
+  const studyPlanLogsToPut: StudyPlanLog[] = [];
+  let studyPlanLogsAdded = 0;
+  let studyPlanLogsUpdated = 0;
+
+  for (const remote of remoteData.studyPlanLogs ?? []) {
+    const existing = localStudyPlanLogs.get(remote.id);
+    if (!existing) {
+      studyPlanLogsToPut.push(remote);
+      studyPlanLogsAdded += 1;
+      continue;
+    }
+    if (deepEqual(existing, remote)) continue;
+    if (remote.completedAt > existing.completedAt) {
+      studyPlanLogsToPut.push(remote);
+      studyPlanLogsUpdated += 1;
+    }
+  }
+
+  // 10e. StudyStopwatchLogs (v4.0: immutable union by id)
+  const localStopwatchIds = new Set((local.studyStopwatchLogs ?? []).map((s) => s.id));
+  const studyStopwatchLogsToPut: StudyStopwatchLog[] = [];
+  for (const remote of remoteData.studyStopwatchLogs ?? []) {
+    if (!localStopwatchIds.has(remote.id)) {
+      studyStopwatchLogsToPut.push(remote);
+      localStopwatchIds.add(remote.id);
+    }
+  }
+
+  // 10f. DailyActivity (v4.0: non-destructive day union)
+  const localDaily = new Map<string, DailyActivityRecord>(
+    (local.dailyActivity ?? []).map((d) => [d.date, d]),
+  );
+  const dailyActivityToPut: DailyActivityRecord[] = [];
+  let dailyActivityAdded = 0;
+  let dailyActivityUpdated = 0;
+
+  for (const remote of remoteData.dailyActivity ?? []) {
+    const existing = localDaily.get(remote.date);
+    if (!existing) {
+      dailyActivityToPut.push(remote);
+      localDaily.set(remote.date, remote);
+      dailyActivityAdded += 1;
+      continue;
+    }
+    if (deepEqual(existing, remote)) continue;
+    const activities = [...existing.activities];
+    for (const kind of remote.activities) {
+      if (!activities.includes(kind)) activities.push(kind);
+    }
+    const mergedDay: DailyActivityRecord = {
+      date: existing.date,
+      activities,
+      count: Math.max(existing.count, remote.count),
+      totalStudySec: Math.max(existing.totalStudySec, remote.totalStudySec),
+      ...(existing.shieldUsed || remote.shieldUsed ? { shieldUsed: true } : {}),
+      firstActivityAt: Math.min(existing.firstActivityAt, remote.firstActivityAt),
+      updatedAt: Math.max(existing.updatedAt, remote.updatedAt),
+    };
+    if (!deepEqual(mergedDay, existing)) {
+      dailyActivityToPut.push(mergedDay);
+      localDaily.set(mergedDay.date, mergedDay);
+      dailyActivityUpdated += 1;
+    }
+  }
+
+  // 10g. StreakState (v4.0: monotonic merge, strictly idempotent)
+  let nextStreakState: StreakState | null = null;
+  if (remoteData.streakState) {
+    const remoteStreak = normalizeStreakState(remoteData.streakState);
+    if (!local.streakState) {
+      nextStreakState = remoteStreak;
+    } else {
+      const localStreak = normalizeStreakState(local.streakState);
+      const localDate = localStreak.lastActiveDate ?? '';
+      const remoteDate = remoteStreak.lastActiveDate ?? '';
+      const remoteMoreRecent =
+        remoteDate > localDate ||
+        (remoteDate === localDate && remoteStreak.currentStreak > localStreak.currentStreak);
+      const primary = remoteMoreRecent ? remoteStreak : localStreak;
+      const mergedStreak: StreakState = {
+        currentStreak: primary.currentStreak,
+        longestStreak: Math.max(localStreak.longestStreak, remoteStreak.longestStreak),
+        lastActiveDate: primary.lastActiveDate,
+        lastCelebratedDate: primary.lastCelebratedDate,
+        unlockedMilestones: Array.from(
+          new Set([...localStreak.unlockedMilestones, ...remoteStreak.unlockedMilestones]),
+        ).sort((a, b) => a - b),
+        shieldWeekKey: primary.shieldWeekKey,
+        shieldUsedThisWeek:
+          localStreak.shieldWeekKey === remoteStreak.shieldWeekKey
+            ? localStreak.shieldUsedThisWeek || remoteStreak.shieldUsedThisWeek
+            : primary.shieldUsedThisWeek,
+        shieldUsedDates: Array.from(
+          new Set([...localStreak.shieldUsedDates, ...remoteStreak.shieldUsedDates]),
+        ).sort(),
+        totalActiveDays: Math.max(localStreak.totalActiveDays, remoteStreak.totalActiveDays),
+      };
+      if (!deepEqual(mergedStreak, localStreak)) {
+        nextStreakState = mergedStreak;
+      }
+    }
+  }
+
   // 11. Settings & customTopics
   const nextSettings = mergeSettingsValues(local.settings, remoteData.settings, manifest.includes.apiKeys);
 
@@ -418,9 +611,15 @@ export function computeMergePlan(
     sessionsToPut.length +
     aiCacheToPut.length +
     miniExamsToPut.length +
+    topicProgressToPut.length +
+    studyPlansToPut.length +
+    studyPlanLogsToPut.length +
+    studyStopwatchLogsToPut.length +
+    dailyActivityToPut.length +
     blobsToInsert.length +
     (nextSettings ? 1 : 0) +
-    (nextCustomTopics ? 1 : 0);
+    (nextCustomTopics ? 1 : 0) +
+    (nextStreakState ? 1 : 0);
 
   const estimate: MergeEstimate = {
     questionsAdded,
@@ -438,6 +637,16 @@ export function computeMergePlan(
     aiCacheAdded: aiCacheToPut.length,
     miniExamsAdded,
     miniExamsUpdated,
+    topicProgressAdded,
+    topicProgressUpdated,
+    studyPlansAdded,
+    studyPlansUpdated,
+    studyPlanLogsAdded,
+    studyPlanLogsUpdated,
+    studyStopwatchLogsAdded: studyStopwatchLogsToPut.length,
+    dailyActivityAdded,
+    dailyActivityUpdated,
+    streakStateUpdated: nextStreakState !== null,
     blobsAdded: blobsToInsert.length,
     blobsDeduped,
     totalChanges,
@@ -453,10 +662,16 @@ export function computeMergePlan(
     sessionsToPut,
     aiCacheToPut,
     miniExamsToPut,
+    topicProgressToPut,
+    studyPlansToPut,
+    studyPlanLogsToPut,
+    studyStopwatchLogsToPut,
+    dailyActivityToPut,
     blobsToInsert,
     blobIdRemap,
     nextSettings,
     nextCustomTopics,
+    nextStreakState,
     estimate,
   };
 }

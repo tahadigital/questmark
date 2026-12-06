@@ -6,6 +6,8 @@ import type {
   AiHintPack,
   Book,
   BookConfig,
+  CurriculumSystem,
+  DailyActivityRecord,
   DeckFilter,
   DeckOptions,
   Deneme,
@@ -20,6 +22,8 @@ import type {
   NewGameScoreInput,
   NewMiniExamInput,
   NewQuestionInput,
+  NewStudyPlanBlockInput,
+  NewStudyStopwatchLogInput,
   Question,
   ReviewLog,
   ScanDoc,
@@ -27,11 +31,24 @@ import type {
   Session,
   SessionStats,
   SrsState,
+  StreakActivityKind,
+  StudyPlanBlock,
+  StudyPlanLog,
+  StudyStopwatchLog,
+  TopicProgressRecord,
+  TopicStatus,
 } from '../types';
 import { db } from './db';
 import { queryQuestions } from './query';
 
-export type { NewFocusSessionInput, NewGameScoreInput, NewMiniExamInput, NewQuestionInput };
+export type {
+  NewFocusSessionInput,
+  NewGameScoreInput,
+  NewMiniExamInput,
+  NewQuestionInput,
+  NewStudyPlanBlockInput,
+  NewStudyStopwatchLogInput,
+};
 
 /**
  * Standard ÖSYM net calculation (4 yanlış 1 doğruyu götürür), rounded to 2 decimal places.
@@ -570,5 +587,459 @@ export const FocusSessions = {
   async todayMinutes(now: number = Date.now()): Promise<number> {
     const all = await db.focusSessions.toArray();
     return totalMinutesForDay(all, toLocalDayKey(now));
+  },
+};
+
+// ===== v4.0 Repositories: DailyActivity, TopicProgress, StudyPlans, StudyPlanLogs, StudyStopwatchLogs =====
+
+function normalizeTimeHHMM(raw: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(raw.trim());
+  if (!m) return '17:00';
+  const h = Math.max(0, Math.min(23, Number(m[1])));
+  const min = Math.max(0, Math.min(59, Number(m[2])));
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+export function getLocalWeekBounds(now: number = Date.now()): { startDate: string; endDate: string } {
+  const d = new Date(now);
+  const day = d.getDay(); // 0=Sun, 1=Mon..6=Sat
+  const offsetToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offsetToMon, 12, 0, 0, 0);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 12, 0, 0, 0);
+  return {
+    startDate: toLocalDayKey(mon.getTime()),
+    endDate: toLocalDayKey(sun.getTime()),
+  };
+}
+
+export const DailyActivity = {
+  async get(date: string): Promise<DailyActivityRecord | undefined> {
+    return db.dailyActivity.get(date);
+  },
+
+  async upsert(record: DailyActivityRecord): Promise<DailyActivityRecord> {
+    await db.dailyActivity.put(record);
+    return record;
+  },
+
+  async recordActivity(
+    date: string,
+    kind: StreakActivityKind,
+    opts?: {
+      addStudySec?: number;
+      qualifiesForCount?: boolean;
+      shieldUsed?: boolean;
+      at?: number;
+    },
+  ): Promise<DailyActivityRecord> {
+    const now = opts?.at ?? Date.now();
+    const addSec = Math.max(0, Math.round(opts?.addStudySec ?? 0));
+    const qualifies = opts?.qualifiesForCount ?? true;
+
+    return await db.transaction('rw', db.dailyActivity, async () => {
+      const existing = await db.dailyActivity.get(date);
+      const activities = existing ? [...existing.activities] : [];
+      if (qualifies && !activities.includes(kind)) {
+        activities.push(kind);
+      }
+      const next: DailyActivityRecord = {
+        date,
+        activities,
+        count: (existing?.count ?? 0) + (qualifies ? 1 : 0),
+        totalStudySec: (existing?.totalStudySec ?? 0) + addSec,
+        ...(existing?.shieldUsed || opts?.shieldUsed ? { shieldUsed: true } : {}),
+        firstActivityAt: existing ? Math.min(existing.firstActivityAt, now) : now,
+        updatedAt: Math.max(existing?.updatedAt ?? 0, now),
+      };
+      await db.dailyActivity.put(next);
+      return next;
+    });
+  },
+
+  async listRange(startDate: string, endDate: string): Promise<DailyActivityRecord[]> {
+    return db.dailyActivity.where('date').between(startDate, endDate, true, true).sortBy('date');
+  },
+
+  async listRecent(limit = 30): Promise<DailyActivityRecord[]> {
+    const all = await db.dailyActivity.orderBy('date').reverse().limit(Math.max(0, limit)).toArray();
+    return all;
+  },
+
+  async listAll(): Promise<DailyActivityRecord[]> {
+    return db.dailyActivity.orderBy('date').toArray();
+  },
+};
+
+export interface UpsertTopicProgressInput {
+  system: CurriculumSystem;
+  subjectId: string;
+  topicId: string;
+  status?: TopicStatus;
+  easyBestPct?: number | null;
+  hardBestPct?: number | null;
+  quizAttempts?: number;
+  notes?: string;
+  updatedAt?: number;
+}
+
+export const TopicProgress = {
+  makeId(system: CurriculumSystem, topicId: string): string {
+    return `${system}:${topicId}`;
+  },
+
+  async get(system: CurriculumSystem, topicId: string): Promise<TopicProgressRecord | undefined> {
+    return db.topicProgress.get(this.makeId(system, topicId));
+  },
+
+  async getById(id: string): Promise<TopicProgressRecord | undefined> {
+    return db.topicProgress.get(id);
+  },
+
+  async upsert(input: UpsertTopicProgressInput): Promise<TopicProgressRecord> {
+    const id = this.makeId(input.system, input.topicId);
+    const now = input.updatedAt ?? Date.now();
+    const existing = await db.topicProgress.get(id);
+
+    const clampPct = (v: number | null | undefined): number | null => {
+      if (v === null || v === undefined || !Number.isFinite(v)) return null;
+      return Math.max(0, Math.min(100, Math.round(v)));
+    };
+
+    const record: TopicProgressRecord = {
+      id,
+      system: input.system,
+      subjectId: input.subjectId,
+      topicId: input.topicId,
+      status: input.status ?? existing?.status ?? 'eksik',
+      easyBestPct:
+        input.easyBestPct !== undefined ? clampPct(input.easyBestPct) : (existing?.easyBestPct ?? null),
+      hardBestPct:
+        input.hardBestPct !== undefined ? clampPct(input.hardBestPct) : (existing?.hardBestPct ?? null),
+      quizAttempts:
+        input.quizAttempts !== undefined
+          ? Math.max(0, Math.round(input.quizAttempts))
+          : (existing?.quizAttempts ?? 0),
+      ...(input.notes !== undefined
+        ? { notes: input.notes }
+        : existing?.notes !== undefined
+          ? { notes: existing.notes }
+          : {}),
+      updatedAt: now,
+    };
+
+    await db.topicProgress.put(record);
+    emit('topicProgress:saved', {
+      id: record.id,
+      system: record.system,
+      subjectId: record.subjectId,
+      topicId: record.topicId,
+      status: record.status,
+    });
+    return record;
+  },
+
+  async setStatus(
+    system: CurriculumSystem,
+    subjectId: string,
+    topicId: string,
+    status: TopicStatus,
+  ): Promise<TopicProgressRecord> {
+    return this.upsert({ system, subjectId, topicId, status });
+  },
+
+  async recordQuizResult(input: {
+    system: CurriculumSystem;
+    subjectId: string;
+    topicId: string;
+    difficulty: 'easy' | 'hard';
+    pct: number;
+    autoPromoteStatus?: boolean;
+  }): Promise<TopicProgressRecord> {
+    const id = this.makeId(input.system, input.topicId);
+    const existing = await db.topicProgress.get(id);
+    const clampedPct = Math.max(0, Math.min(100, Math.round(input.pct)));
+    const prevEasy = existing?.easyBestPct ?? null;
+    const prevHard = existing?.hardBestPct ?? null;
+    const nextEasy =
+      input.difficulty === 'easy' ? Math.max(prevEasy ?? -1, clampedPct) : prevEasy;
+    const nextHard =
+      input.difficulty === 'hard' ? Math.max(prevHard ?? -1, clampedPct) : prevHard;
+
+    let nextStatus: TopicStatus = existing?.status ?? 'eksik';
+    if (input.autoPromoteStatus !== false) {
+      if (clampedPct >= 80) {
+        nextStatus = 'tamamlandi';
+      } else if (clampedPct < 50 && nextStatus === 'tamamlandi') {
+        nextStatus = 'tekrar_gerekli';
+      } else if (nextStatus === 'eksik') {
+        nextStatus = 'calisiliyor';
+      }
+    }
+
+    return this.upsert({
+      system: input.system,
+      subjectId: input.subjectId,
+      topicId: input.topicId,
+      status: nextStatus,
+      easyBestPct: nextEasy,
+      hardBestPct: nextHard,
+      quizAttempts: (existing?.quizAttempts ?? 0) + 1,
+    });
+  },
+
+  async listBySystem(system: CurriculumSystem): Promise<TopicProgressRecord[]> {
+    return db.topicProgress.where('system').equals(system).toArray();
+  },
+
+  async listBySubject(system: CurriculumSystem, subjectId: string): Promise<TopicProgressRecord[]> {
+    const rows = await db.topicProgress.where('system').equals(system).toArray();
+    return rows.filter((r) => r.subjectId === subjectId);
+  },
+
+  async listAll(): Promise<TopicProgressRecord[]> {
+    return db.topicProgress.toArray();
+  },
+};
+
+export const StudyPlans = {
+  async create(input: NewStudyPlanBlockInput): Promise<StudyPlanBlock> {
+    const now = Date.now();
+    const createdAt = input.createdAt ?? now;
+    const dayOfWeek = Math.max(-1, Math.min(6, Math.round(input.dayOfWeek)));
+    const record: StudyPlanBlock = {
+      id: input.id ?? newId(),
+      dayOfWeek,
+      startTime: normalizeTimeHHMM(input.startTime),
+      durationMin: Math.max(5, Math.min(600, Math.round(input.durationMin))),
+      subjectId: input.subjectId,
+      ...(input.topicId !== undefined ? { topicId: input.topicId } : { topicId: null }),
+      title: input.title.trim() || 'Çalışma Bloğu',
+      active: input.active ?? true,
+      createdAt,
+      updatedAt: input.updatedAt ?? createdAt,
+      deletedAt: input.deletedAt ?? null,
+    };
+    await db.studyPlans.put(record);
+    emit('studyPlan:saved', { id: record.id });
+    return record;
+  },
+
+  async update(id: string, patch: Partial<StudyPlanBlock>): Promise<void> {
+    const normalized: Partial<StudyPlanBlock> = { ...patch };
+    if (normalized.startTime !== undefined) {
+      normalized.startTime = normalizeTimeHHMM(normalized.startTime);
+    }
+    if (normalized.durationMin !== undefined) {
+      normalized.durationMin = Math.max(5, Math.min(600, Math.round(normalized.durationMin)));
+    }
+    if (normalized.dayOfWeek !== undefined) {
+      normalized.dayOfWeek = Math.max(-1, Math.min(6, Math.round(normalized.dayOfWeek)));
+    }
+    const count = await db.studyPlans.update(id, { ...normalized, updatedAt: Date.now() });
+    if (count > 0) {
+      emit('studyPlan:saved', { id });
+    }
+  },
+
+  async softDelete(id: string): Promise<void> {
+    const now = Date.now();
+    const count = await db.studyPlans.update(id, { deletedAt: now, active: false, updatedAt: now });
+    if (count > 0) {
+      emit('studyPlan:saved', { id });
+    }
+  },
+
+  async get(id: string): Promise<StudyPlanBlock | undefined> {
+    return db.studyPlans.get(id);
+  },
+
+  async list(opts?: { includeInactive?: boolean }): Promise<StudyPlanBlock[]> {
+    const all = await db.studyPlans.toArray();
+    return all
+      .filter((b) => b.deletedAt === null && (opts?.includeInactive || b.active))
+      .sort(
+        (a, b) =>
+          a.dayOfWeek - b.dayOfWeek ||
+          a.startTime.localeCompare(b.startTime) ||
+          a.createdAt - b.createdAt,
+      );
+  },
+
+  async listForDay(
+    dayOfWeek: number,
+    opts?: { includeInactive?: boolean },
+  ): Promise<StudyPlanBlock[]> {
+    const all = await this.list(opts);
+    return all
+      .filter((b) => b.dayOfWeek === dayOfWeek || b.dayOfWeek === -1)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.createdAt - b.createdAt);
+  },
+};
+
+export const StudyPlanLogs = {
+  makeId(date: string, blockId: string): string {
+    return `${date}:${blockId}`;
+  },
+
+  async mark(input: {
+    date: string;
+    blockId: string;
+    status: 'done' | 'skipped';
+    actualMin?: number;
+    completedAt?: number;
+  }): Promise<StudyPlanLog> {
+    const record: StudyPlanLog = {
+      id: this.makeId(input.date, input.blockId),
+      date: input.date,
+      blockId: input.blockId,
+      status: input.status,
+      completedAt: input.completedAt ?? Date.now(),
+      ...(input.actualMin !== undefined
+        ? { actualMin: Math.max(0, Math.round(input.actualMin)) }
+        : {}),
+    };
+    await db.studyPlanLogs.put(record);
+    emit('studyPlanLog:saved', {
+      id: record.id,
+      date: record.date,
+      blockId: record.blockId,
+      status: record.status,
+    });
+    return record;
+  },
+
+  async unmark(date: string, blockId: string): Promise<void> {
+    await db.studyPlanLogs.delete(this.makeId(date, blockId));
+  },
+
+  async get(date: string, blockId: string): Promise<StudyPlanLog | undefined> {
+    return db.studyPlanLogs.get(this.makeId(date, blockId));
+  },
+
+  async listByDate(date: string): Promise<StudyPlanLog[]> {
+    return db.studyPlanLogs.where('date').equals(date).toArray();
+  },
+
+  async listRange(startDate: string, endDate: string): Promise<StudyPlanLog[]> {
+    return db.studyPlanLogs.where('date').between(startDate, endDate, true, true).toArray();
+  },
+
+  async listAll(): Promise<StudyPlanLog[]> {
+    return db.studyPlanLogs.toArray();
+  },
+};
+
+/**
+ * Pure aggregator merging `studyStopwatchLogs` and `focusSessions` (with `subjectId`)
+ * into total study seconds keyed by `subjectId`.
+ */
+export function aggregateStudySecondsBySubject(
+  stopwatchLogs: StudyStopwatchLog[],
+  focusSessions: FocusSessionRecord[],
+  filter?: { date?: string; startDate?: string; endDate?: string },
+): Record<string, number> {
+  const matchesDate = (dayKey: string): boolean => {
+    if (!filter) return true;
+    if (filter.date) return dayKey === filter.date;
+    if (filter.startDate && dayKey < filter.startDate) return false;
+    if (filter.endDate && dayKey > filter.endDate) return false;
+    return true;
+  };
+
+  const totals: Record<string, number> = {};
+
+  for (const log of stopwatchLogs) {
+    if (!log.subjectId || !matchesDate(log.date)) continue;
+    totals[log.subjectId] = (totals[log.subjectId] ?? 0) + Math.max(0, log.durationSec);
+  }
+
+  for (const sess of focusSessions) {
+    if (!sess.subjectId) continue;
+    const dayKey = toLocalDayKey(sess.completedAt);
+    if (!matchesDate(dayKey)) continue;
+    totals[sess.subjectId] = (totals[sess.subjectId] ?? 0) + Math.max(0, sess.actualSec);
+  }
+
+  return totals;
+}
+
+export const StudyStopwatchLogs = {
+  async record(input: NewStudyStopwatchLogInput): Promise<StudyStopwatchLog> {
+    const durationSec = Math.max(0, Math.round(input.durationSec));
+    const endedAt = input.endedAt;
+    const date = input.date ?? toLocalDayKey(endedAt);
+    const record: StudyStopwatchLog = {
+      id: input.id ?? newId(),
+      date,
+      subjectId: input.subjectId,
+      ...(input.topicId !== undefined ? { topicId: input.topicId } : { topicId: null }),
+      ...(input.label !== undefined && input.label.trim().length > 0
+        ? { label: input.label.trim() }
+        : {}),
+      durationSec,
+      startedAt: input.startedAt,
+      endedAt,
+      countedForStreak: input.countedForStreak ?? durationSec >= 300,
+    };
+    await db.studyStopwatchLogs.put(record);
+    emit('stopwatch:saved', {
+      id: record.id,
+      subjectId: record.subjectId,
+      durationSec: record.durationSec,
+      countedForStreak: record.countedForStreak,
+    });
+    return record;
+  },
+
+  async delete(id: string): Promise<void> {
+    await db.studyStopwatchLogs.delete(id);
+  },
+
+  async listByDate(date: string): Promise<StudyStopwatchLog[]> {
+    const rows = await db.studyStopwatchLogs.where('date').equals(date).toArray();
+    return rows.sort((a, b) => b.endedAt - a.endedAt);
+  },
+
+  async listBySubject(subjectId: string, limit = 50): Promise<StudyStopwatchLog[]> {
+    const rows = await db.studyStopwatchLogs.where('subjectId').equals(subjectId).toArray();
+    return rows.sort((a, b) => b.endedAt - a.endedAt).slice(0, Math.max(0, limit));
+  },
+
+  async listRange(startDate: string, endDate: string): Promise<StudyStopwatchLog[]> {
+    const rows = await db.studyStopwatchLogs
+      .where('date')
+      .between(startDate, endDate, true, true)
+      .toArray();
+    return rows.sort((a, b) => b.endedAt - a.endedAt);
+  },
+
+  async listRecent(limit = 50): Promise<StudyStopwatchLog[]> {
+    const rows = await db.studyStopwatchLogs.orderBy('endedAt').reverse().limit(Math.max(0, limit)).toArray();
+    return rows;
+  },
+
+  async todaySecondsBySubject(now: number = Date.now()): Promise<Record<string, number>> {
+    const today = toLocalDayKey(now);
+    const [logs, focus] = await Promise.all([
+      db.studyStopwatchLogs.where('date').equals(today).toArray(),
+      db.focusSessions.toArray(),
+    ]);
+    return aggregateStudySecondsBySubject(logs, focus, { date: today });
+  },
+
+  async weekSecondsBySubject(now: number = Date.now()): Promise<Record<string, number>> {
+    const { startDate, endDate } = getLocalWeekBounds(now);
+    return this.rangeSecondsBySubject(startDate, endDate);
+  },
+
+  async rangeSecondsBySubject(
+    startDate: string,
+    endDate: string,
+  ): Promise<Record<string, number>> {
+    const [logs, focus] = await Promise.all([
+      db.studyStopwatchLogs.where('date').between(startDate, endDate, true, true).toArray(),
+      db.focusSessions.toArray(),
+    ]);
+    return aggregateStudySecondsBySubject(logs, focus, { startDate, endDate });
   },
 };

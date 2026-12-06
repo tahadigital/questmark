@@ -1,6 +1,7 @@
 import type {
   AiHintPack,
   Book,
+  DailyActivityRecord,
   Deneme,
   ErrorLogEntry,
   MiniExamRecord,
@@ -11,13 +12,18 @@ import type {
   Session,
   Settings,
   StoredBlob,
+  StreakState,
+  StudyPlanBlock,
+  StudyPlanLog,
+  StudyStopwatchLog,
   Topic,
+  TopicProgressRecord,
 } from '../core/types';
 
 export const ARCHIVE_MIME = 'application/vnd.questmark+zip';
 export const ARCHIVE_EXTENSION = '.qmark';
 export const SUPPORTED_FORMAT_VERSION = 1;
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '4.0.0';
 
 export type ExportPreset = 'full' | 'questions_only' | 'compact';
 
@@ -60,6 +66,12 @@ export interface ArchiveDataBundle {
   sessions: Session[];
   aiCache: AiHintPack[];
   miniExams?: MiniExamRecord[];
+  topicProgress?: TopicProgressRecord[];
+  studyPlans?: StudyPlanBlock[];
+  studyPlanLogs?: StudyPlanLog[];
+  studyStopwatchLogs?: StudyStopwatchLog[];
+  dailyActivity?: DailyActivityRecord[];
+  streakState?: StreakState | null;
   settings: Partial<Settings> | null;
   customTopics?: Topic[];
 }
@@ -90,6 +102,16 @@ export interface MergeEstimate {
   aiCacheAdded: number;
   miniExamsAdded: number;
   miniExamsUpdated: number;
+  topicProgressAdded?: number;
+  topicProgressUpdated?: number;
+  studyPlansAdded?: number;
+  studyPlansUpdated?: number;
+  studyPlanLogsAdded?: number;
+  studyPlanLogsUpdated?: number;
+  studyStopwatchLogsAdded?: number;
+  dailyActivityAdded?: number;
+  dailyActivityUpdated?: number;
+  streakStateUpdated?: boolean;
   blobsAdded: number;
   blobsDeduped: number;
   totalChanges: number;
@@ -118,6 +140,12 @@ export interface LocalSnapshot {
   sessions: Session[];
   aiCache: AiHintPack[];
   miniExams?: MiniExamRecord[];
+  topicProgress?: TopicProgressRecord[];
+  studyPlans?: StudyPlanBlock[];
+  studyPlanLogs?: StudyPlanLog[];
+  studyStopwatchLogs?: StudyStopwatchLog[];
+  dailyActivity?: DailyActivityRecord[];
+  streakState?: StreakState | null;
   blobs: Pick<StoredBlob, 'id' | 'sha256' | 'kind' | 'mime' | 'width' | 'height' | 'size' | 'createdAt'>[];
   settings: Settings;
   customTopics: Topic[];
@@ -133,6 +161,11 @@ export interface MergePlan {
   sessionsToPut: Session[];
   aiCacheToPut: AiHintPack[];
   miniExamsToPut: MiniExamRecord[];
+  topicProgressToPut: TopicProgressRecord[];
+  studyPlansToPut: StudyPlanBlock[];
+  studyPlanLogsToPut: StudyPlanLog[];
+  studyStopwatchLogsToPut: StudyStopwatchLog[];
+  dailyActivityToPut: DailyActivityRecord[];
   blobsToInsert: {
     id: string;
     meta: ArchiveBlobMeta;
@@ -140,6 +173,7 @@ export interface MergePlan {
   blobIdRemap: Map<string, string>; // remoteBlobId -> targetLocalBlobId
   nextSettings: Settings | null;
   nextCustomTopics: Topic[] | null;
+  nextStreakState: StreakState | null;
   estimate: MergeEstimate;
 }
 

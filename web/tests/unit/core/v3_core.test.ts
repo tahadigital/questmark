@@ -53,8 +53,8 @@ describe('Questmark v3.0 Core Contract, DB v2→v3 Upgrade, GameScores, FocusSes
     }
   });
 
-  it('cleanly upgrades an existing v2 IndexedDB to v3 preserving all v1/v2 data and enabling gameScores & focusSessions', async () => {
-    expect(SCHEMA_VERSION).toBe(3);
+  it('cleanly upgrades an existing v2 IndexedDB to v3+ preserving all v1/v2 data and enabling gameScores & focusSessions', async () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(3);
     const dbName = `qm-v2-to-v3-upgrade-test-${Math.random().toString(36).slice(2)}`;
 
     // 1. Create and populate an exact v2 database
@@ -132,7 +132,7 @@ describe('Questmark v3.0 Core Contract, DB v2→v3 Upgrade, GameScores, FocusSes
     tempDbs.push(v3);
     await v3.open();
 
-    expect(v3.verno).toBe(3);
+    expect(v3.verno).toBe(SCHEMA_VERSION);
 
     const preservedQ = await v3.questions.get('v2-q-1');
     expect(preservedQ?.note).toBe('v2 verisi kayıpsız taşınmalı');
@@ -283,9 +283,9 @@ describe('Questmark v3.0 Core Contract, DB v2→v3 Upgrade, GameScores, FocusSes
     expect(minsYesterday).toBe(165);
   });
 
-  it('exports v3 version metadata and normalizes Community Beta API DTOs cleanly', () => {
-    expect(QUESTMARK_VERSION).toBe('3.1.0');
-    expect(QUESTMARK_RELEASE_LABEL).toBe('Sürüm 3.1');
+  it('exports current version metadata and normalizes Community Beta API DTOs cleanly', () => {
+    expect(QUESTMARK_VERSION).toBe('4.0.0');
+    expect(QUESTMARK_RELEASE_LABEL).toBe('v4.0');
     expect(QUESTMARK_DEVELOPER_NAME).toBe('Taha Yasin Altaş');
     expect(QUESTMARK_DEVELOPER_EMAIL).toBe('tahayasinaltas25@gmail.com');
 

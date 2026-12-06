@@ -2,7 +2,21 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { emit } from './events';
 import { newId } from './ids';
-import type { Settings } from './types';
+import type {
+  CurriculumOverride,
+  CurriculumSystem,
+  Settings,
+  StreakReminderSettings,
+  YksYear,
+} from './types';
+
+export const DEFAULT_STREAK_REMINDERS: StreakReminderSettings = {
+  enabled: false,
+  permissionAsked: false,
+  reminderTime: '19:30',
+  motivationalTone: 'calm',
+  lastNotifiedDate: null,
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
@@ -49,6 +63,13 @@ export const DEFAULT_SETTINGS: Settings = {
   targetTytNet: 85,
   targetAytNet: 55,
   dailyStudyMinutes: 90,
+  yksYear: 2027,
+  yksField: 'SAY',
+  gradeLevel: '11',
+  curriculumOverride: 'auto',
+  streakReminders: {
+    ...DEFAULT_STREAK_REMINDERS,
+  },
 };
 
 function mergeSettings(raw: Partial<Settings> | undefined): Settings {
@@ -59,6 +80,10 @@ function mergeSettings(raw: Partial<Settings> | undefined): Settings {
     pressureSecondsPerQuestion: {
       ...DEFAULT_SETTINGS.pressureSecondsPerQuestion,
       ...(raw.pressureSecondsPerQuestion ?? {}),
+    },
+    streakReminders: {
+      ...DEFAULT_STREAK_REMINDERS,
+      ...(raw.streakReminders ?? {}),
     },
     ai: {
       ...DEFAULT_SETTINGS.ai,
@@ -93,6 +118,13 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
     pressureSecondsPerQuestion: patch.pressureSecondsPerQuestion
       ? { ...current.pressureSecondsPerQuestion, ...patch.pressureSecondsPerQuestion }
       : current.pressureSecondsPerQuestion,
+    streakReminders: patch.streakReminders
+      ? {
+          ...DEFAULT_STREAK_REMINDERS,
+          ...(current.streakReminders ?? {}),
+          ...patch.streakReminders,
+        }
+      : current.streakReminders,
     ai: patch.ai
       ? {
           ...current.ai,
@@ -141,4 +173,42 @@ export async function isOnboardingDone(): Promise<boolean> {
 
 export async function setOnboardingDone(done: boolean): Promise<void> {
   await db.kv.put({ key: 'onboardingDone', value: done });
+}
+
+export function detectCurriculumSystem(
+  yksYear?: YksYear,
+  override?: CurriculumOverride,
+): CurriculumSystem {
+  if (override === 'maarif' || override === 'klasik') {
+    return override;
+  }
+  return (yksYear ?? 2027) >= 2028 ? 'maarif' : 'klasik';
+}
+
+const DEFAULT_EXAM_DATES_BY_YEAR: Record<YksYear, string> = {
+  2027: '2027-06-19',
+  2028: '2028-06-17',
+  2029: '2029-06-16',
+};
+
+export function defaultExamDateForYksYear(yksYear: YksYear): string {
+  return DEFAULT_EXAM_DATES_BY_YEAR[yksYear] ?? '2027-06-19';
+}
+
+export async function isAppTourDone(): Promise<boolean> {
+  const entry = await db.kv.get('appTourDone');
+  return entry?.value === true;
+}
+
+export async function setAppTourDone(done: boolean): Promise<void> {
+  await db.kv.put({ key: 'appTourDone', value: done });
+}
+
+export async function isCommunityBannerDismissed(): Promise<boolean> {
+  const entry = await db.kv.get('communityBannerDismissed');
+  return entry?.value === true;
+}
+
+export async function setCommunityBannerDismissed(dismissed: boolean): Promise<void> {
+  await db.kv.put({ key: 'communityBannerDismissed', value: dismissed });
 }

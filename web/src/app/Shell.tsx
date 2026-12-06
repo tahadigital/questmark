@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from '../core/events';
 import { classifyIncomingFiles, enqueueIncomingShare } from '../core/incomingShare';
 import { platform, subscribePlatformIncomingShare } from '../core/platform';
-import { useSettings } from '../core/settings';
+import { detectCurriculumSystem, useSettings } from '../core/settings';
 import { daysUntil } from '../core/time';
 import { QUESTMARK_RELEASE_LABEL } from '../core/version';
+import { startAppTour } from '../features/tour';
 import { BrandWordmark, Button, Icon, type IconName, Sheet, ToastHost } from '../ui';
 import { goBack, navigate, type RouteState } from './router';
 
@@ -14,6 +15,7 @@ interface NavTab {
   href: string;
   icon: IconName;
   shortcut: string;
+  dataTour?: string;
   matchesRail(path: string): boolean;
   matchesMobile(path: string): boolean;
 }
@@ -25,6 +27,7 @@ const NAV_TABS: NavTab[] = [
     href: '#/review',
     icon: 'repeat',
     shortcut: 'g r',
+    dataTour: 'review',
     matchesRail: (p) => p === '/' || p === '/review' || p === '/review/session',
     matchesMobile: (p) => p === '/' || p.startsWith('/review'),
   },
@@ -34,6 +37,7 @@ const NAV_TABS: NavTab[] = [
     href: '#/vault',
     icon: 'vault',
     shortcut: 'g k',
+    dataTour: 'vault',
     matchesRail: (p) => p.startsWith('/vault') && p !== '/vault/rules' && p !== '/vault/map',
     matchesMobile: (p) => p.startsWith('/vault'),
   },
@@ -63,10 +67,29 @@ interface QuickToolLink {
   href: string;
   icon: IconName;
   shortcut: string;
+  dataTour?: string;
   matches(path: string): boolean;
 }
 
 const STUDY_TOOL_LINKS: QuickToolLink[] = [
+  {
+    id: 'curriculum',
+    label: 'Konular & Testler',
+    href: '#/curriculum',
+    icon: 'book-open',
+    shortcut: 'g u',
+    dataTour: 'curriculum',
+    matches: (p) => p === '/curriculum',
+  },
+  {
+    id: 'planner',
+    label: 'Program & Sayaç',
+    href: '#/planner',
+    icon: 'calendar',
+    shortcut: 'g p',
+    dataTour: 'planner',
+    matches: (p) => p === '/planner',
+  },
   {
     id: 'mini-exam',
     label: 'Mini Deneme',
@@ -97,6 +120,7 @@ const STUDY_TOOL_LINKS: QuickToolLink[] = [
     href: '#/play',
     icon: 'gamepad',
     shortcut: 'g o',
+    dataTour: 'play',
     matches: (p) => p === '/play',
   },
   {
@@ -113,6 +137,7 @@ const STUDY_TOOL_LINKS: QuickToolLink[] = [
     href: '#/community',
     icon: 'users',
     shortcut: 'g c',
+    dataTour: 'community',
     matches: (p) => p === '/community',
   },
 ];
@@ -125,6 +150,24 @@ function isEditableTarget(el: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
+function useIsDesktopRail(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia('(min-width: 900px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 900px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
 export interface ShellProps {
   route: RouteState;
   fullscreen?: boolean;
@@ -134,10 +177,11 @@ export interface ShellProps {
 export function Shell({ route, fullscreen = false, children }: ShellProps) {
   const [addOpen, setAddOpen] = useState(false);
   const settings = useSettings();
+  const isDesktop = useIsDesktopRail();
   const lastBackRef = useRef<number>(0);
   const chordRef = useRef<{ key: string; at: number } | null>(null);
 
-  // Desktop keyboard chords: g r / g d / g k / g a / g m / g o / g t / g c / g e / g b / g s
+  // Desktop keyboard chords: g r / g u / g p / g d / g k / g a / g m / g o / g t / g c / g e / g b / g s
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return;
@@ -146,6 +190,8 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
       if (chordRef.current && chordRef.current.key === 'g' && now - chordRef.current.at < 900) {
         chordRef.current = null;
         if (key === 'r') navigate('#/review');
+        else if (key === 'u') navigate('#/curriculum');
+        else if (key === 'p') navigate('#/planner');
         else if (key === 'd') navigate('#/review/exam');
         else if (key === 'k') navigate('#/vault');
         else if (key === 'a') navigate('#/vault/rules');
@@ -218,6 +264,10 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
   const leftTabs = NAV_TABS.slice(0, 2);
   const rightTabs = NAV_TABS.slice(2);
   const remainingDays = daysUntil(settings.examDate);
+  const yksYear = settings.yksYear ?? 2027;
+  const activeSystem = detectCurriculumSystem(yksYear, settings.curriculumOverride);
+  const cohortChipLabel =
+    activeSystem === 'maarif' ? `YKS ${yksYear} · Maarif` : `YKS ${yksYear} · Klasik`;
 
   return (
     <div className="qm-shell">
@@ -236,6 +286,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             variant="primary"
             icon="plus"
             fullWidth
+            data-tour="capture"
             onClick={() => setAddOpen(true)}
             style={{ marginBottom: 'var(--space-2)' }}
           >
@@ -251,6 +302,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
                   type="button"
                   className={`qm-rail-link ${active ? 'active' : ''}`}
                   aria-current={active ? 'page' : undefined}
+                  data-tour={tab.dataTour}
                   onClick={() => navigate(tab.href)}
                 >
                   <span className="qm-rail-link-left">
@@ -277,6 +329,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
                   className={`qm-rail-link qm-rail-sublink ${active ? 'active' : ''}`}
                   aria-current={active ? 'page' : undefined}
                   data-testid={`rail-tool-${tool.id}`}
+                  data-tour={tool.dataTour}
                   onClick={() => navigate(tool.href)}
                 >
                   <span className="qm-rail-link-left">
@@ -290,10 +343,24 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
           </nav>
 
           <div className="qm-rail-footer">
-            <span className="tabular" style={{ fontWeight: 600, color: 'var(--text-2)' }}>
-              {remainingDays > 0 ? `YKS'ye ${remainingDays} gün` : 'YKS Hedef Tarihi'}
-            </span>
-            <span>{QUESTMARK_RELEASE_LABEL} · %100 yerel</span>
+            <div className="qm-rail-footer-row">
+              <div className="qm-rail-footer-meta">
+                <span className="tabular" style={{ fontWeight: 600, color: 'var(--text-2)' }}>
+                  {remainingDays > 0 ? `YKS'ye ${remainingDays} gün` : 'YKS Hedef Tarihi'}
+                </span>
+                <span>{QUESTMARK_RELEASE_LABEL} · %100 yerel</span>
+              </div>
+              <button
+                type="button"
+                className="qm-tour-help-btn"
+                aria-label="Uygulama turu"
+                title="Uygulama turu"
+                data-testid={isDesktop ? 'replay-tour-btn' : 'rail-replay-tour-btn'}
+                onClick={() => startAppTour()}
+              >
+                <Icon name="help-circle" size={16} />
+              </button>
+            </div>
           </div>
         </aside>
       )}
@@ -301,22 +368,67 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
       <main className={`qm-main ${fullscreen ? 'qm-main-fullscreen' : ''}`}>
         {!fullscreen && (
           <header className="qm-mobile-topbar" aria-label="Questmark üst çubuk">
-            <button
-              type="button"
-              className="qm-mobile-brand-btn"
-              onClick={() => navigate('#/review')}
-              aria-label="Questmark Ana Sayfa"
-            >
-              <BrandWordmark size="sm" variant="tile" />
-            </button>
+            <div className="qm-mobile-topbar-row">
+              <button
+                type="button"
+                className="qm-mobile-brand-btn"
+                onClick={() => navigate('#/review')}
+                aria-label="Questmark Ana Sayfa"
+              >
+                <BrandWordmark size="sm" variant="tile" />
+              </button>
+
+              <div className="qm-mobile-topbar-right">
+                <button
+                  type="button"
+                  className="qm-mobile-cohort-chip"
+                  onClick={() => navigate('#/curriculum')}
+                  title="Müfredat ve konuları aç"
+                >
+                  <span>{cohortChipLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  className="qm-tour-help-btn"
+                  aria-label="Uygulama turu"
+                  title="Uygulama turu"
+                  data-testid={!isDesktop ? 'replay-tour-btn' : 'mobile-replay-tour-btn'}
+                  onClick={() => startAppTour()}
+                >
+                  <Icon name="help-circle" size={16} />
+                </button>
+              </div>
+            </div>
+
             <div className="qm-mobile-quick-links">
+              <button
+                type="button"
+                className={`qm-mobile-quick-pill ${route.path === '/curriculum' ? 'active' : ''}`}
+                data-testid="mobile-pill-curriculum"
+                data-tour="curriculum"
+                onClick={() => navigate('#/curriculum')}
+              >
+                <Icon name="book-open" size={12} />
+                <span>Konular</span>
+              </button>
+              <button
+                type="button"
+                className={`qm-mobile-quick-pill ${route.path === '/planner' ? 'active' : ''}`}
+                data-testid="mobile-pill-planner"
+                data-tour="planner"
+                onClick={() => navigate('#/planner')}
+              >
+                <Icon name="calendar" size={12} />
+                <span>Program</span>
+              </button>
               <button
                 type="button"
                 className={`qm-mobile-quick-pill ${route.path === '/play' ? 'active' : ''}`}
                 data-testid="mobile-pill-play"
+                data-tour="play"
                 onClick={() => navigate('#/play')}
               >
-                <Icon name="gamepad" size={14} />
+                <Icon name="gamepad" size={12} />
                 <span>Oyun</span>
               </button>
               <button
@@ -325,16 +437,17 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
                 data-testid="mobile-pill-tools"
                 onClick={() => navigate('#/tools')}
               >
-                <Icon name="calculator" size={14} />
+                <Icon name="calculator" size={12} />
                 <span>Araçlar</span>
               </button>
               <button
                 type="button"
                 className={`qm-mobile-quick-pill ${route.path === '/community' ? 'active' : ''}`}
                 data-testid="mobile-pill-community"
+                data-tour="community"
                 onClick={() => navigate('#/community')}
               >
-                <Icon name="users" size={14} />
+                <Icon name="users" size={12} />
                 <span>Topluluk</span>
               </button>
             </div>
@@ -353,6 +466,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
                 type="button"
                 className={`qm-nav-item ${active ? 'active' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                data-tour={tab.dataTour}
                 onClick={() => navigate(tab.href)}
               >
                 <Icon name={tab.icon} size={20} />
@@ -365,6 +479,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
             type="button"
             className="qm-nav-fab"
             aria-label="Soru veya belge ekle"
+            data-tour="capture"
             onClick={() => setAddOpen(true)}
           >
             <Icon name="plus" size={24} />
@@ -378,6 +493,7 @@ export function Shell({ route, fullscreen = false, children }: ShellProps) {
                 type="button"
                 className={`qm-nav-item ${active ? 'active' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                data-tour={tab.dataTour}
                 onClick={() => navigate(tab.href)}
               >
                 <Icon name={tab.icon} size={20} />

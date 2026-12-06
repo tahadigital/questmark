@@ -32,7 +32,7 @@ const ogBannerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 6
   </g>
   <text x="310" y="255" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="82" font-weight="700" fill="#F5F5F7">Questmark.</text>
   <text x="310" y="330" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="34" font-weight="500" fill="#A1A1A6">Yanlışlarını tara, hızla kavra, kendi kitabını bas.</text>
-  <text x="310" y="405" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="24" fill="#56C2AC">questmark.pages.dev · v3.1 · Taha Yasin Altaş</text>
+  <text x="310" y="405" font-family="-apple-system,BlinkMacSystemFont,Inter,Segoe UI,sans-serif" font-size="24" fill="#56C2AC">questmark.pages.dev · v4.0 · Taha Yasin Altaş</text>
 </svg>`;
 
 function readUtf8(relPath) {

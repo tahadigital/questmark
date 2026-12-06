@@ -32,7 +32,7 @@ export function AboutSection() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <BrandWordmark size="lg" variant="tile" badge={QUESTMARK_RELEASE_LABEL} />
             <p style={{ margin: 0, fontSize: 'var(--fs-s)', color: 'var(--text-2)' }}>
-              Sorularını işaretle, eksiklerini kitaba dönüştür.
+              Sorularını işaretle, eksiklerini tamamla, serini büyüt.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -128,7 +128,7 @@ export function AboutSection() {
             }}
           >
             <Icon name="shield" size={16} style={{ color: 'var(--primary)' }} />
-            <span>Gizlilik Özeti — %100 Yerel ve Çevrimdışı</span>
+            <span>Gizlilik Özeti — {QUESTMARK_RELEASE_LABEL} %100 Yerel ve Çevrimdışı</span>
           </div>
           <ul
             style={{
@@ -143,21 +143,37 @@ export function AboutSection() {
             }}
           >
             <li>
-              Tüm soruların, görsellerin, sesli notların ve odak oturumların yalnızca bu cihazda
-              (IndexedDB) saklanır.
+              Tüm soruların, Maarif/Klasik konu ilerlemen, haftalık programın, ders kronometre
+              kayıtların, seri rozetlerin ve sesli notların yalnızca bu cihazda (IndexedDB) saklanır.
             </li>
             <li>
-              Hesap, abonelik, reklam veya kullanım takibi yoktur; kamera ve mikrofon yalnızca cihaz
-              içinde kullanılır.
+              Hesap, abonelik, reklam veya kullanım takibi yoktur; kamera, mikrofon ve isteğe bağlı
+              seri bildirimleri yalnızca cihaz içinde çalışır.
             </li>
             <li>
-              İsteğe bağlı AI Rehberi kendi anahtarınla seçtiğin sağlayıcıya bağlanır; Topluluk (Beta)
-              yalnızca paylaştığın gönderileri iletir.
+              İsteğe bağlı AI Rehberi ve ekstra konu soruları kendi anahtarınla seçtiğin sağlayıcıya
+              bağlanır; Topluluk (Beta) yalnızca paylaştığın gönderileri iletir.
             </li>
           </ul>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="book-open"
+            onClick={() => navigate('#/curriculum')}
+          >
+            Konular &amp; Testler
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="calendar"
+            onClick={() => navigate('#/planner')}
+          >
+            Program &amp; Kronometre
+          </Button>
           <Button
             variant="secondary"
             size="sm"

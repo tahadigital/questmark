@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { navigate } from '../../app/router';
 import { GameScores, Questions } from '../../core/db/repos';
+import { on } from '../../core/events';
 import { listGoldenRules } from '../../core/goldenRules';
 import { platform } from '../../core/platform';
 import { useSettings } from '../../core/settings';
+import { recordStreakActivity } from '../../core/streak';
 import { formatDuration, formatTrDate } from '../../core/time';
 import type { GameMode, GameScoreRecord } from '../../core/types';
 import { Badge, Button, Card, Icon, type IconName } from '../../ui';
@@ -56,6 +58,13 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
   useEffect(() => {
     setActiveMode(initialMode ?? null);
   }, [initialMode]);
+
+  // Credit daily streak whenever any Play Arcade mini-game finishes and records its score
+  useEffect(() => {
+    return on('gameScore:saved', () => {
+      void recordStreakActivity('game');
+    });
+  }, []);
 
   const reduceMotion =
     settings.reduceMotion === true ||

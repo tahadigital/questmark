@@ -1,10 +1,12 @@
 import { Unzip, UnzipInflate } from 'fflate';
-import { db, SCHEMA_VERSION, type QuestmarkDB } from '../core/db/db';
+import { db, type QuestmarkDB } from '../core/db/db';
 import { emit } from '../core/events';
-import { DEFAULT_SETTINGS } from '../core/settings';
+import { DEFAULT_SETTINGS, DEFAULT_STREAK_REMINDERS } from '../core/settings';
+import { normalizeStreakState, STREAK_STATE_KV_KEY } from '../core/streak';
 import type {
   AiHintPack,
   Book,
+  DailyActivityRecord,
   Deneme,
   ErrorLogEntry,
   MiniExamRecord,
@@ -14,7 +16,12 @@ import type {
   Session,
   Settings,
   StoredBlob,
+  StreakState,
+  StudyPlanBlock,
+  StudyPlanLog,
+  StudyStopwatchLog,
   Topic,
+  TopicProgressRecord,
 } from '../core/types';
 import { DATA_FILES, sha256Bytes, validateManifest } from './manifest';
 import { computeMergePlan } from './merge';
@@ -222,18 +229,18 @@ function parseJsonObjectEntry<T extends object>(
 
 /**
  * Record-level migration hook when importing an older schemaVersion into a newer app.
+ * v1/v2/v3 backups omit v4 study tables and streakState; normalize all missing fields cleanly.
  */
-function migrateArchiveData(data: ArchiveDataBundle, fromSchemaVersion: number): ArchiveDataBundle {
-  if (fromSchemaVersion >= SCHEMA_VERSION) {
-    return {
-      ...data,
-      miniExams: data.miniExams ?? [],
-    };
-  }
-  // v1 -> v2: v1 backups omit `data/miniExams.json`; normalize to empty array cleanly
+function migrateArchiveData(data: ArchiveDataBundle, _fromSchemaVersion: number): ArchiveDataBundle {
   return {
     ...data,
     miniExams: data.miniExams ?? [],
+    topicProgress: data.topicProgress ?? [],
+    studyPlans: data.studyPlans ?? [],
+    studyPlanLogs: data.studyPlanLogs ?? [],
+    studyStopwatchLogs: data.studyStopwatchLogs ?? [],
+    dailyActivity: data.dailyActivity ?? [],
+    streakState: data.streakState ? normalizeStreakState(data.streakState) : null,
   };
 }
 
@@ -248,9 +255,15 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     sessions,
     aiCache,
     miniExams,
+    topicProgress,
+    studyPlans,
+    studyPlanLogs,
+    studyStopwatchLogs,
+    dailyActivity,
     allBlobs,
     settingsEntry,
     topicsEntry,
+    streakEntry,
   ] = await Promise.all([
     targetDb.questions.toArray(),
     targetDb.denemeler.toArray(),
@@ -261,9 +274,15 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     targetDb.sessions.toArray(),
     targetDb.aiCache.toArray(),
     targetDb.miniExams.toArray(),
+    targetDb.topicProgress.toArray(),
+    targetDb.studyPlans.toArray(),
+    targetDb.studyPlanLogs.toArray(),
+    targetDb.studyStopwatchLogs.toArray(),
+    targetDb.dailyActivity.toArray(),
     targetDb.blobs.toArray(),
     targetDb.kv.get('settings'),
     targetDb.kv.get('customTopics'),
+    targetDb.kv.get(STREAK_STATE_KV_KEY),
   ]);
 
   const rawSettings = (settingsEntry?.value as Partial<Settings> | undefined) ?? {};
@@ -273,6 +292,10 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     pressureSecondsPerQuestion: {
       ...DEFAULT_SETTINGS.pressureSecondsPerQuestion,
       ...(rawSettings.pressureSecondsPerQuestion ?? {}),
+    },
+    streakReminders: {
+      ...DEFAULT_STREAK_REMINDERS,
+      ...(rawSettings.streakReminders ?? {}),
     },
     ai: {
       ...DEFAULT_SETTINGS.ai,
@@ -293,6 +316,11 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     },
   };
 
+  const streakState =
+    streakEntry?.value && typeof streakEntry.value === 'object'
+      ? normalizeStreakState(streakEntry.value as Partial<StreakState>)
+      : null;
+
   return {
     questions,
     denemeler,
@@ -303,6 +331,12 @@ async function loadLocalSnapshot(targetDb: QuestmarkDB): Promise<LocalSnapshot> 
     sessions,
     aiCache,
     miniExams,
+    topicProgress,
+    studyPlans,
+    studyPlanLogs,
+    studyStopwatchLogs,
+    dailyActivity,
+    streakState,
     blobs: allBlobs.map((b) => ({
       id: b.id,
       sha256: b.sha256,
@@ -409,6 +443,24 @@ export async function inspectArchive(
     miniExams: entries.has('data/miniExams.json')
       ? parseJsonArrayEntry<MiniExamRecord>(entries, 'data/miniExams.json', [])
       : [],
+    topicProgress: entries.has('data/topicProgress.json')
+      ? parseJsonArrayEntry<TopicProgressRecord>(entries, 'data/topicProgress.json', [])
+      : [],
+    studyPlans: entries.has('data/studyPlans.json')
+      ? parseJsonArrayEntry<StudyPlanBlock>(entries, 'data/studyPlans.json', [])
+      : [],
+    studyPlanLogs: entries.has('data/studyPlanLogs.json')
+      ? parseJsonArrayEntry<StudyPlanLog>(entries, 'data/studyPlanLogs.json', [])
+      : [],
+    studyStopwatchLogs: entries.has('data/studyStopwatchLogs.json')
+      ? parseJsonArrayEntry<StudyStopwatchLog>(entries, 'data/studyStopwatchLogs.json', [])
+      : [],
+    dailyActivity: entries.has('data/dailyActivity.json')
+      ? parseJsonArrayEntry<DailyActivityRecord>(entries, 'data/dailyActivity.json', [])
+      : [],
+    streakState: entries.has('data/streakState.json')
+      ? (parseJsonObjectEntry<StreakState>(entries, 'data/streakState.json') as StreakState | null)
+      : null,
     settings: parseJsonObjectEntry<Settings>(entries, 'data/settings.json'),
     customTopics: entries.has('data/customTopics.json')
       ? parseJsonArrayEntry<Topic>(entries, 'data/customTopics.json', [])
@@ -505,6 +557,11 @@ export async function applyArchiveImport(
         targetDb.sessions,
         targetDb.aiCache,
         targetDb.miniExams,
+        targetDb.topicProgress,
+        targetDb.studyPlans,
+        targetDb.studyPlanLogs,
+        targetDb.studyStopwatchLogs,
+        targetDb.dailyActivity,
         targetDb.blobs,
       ],
       async () => {
@@ -518,6 +575,11 @@ export async function applyArchiveImport(
           targetDb.sessions.clear(),
           targetDb.aiCache.clear(),
           targetDb.miniExams.clear(),
+          targetDb.topicProgress.clear(),
+          targetDb.studyPlans.clear(),
+          targetDb.studyPlanLogs.clear(),
+          targetDb.studyStopwatchLogs.clear(),
+          targetDb.dailyActivity.clear(),
           targetDb.blobs.clear(),
         ]);
       },
@@ -531,6 +593,11 @@ export async function applyArchiveImport(
     }
 
     const incomingMiniExams = parsed.data.miniExams ?? [];
+    const incomingTopicProgress = parsed.data.topicProgress ?? [];
+    const incomingStudyPlans = parsed.data.studyPlans ?? [];
+    const incomingStudyPlanLogs = parsed.data.studyPlanLogs ?? [];
+    const incomingStopwatchLogs = parsed.data.studyStopwatchLogs ?? [];
+    const incomingDailyActivity = parsed.data.dailyActivity ?? [];
 
     const totalItems =
       blobRecords.length +
@@ -542,7 +609,12 @@ export async function applyArchiveImport(
       parsed.data.scanDocs.length +
       parsed.data.sessions.length +
       parsed.data.aiCache.length +
-      incomingMiniExams.length;
+      incomingMiniExams.length +
+      incomingTopicProgress.length +
+      incomingStudyPlans.length +
+      incomingStudyPlanLogs.length +
+      incomingStopwatchLogs.length +
+      incomingDailyActivity.length;
 
     let done = 0;
     const step = (n: number) => {
@@ -560,6 +632,11 @@ export async function applyArchiveImport(
     await putInBatches(targetDb, targetDb.sessions, parsed.data.sessions, step);
     await putInBatches(targetDb, targetDb.aiCache, parsed.data.aiCache, step);
     await putInBatches(targetDb, targetDb.miniExams, incomingMiniExams, step);
+    await putInBatches(targetDb, targetDb.topicProgress, incomingTopicProgress, step);
+    await putInBatches(targetDb, targetDb.studyPlans, incomingStudyPlans, step);
+    await putInBatches(targetDb, targetDb.studyPlanLogs, incomingStudyPlanLogs, step);
+    await putInBatches(targetDb, targetDb.studyStopwatchLogs, incomingStopwatchLogs, step);
+    await putInBatches(targetDb, targetDb.dailyActivity, incomingDailyActivity, step);
 
     if (parsed.data.settings) {
       const includeArchiveKeys = parsed.manifest.includes.apiKeys === true;
@@ -591,6 +668,10 @@ export async function applyArchiveImport(
           ...DEFAULT_SETTINGS.pressureSecondsPerQuestion,
           ...(parsed.data.settings.pressureSecondsPerQuestion ?? {}),
         },
+        streakReminders: {
+          ...DEFAULT_STREAK_REMINDERS,
+          ...(parsed.data.settings.streakReminders ?? {}),
+        },
         ai: {
           ...DEFAULT_SETTINGS.ai,
           ...(parsed.data.settings.ai ?? {}),
@@ -610,6 +691,12 @@ export async function applyArchiveImport(
       await targetDb.kv.put({ key: 'customTopics', value: parsed.data.customTopics });
     }
 
+    if (parsed.data.streakState) {
+      await targetDb.kv.put({ key: STREAK_STATE_KV_KEY, value: parsed.data.streakState });
+    } else {
+      await targetDb.kv.delete(STREAK_STATE_KV_KEY);
+    }
+
     const counts: Record<string, number> = {
       questions: parsed.data.questions.length,
       denemeler: parsed.data.denemeler.length,
@@ -620,6 +707,11 @@ export async function applyArchiveImport(
       sessions: parsed.data.sessions.length,
       aiCache: parsed.data.aiCache.length,
       miniExams: incomingMiniExams.length,
+      topicProgress: incomingTopicProgress.length,
+      studyPlans: incomingStudyPlans.length,
+      studyPlanLogs: incomingStudyPlanLogs.length,
+      studyStopwatchLogs: incomingStopwatchLogs.length,
+      dailyActivity: incomingDailyActivity.length,
       blobs: blobRecords.length,
     };
 
@@ -657,7 +749,12 @@ export async function applyArchiveImport(
     plan.scanDocsToPut.length +
     plan.sessionsToPut.length +
     plan.aiCacheToPut.length +
-    plan.miniExamsToPut.length;
+    plan.miniExamsToPut.length +
+    plan.topicProgressToPut.length +
+    plan.studyPlansToPut.length +
+    plan.studyPlanLogsToPut.length +
+    plan.studyStopwatchLogsToPut.length +
+    plan.dailyActivityToPut.length;
 
   let done = 0;
   const step = (n: number) => {
@@ -678,6 +775,11 @@ export async function applyArchiveImport(
     await putInBatches(targetDb, targetDb.sessions, plan.sessionsToPut, step);
     await putInBatches(targetDb, targetDb.aiCache, plan.aiCacheToPut, step);
     await putInBatches(targetDb, targetDb.miniExams, plan.miniExamsToPut, step);
+    await putInBatches(targetDb, targetDb.topicProgress, plan.topicProgressToPut, step);
+    await putInBatches(targetDb, targetDb.studyPlans, plan.studyPlansToPut, step);
+    await putInBatches(targetDb, targetDb.studyPlanLogs, plan.studyPlanLogsToPut, step);
+    await putInBatches(targetDb, targetDb.studyStopwatchLogs, plan.studyStopwatchLogsToPut, step);
+    await putInBatches(targetDb, targetDb.dailyActivity, plan.dailyActivityToPut, step);
   }
 
   if (plan.nextSettings) {
@@ -685,6 +787,9 @@ export async function applyArchiveImport(
   }
   if (plan.nextCustomTopics) {
     await targetDb.kv.put({ key: 'customTopics', value: plan.nextCustomTopics });
+  }
+  if (plan.nextStreakState) {
+    await targetDb.kv.put({ key: STREAK_STATE_KV_KEY, value: plan.nextStreakState });
   }
 
   const counts: Record<string, number> = {
@@ -697,6 +802,11 @@ export async function applyArchiveImport(
     sessions: plan.sessionsToPut.length,
     aiCache: plan.aiCacheToPut.length,
     miniExams: plan.miniExamsToPut.length,
+    topicProgress: plan.topicProgressToPut.length,
+    studyPlans: plan.studyPlansToPut.length,
+    studyPlanLogs: plan.studyPlanLogsToPut.length,
+    studyStopwatchLogs: plan.studyStopwatchLogsToPut.length,
+    dailyActivity: plan.dailyActivityToPut.length,
     blobs: blobRecords.length,
   };
 

@@ -29,13 +29,13 @@
 
     if (hint) {
       if (detected === 'macos') {
-        hint.textContent = 'macOS algılandı · Apple Silicon DMG, Android APK ve Web hazır · v3.1';
+        hint.textContent = 'macOS algılandı · Apple Silicon DMG, Android APK ve Web hazır · v4.0';
       } else if (detected === 'android') {
-        hint.textContent = 'Android algılandı · Doğrudan APK, macOS ve Web hazır · v3.1';
+        hint.textContent = 'Android algılandı · Doğrudan APK, macOS ve Web hazır · v4.0';
       } else if (detected === 'ios') {
-        hint.textContent = 'iOS / iPadOS algılandı · Safari ile Web / PWA olarak Ana Ekrana Ekle · v3.1';
+        hint.textContent = 'iOS / iPadOS algılandı · Safari ile Web / PWA olarak Ana Ekrana Ekle · v4.0';
       } else {
-        hint.textContent = 'macOS, Android ve Web için hazır · Ücretsiz & Hesapsız · v3.1';
+        hint.textContent = 'macOS, Android ve Web için hazır · Ücretsiz & Hesapsız · v4.0';
       }
     }
 

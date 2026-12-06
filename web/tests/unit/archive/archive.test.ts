@@ -695,7 +695,7 @@ describe('.qmark Archive Export / Import / Merge', () => {
   });
 
   it('round-trips v2 miniExams, goldenRule, and audio blobs across full, compact, and questions_only presets', async () => {
-    expect(APP_VERSION).toBe('2.0.0');
+    expect(APP_VERSION).toBe('4.0.0');
     expect(OPTIONAL_DATA_FILES).toContain('data/miniExams.json');
 
     const srcDb = createTestDb('v2-rt-src');
@@ -756,7 +756,7 @@ describe('.qmark Archive Export / Import / Merge', () => {
 
     // 1. Full export
     const fullExport = await exportArchive({ preset: 'full' }, { targetDb: srcDb });
-    expect(fullExport.manifest.appVersion).toBe('2.0.0');
+    expect(fullExport.manifest.appVersion).toBe('4.0.0');
     expect(fullExport.manifest.schemaVersion).toBe(SCHEMA_VERSION);
     expect(fullExport.manifest.counts.miniExams).toBe(2);
     expect(fullExport.manifest.includes.miniExams).toBe(true);

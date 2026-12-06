@@ -501,6 +501,12 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     await expect(page.getByTestId('instants-summary')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText('Harika Tekrar Turu!')).toBeVisible();
 
+    // v4: First qualifying activity of the day pops BadgeUpgradeModal — close it cleanly
+    const streakCloseBtn = page.getByTestId('streak-upgrade-close-btn');
+    await expect(streakCloseBtn).toBeVisible({ timeout: 5_000 });
+    await streakCloseBtn.click();
+    await expect(page.getByTestId('badge-upgrade-modal')).toBeHidden();
+
     // Verify `gameScores` record persisted in IndexedDB `questmark-db`
     await expect(async () => {
       const db = await readQuestmarkDb(page);
@@ -692,6 +698,16 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     await expect(item1).toBeChecked();
     await expect(item2).toBeChecked();
     await expect(page.getByTestId('tools-checklist-panel')).toContainText('2 / 9 tamamlandı');
+
+    // Wait for IndexedDB write of the second toggle to commit before reloading
+    await expect(async () => {
+      const dbBeforeReload = await readQuestmarkDb(page);
+      const kvBefore = dbBeforeReload.kv.find((row) => row.key === 'yksExamChecklist');
+      expect(kvBefore?.value).toEqual({
+        'chk-giris-belgesi': true,
+        'chk-kimlik': true,
+      });
+    }).toPass();
 
     // Reload page and assert checked state persisted in `db.kv`
     await page.reload();

@@ -1,0 +1,1020 @@
+/* Questmark v4.0.0 — Streak Crests, Upgrade Celebration Modal, Badges Sheet & HomeHeader Pills */
+
+/* =========================================================================
+   1. StreakBadgeCrest (Apple-Editorial Metallic Liquid Glass SVG Emblems)
+   ========================================================================= */
+.qm-streak-crest {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+  user-select: none;
+}
+
+.qm-streak-crest-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--crest-from, #64748B) 28%, transparent));
+  transition: transform var(--dur-2) var(--ease-spring), filter var(--dur-2) var(--ease);
+}
+
+.qm-streak-crest.is-locked .qm-streak-crest-svg {
+  filter: grayscale(0.65) opacity(0.64);
+}
+
+.qm-streak-crest.is-animated .qm-streak-crest-svg {
+  animation: qm-crest-breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes qm-crest-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--crest-from, #64748B) 28%, transparent));
+  }
+  50% {
+    transform: translateY(-2px) scale(1.03);
+    filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--crest-to, #94A3B8) 42%, transparent));
+  }
+}
+
+/* =========================================================================
+   2. BadgeUpgradeModal (First-Activity-of-Day & Milestone Tier Evolution)
+   ========================================================================= */
+.qm-streak-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgb(17 19 21 / 0.52);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: qm-streak-fade-in 200ms var(--ease) both;
+}
+
+[data-theme="dark"] .qm-streak-modal-backdrop {
+  background: rgb(7 9 11 / 0.68);
+}
+
+@keyframes qm-streak-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.qm-streak-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: 92vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-radius: 26px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-highlight), 0 24px 64px rgba(17, 19, 21, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  color: var(--text);
+  animation: qm-streak-card-pop 340ms var(--ease-spring) both;
+}
+
+[data-theme="dark"] .qm-streak-modal-card {
+  border-color: color-mix(in srgb, var(--tier-to, var(--primary)) 28%, var(--glass-border));
+  box-shadow: var(--glass-highlight), 0 28px 72px rgba(0, 0, 0, 0.62);
+}
+
+/* Tier-specific accent palettes (WCAG AA/AAA safe text paired with ambient halos) */
+.qm-milestone-tier-10 {
+  --tier-from: #B45309;
+  --tier-to: #D97706;
+  --tier-accent: #B45309;
+  --tier-ink-light: #7C2D12;
+  --tier-ink-dark: #FBBF24;
+  --tier-soft-light: #FEF3C7;
+  --tier-soft-dark: rgba(217, 119, 6, 0.2);
+}
+
+.qm-milestone-tier-30 {
+  --tier-from: #475569;
+  --tier-to: #94A3B8;
+  --tier-accent: #64748B;
+  --tier-ink-light: #1E293B;
+  --tier-ink-dark: #E2E8F0;
+  --tier-soft-light: #F1F5F9;
+  --tier-soft-dark: rgba(148, 163, 184, 0.2);
+}
+
+.qm-milestone-tier-50 {
+  --tier-from: #A16207;
+  --tier-to: #FACC15;
+  --tier-accent: #CA8A04;
+  --tier-ink-light: #713F12;
+  --tier-ink-dark: #FDE047;
+  --tier-soft-light: #FEF9C3;
+  --tier-soft-dark: rgba(250, 204, 21, 0.18);
+}
+
+.qm-milestone-tier-100 {
+  --tier-from: #047857;
+  --tier-to: #10B981;
+  --tier-accent: #059669;
+  --tier-ink-light: #064E3B;
+  --tier-ink-dark: #34D399;
+  --tier-soft-light: #D1FAE5;
+  --tier-soft-dark: rgba(16, 185, 129, 0.2);
+}
+
+.qm-milestone-tier-150 {
+  --tier-from: #1D4ED8;
+  --tier-to: #38BDF8;
+  --tier-accent: #2563EB;
+  --tier-ink-light: #1E3A8A;
+  --tier-ink-dark: #7DD3FC;
+  --tier-soft-light: #DBEAFE;
+  --tier-soft-dark: rgba(56, 189, 248, 0.2);
+}
+
+.qm-milestone-tier-200 {
+  --tier-from: #6D28D9;
+  --tier-to: #38BDF8;
+  --tier-accent: #7C3AED;
+  --tier-ink-light: #4C1D95;
+  --tier-ink-dark: #C4B5FD;
+  --tier-soft-light: #EDE9FE;
+  --tier-soft-dark: rgba(124, 58, 237, 0.24);
+}
+
+.qm-streak-modal-aura {
+  position: absolute;
+  inset: -40px -20px auto -20px;
+  height: 220px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    color-mix(in srgb, var(--tier-to, var(--primary)) 26%, transparent) 0%,
+    color-mix(in srgb, var(--tier-from, var(--primary)) 10%, transparent) 45%,
+    transparent 74%
+  );
+  z-index: 0;
+}
+
+.qm-streak-modal-card.is-special .qm-streak-modal-aura {
+  height: 270px;
+  background: radial-gradient(
+    ellipse at 50% 28%,
+    color-mix(in srgb, var(--tier-to, #F59E0B) 36%, transparent) 0%,
+    color-mix(in srgb, var(--tier-from, #B45309) 16%, transparent) 48%,
+    transparent 76%
+  );
+}
+
+.qm-streak-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+}
+
+.qm-streak-modal-kicker {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: var(--tier-soft-light, var(--primary-soft));
+  color: var(--tier-ink-light, var(--primary));
+  border: 1px solid color-mix(in srgb, var(--tier-accent, var(--primary)) 26%, transparent);
+}
+
+[data-theme="dark"] .qm-streak-modal-kicker {
+  background: var(--tier-soft-dark, var(--primary-soft));
+  color: var(--tier-ink-dark, var(--primary));
+  border-color: color-mix(in srgb, var(--tier-to, var(--primary)) 34%, transparent);
+}
+
+/* Emblem Stage: Charging Ring, Starburst Rays & Confetti Particles */
+.qm-streak-stage {
+  position: relative;
+  z-index: 2;
+  width: 176px;
+  height: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0;
+}
+
+.qm-streak-crest-enter {
+  position: relative;
+  z-index: 3;
+  animation: qm-crest-pop-in 420ms var(--ease-spring) both;
+}
+
+.qm-streak-crest-charging {
+  position: relative;
+  z-index: 3;
+  animation: qm-crest-charge 640ms cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+
+.qm-streak-crest-evolved {
+  position: relative;
+  z-index: 3;
+  animation: qm-crest-evolve-burst 540ms var(--ease-spring) both;
+}
+
+.qm-streak-energy-ring {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  border: 2.5px solid var(--tier-to, var(--primary));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--tier-to, var(--primary)) 55%, transparent);
+  pointer-events: none;
+  z-index: 2;
+  animation: qm-energy-expand 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.qm-streak-energy-ring.ring-delay {
+  animation-delay: 140ms;
+  border-color: var(--tier-from, var(--primary));
+}
+
+.qm-streak-starburst {
+  position: absolute;
+  inset: -14px;
+  width: 204px;
+  height: 204px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.72;
+  animation: qm-starburst-spin 16s linear infinite, qm-starburst-in 480ms var(--ease) both;
+}
+
+[data-theme="dark"] .qm-streak-starburst {
+  opacity: 0.85;
+}
+
+.qm-streak-shockwave {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--tier-to, #F59E0B);
+  pointer-events: none;
+  z-index: 2;
+  animation: qm-shockwave-out 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Pure CSS/DOM CSP-Safe Multi-Particle Confetti Burst */
+.qm-confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: visible;
+}
+
+.qm-confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--p-size, 8px);
+  height: var(--p-size, 8px);
+  background: var(--p-color, var(--tier-to, #F59E0B));
+  border-radius: 2px;
+  opacity: 0;
+  animation: qm-confetti-fly 980ms cubic-bezier(0.16, 0.88, 0.32, 1) var(--p-delay, 0ms) forwards;
+}
+
+.qm-confetti-piece.shape-dot {
+  border-radius: 50%;
+}
+
+.qm-confetti-piece.shape-pill {
+  width: calc(var(--p-size, 8px) * 1.45);
+  height: calc(var(--p-size, 8px) * 0.58);
+  border-radius: 999px;
+}
+
+.qm-confetti-piece.shape-diamond {
+  transform: rotate(45deg);
+  border-radius: 1.5px;
+}
+
+@keyframes qm-streak-card-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes qm-crest-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.62) translateY(10px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.07) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes qm-crest-charge {
+  0% {
+    transform: scale(0.92);
+    filter: brightness(1);
+  }
+  55% {
+    transform: scale(1.08);
+    filter: brightness(1.18);
+  }
+  85% {
+    transform: scale(0.88);
+    filter: brightness(1.3);
+  }
+  100% {
+    transform: scale(0.75);
+    opacity: 0.35;
+  }
+}
+
+@keyframes qm-crest-evolve-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-10deg);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.1) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes qm-energy-expand {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.68);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes qm-shockwave-out {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes qm-starburst-in {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+}
+
+@keyframes qm-starburst-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes qm-confetti-fly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(-50% + var(--dx, 0px)),
+        calc(-50% + var(--dy, -80px))
+      )
+      scale(0.95)
+      rotate(var(--rot, 180deg));
+  }
+}
+
+/* Counter & Title Block */
+.qm-streak-leap-pill {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.qm-streak-count-row {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+
+.qm-streak-count-num {
+  font-size: clamp(2.1rem, 7vw, 2.75rem);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.qm-streak-count-unit {
+  font-size: var(--fs-m);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.qm-streak-delta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.qm-streak-modal-title {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.qm-streak-modal-title.is-metallic {
+  color: var(--tier-ink-light, var(--text));
+  background: linear-gradient(
+    110deg,
+    var(--tier-ink-light, var(--text)) 22%,
+    var(--tier-accent, var(--primary)) 48%,
+    var(--tier-ink-light, var(--text)) 74%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: qm-title-shimmer 2.8s ease-in-out infinite;
+}
+
+[data-theme="dark"] .qm-streak-modal-title.is-metallic {
+  color: var(--tier-ink-dark, var(--text));
+  background: linear-gradient(
+    110deg,
+    var(--tier-ink-dark, #FFFFFF) 20%,
+    #FFFFFF 50%,
+    var(--tier-ink-dark, #FFFFFF) 80%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes qm-title-shimmer {
+  0%,
+  100% {
+    background-position: 100% 50%;
+  }
+  50% {
+    background-position: 0% 50%;
+  }
+}
+
+.qm-streak-modal-sub {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+  line-height: 1.45;
+  max-width: 34ch;
+}
+
+.qm-streak-shield-banner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-m);
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid color-mix(in srgb, var(--info) 26%, transparent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: left;
+}
+
+.qm-streak-progress-box {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.qm-streak-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.qm-streak-progress-head strong {
+  color: var(--text);
+}
+
+.qm-streak-modal-actions {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* =========================================================================
+   3. StreakBadgesSheet (Active Streak Hero + 6 Milestone Showcase Grid)
+   ========================================================================= */
+.qm-badges-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-badges-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-l);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--primary-soft) 55%, var(--surface)) 0%,
+    var(--surface) 100%
+  );
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme="dark"] .qm-badges-hero {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--primary-soft) 45%, var(--surface)) 0%,
+    var(--surface-2) 100%
+  );
+}
+
+.qm-badges-hero-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qm-badges-hero-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qm-badges-hero-streak {
+  font-size: var(--fs-xl);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.qm-badges-hero-tier {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.qm-badges-hero-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.qm-badges-stats-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.qm-badges-stat-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.qm-badges-stat-pill span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.qm-badges-stat-pill strong {
+  font-size: var(--fs-s);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.qm-badges-shield-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.qm-badges-shield-card.is-active {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 32%, transparent);
+  color: var(--text);
+}
+
+.qm-badges-shield-card.is-active svg {
+  color: var(--success);
+  flex-shrink: 0;
+}
+
+.qm-badges-shield-card.is-used svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.qm-badges-shield-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qm-badges-shield-text strong {
+  font-size: var(--fs-xs);
+  font-weight: 750;
+  color: var(--text);
+}
+
+.qm-badges-shield-text span {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.qm-badges-next-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qm-badges-next-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.qm-badges-next-head strong {
+  color: var(--text);
+}
+
+.qm-badges-section-title {
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qm-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.qm-badge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 14px 10px 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
+}
+
+.qm-badge-tile.is-unlocked {
+  border-color: color-mix(in srgb, var(--tile-accent, var(--primary)) 42%, var(--border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tile-to, var(--primary)) 10%, var(--surface)) 0%,
+    var(--surface) 100%
+  );
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--tile-from, var(--primary)) 12%, transparent);
+}
+
+[data-theme="dark"] .qm-badge-tile.is-unlocked {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tile-from, var(--primary)) 18%, var(--surface-2)) 0%,
+    var(--surface) 100%
+  );
+}
+
+.qm-badge-tile.is-locked {
+  background: var(--surface-2);
+}
+
+.qm-badge-tile-days {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-3);
+}
+
+.qm-badge-tile.is-unlocked .qm-badge-tile-days {
+  color: var(--text-2);
+}
+
+.qm-badge-tile-title {
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 750;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.qm-badge-tile-progress {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.qm-badge-tile-progress-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.qm-badge-preview-btn {
+  margin-top: auto;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  border: 1px solid color-mix(in srgb, var(--tile-accent, var(--primary)) 34%, transparent);
+  background: color-mix(in srgb, var(--tile-accent, var(--primary)) 12%, var(--surface));
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.qm-badge-preview-btn:hover {
+  background: color-mix(in srgb, var(--tile-accent, var(--primary)) 20%, var(--surface));
+  transform: translateY(-1px);
+}
+
+.qm-badge-preview-btn:active {
+  transform: scale(0.98);
+}
+
+.qm-badges-footer-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.qm-badges-footer-card p {
+  margin: 0;
+}
+
+.qm-badges-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+/* =========================================================================
+   4. HomeHeader Upgraded Streak Pill & YKS Cohort Pill
+   ========================================================================= */
+.qm-streak-pill-btn {
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: transform var(--dur-1) var(--ease), filter var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
+}
+
+.qm-streak-pill-btn:hover {
+  filter: brightness(0.97);
+  box-shadow: var(--shadow-1);
+  transform: translateY(-0.5px);
+}
+
+.qm-streak-pill-btn:active {
+  transform: scale(0.98);
+}
+
+.qm-streak-pill-shield {
+  display: inline-flex;
+  align-items: center;
+  color: var(--success);
+  margin-left: 1px;
+}
+
+.qm-cohort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+
+.qm-cohort-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.qm-cohort-pill.is-maarif {
+  background: var(--info-soft);
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 28%, transparent);
+}
+
+.qm-cohort-pill.is-maarif:hover {
+  filter: brightness(0.97);
+}
+
+/* =========================================================================
+   5. Reduced Motion Safeguards (OS preference & settings.reduceMotion)
+   ========================================================================= */
+.qm-streak-modal-card.is-reduced-motion,
+.qm-streak-modal-card.is-reduced-motion *,
+.qm-streak-modal-backdrop.is-reduced-motion {
+  animation: none !important;
+  transition: none !important;
+}
+
+.qm-streak-modal-card.is-reduced-motion .qm-streak-modal-title.is-metallic {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--tier-ink-light, var(--text));
+}
+
+[data-theme="dark"] .qm-streak-modal-card.is-reduced-motion .qm-streak-modal-title.is-metallic {
+  color: var(--tier-ink-dark, var(--text));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qm-streak-crest.is-animated .qm-streak-crest-svg,
+  .qm-streak-modal-backdrop,
+  .qm-streak-modal-card,
+  .qm-streak-crest-enter,
+  .qm-streak-crest-charging,
+  .qm-streak-crest-evolved,
+  .qm-streak-energy-ring,
+  .qm-streak-starburst,
+  .qm-streak-shockwave,
+  .qm-confetti-piece,
+  .qm-streak-modal-title.is-metallic {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .qm-streak-starburst,
+  .qm-confetti-layer,
+  .qm-streak-energy-ring,
+  .qm-streak-shockwave {
+    display: none !important;
+  }
+
+  .qm-streak-modal-title.is-metallic {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--tier-ink-light, var(--text));
+  }
+
+  [data-theme="dark"] .qm-streak-modal-title.is-metallic {
+    color: var(--tier-ink-dark, var(--text));
+  }
+}

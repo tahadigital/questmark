@@ -2,7 +2,7 @@
 // Lightweight KV/ASSETS-backed ESM Worker & Pages _worker.js (serves static site from KV site:* or Pages ASSETS).
 
 /**
- * Questmark v3.1 — Full-Stack Cloudflare Worker & Pages _worker.js Core
+ * Questmark v4.0 — Full-Stack Cloudflare Worker & Pages _worker.js Core
  *
  * Works identically on:
  *   1. Cloudflare Pages (`https://questmark.pages.dev`) as `_worker.js` with `DB` (D1) + `FILES` (KV)
@@ -1046,7 +1046,7 @@ async function handleApiRequest(request, env, url) {
     return jsonResponse({
       ok: true,
       service: 'questmark-community',
-      version: '3.1.0-beta',
+      version: '4.0.0',
       canonicalUrl: CANONICAL_URL,
       appUrl: CANONICAL_URL + '/app/',
       contact: CONTACT_EMAIL,
@@ -1216,7 +1216,7 @@ export function createWorkerHandler(staticAssets) {
           }
         }
 
-        // 2c. Full Questmark v3.1 Web App (/app/) & Direct Installers (/downloads/*)
+        // 2c. Full Questmark v4.0 Web App (/app/) & Direct Installers (/downloads/*)
         if (pathname === '/app') {
           return new Response(null, {
             status: 301,
@@ -1326,9 +1326,9 @@ export function createWorkerHandler(staticAssets) {
   <main class="prose-page">
     <div class="container">
       <div class="prose-card centered-404">
-        <span class="chip chip-emerald">Web Stüdyosu · v3.1</span>
+        <span class="chip chip-emerald">Web Stüdyosu · v4.0</span>
         <h1>Web uygulaması yayınlanıyor.</h1>
-        <p>Questmark v3.1 çevrimdışı Web/PWA paketi şu anda Cloudflare Pages varlık dağıtımı bekliyor. Bu sırada Android veya macOS uygulamasını indirebilir, Topluluk alanını kullanabilirsin.</p>
+        <p>Questmark v4.0 çevrimdışı Web/PWA paketi şu anda Cloudflare Pages varlık dağıtımı bekliyor. Bu sırada Android veya macOS uygulamasını indirebilir, Topluluk alanını kullanabilirsin.</p>
         <div class="notfound-actions">
           <a class="btn" href="/#indir">Uygulamayı İndir</a>
           <a class="btn secondary" href="/topluluk">Topluluk (Beta)</a>

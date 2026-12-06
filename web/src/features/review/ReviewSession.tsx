@@ -7,6 +7,7 @@ import { Denemeler, Questions, Reviews, Sessions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
 import { useSettings } from '../../core/settings';
+import { recordStreakActivity } from '../../core/streak';
 import { CHOICE_LIST } from '../../core/taxonomy/labels';
 import type { Choice, DeckOptions, ErrorType, Question, SwipeDir, Understanding } from '../../core/types';
 import { applyReviewOutcome, buildDeck, dueTodayOptions, priorityOf, type DeckCard } from '../../scheduler';
@@ -37,6 +38,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const committingRef = useRef(false);
   const explicitIdsRef = useRef<string[] | null>(null);
+  const streakRecordedSessionRef = useRef<string | null>(null);
 
   const deckOptions: DeckOptions = useMemo(
     () => decodeDeckOptions(encodedOptions) ?? dueTodayOptions(30),
@@ -82,6 +84,19 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
       useSessionStore.getState().reset();
     };
   }, [deckOptions, loadDeck]);
+
+  // Credit daily streak once when a review session completes and shows SessionSummary
+  useEffect(() => {
+    if (
+      store.stage === 'summary' &&
+      store.sessionId &&
+      store.stats.total > 0 &&
+      streakRecordedSessionRef.current !== store.sessionId
+    ) {
+      streakRecordedSessionRef.current = store.sessionId;
+      void recordStreakActivity('review');
+    }
+  }, [store.stage, store.sessionId, store.stats.total]);
 
   const currentCard: DeckCard | undefined = store.cards[store.index];
   const nextCards = store.cards.slice(store.index + 1, store.index + 3);
@@ -374,6 +389,10 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
     setExitConfirmOpen(false);
     if (state.sessionId && state.reviewedCount > 0) {
       await Sessions.end(state.sessionId, state.stats);
+      if (streakRecordedSessionRef.current !== state.sessionId) {
+        streakRecordedSessionRef.current = state.sessionId;
+        void recordStreakActivity('review');
+      }
     }
     navigate('#/review');
   }, []);
