@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import {
-  CURRICULUM_METADATA,
   getCurriculumTopicById,
   getCurriculumTopics,
   type CurriculumStage,
@@ -19,6 +18,7 @@ import {
   Chip,
   EmptyState,
   Icon,
+  InfoTip,
   Modal,
   ProgressBar,
   Select,
@@ -774,7 +774,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
 
   return (
     <div className="qm-planner-schedule-stack">
-      {/* Section A: Bugünün Programı & Uyum */}
+      {/* Section A: Bugün */}
       <Card glass className="qm-compliance-card" data-testid="today-compliance-card">
         <div className="qm-compliance-top">
           <div className="qm-compliance-head-copy">
@@ -782,16 +782,18 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
               <Icon name="calendar" size={14} />
               <span>{formatTodayHeadingTr(todayKey)}</span>
             </div>
-            <h2 className="qm-planner-section-title">Bugünün Programı &amp; Uyum</h2>
+            <div className="qm-planner-title-inline">
+              <h2 className="qm-planner-section-title">Bugün</h2>
+              <InfoTip text="Bugünkü bloklarını tamamlayarak günlük uyum oranını yükselt." />
+            </div>
             <p className="qm-compliance-summary tabular" data-testid="daily-compliance-pct">
-              <strong>%{todayMetrics.pct} uyum</strong> · {todayMetrics.done}/{todayMetrics.total}{' '}
-              blok tamamlandı
+              <strong>%{todayMetrics.pct}</strong> · {todayMetrics.done}/{todayMetrics.total} blok
               {todayMetrics.skipped > 0 ? ` · ${todayMetrics.skipped} atlandı` : ''}
             </p>
             {todayMetrics.plannedMin > 0 && (
               <div className="qm-compliance-minutes tabular">
                 {formatStudyDurationTr(todayMetrics.completedMin * 60)} /{' '}
-                {formatStudyDurationTr(todayMetrics.plannedMin * 60)} planlanan süre
+                {formatStudyDurationTr(todayMetrics.plannedMin * 60)}
               </div>
             )}
           </div>
@@ -827,11 +829,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
         {todayBlocks.length === 0 ? (
           <div className="qm-today-empty">
             <div className="qm-today-empty-copy">
-              <strong>Bugün ({DAY_NAMES_FULL[todayDow]}) için planlanmış blok yok</strong>
-              <span>
-                Kendi bloğunu ekleyebilir veya tek dokunuşla düzenlenebilir hazır şablonlardan birini
-                yükleyebilirsin.
-              </span>
+              <strong>{DAY_NAMES_FULL[todayDow]} boş</strong>
             </div>
             <div className="qm-today-empty-actions">
               <Button variant="primary" size="sm" icon="plus" onClick={openAddModal}>
@@ -843,12 +841,12 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
                 icon="sparkles"
                 onClick={() => setTemplateModalOpen(true)}
               >
-                Hazır Şablon
+                Şablon
               </Button>
             </div>
           </div>
         ) : (
-          <div className="qm-today-list">
+          <div className="qm-today-list qm-stagger">
             {todayBlocks.map((block) => {
               const log = todayLogMap.get(block.id);
               const isDone = log?.status === 'done';
@@ -912,7 +910,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
                         onStartBlock(block.subjectId, block.topicId ?? null, block.title)
                       }
                     >
-                      Kronometre
+                      Başlat
                     </Button>
                   </div>
                 </div>
@@ -924,9 +922,9 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
         {/* Last 7 Days Compliance Mini Chart */}
         <div className="qm-week-chart-box">
           <div className="qm-week-chart-head">
-            <span className="qm-week-chart-title">Son 7 Gün Program Uyumu</span>
+            <span className="qm-week-chart-title">Son 7 Gün</span>
             <Badge tone={weeklyAvgPct >= 70 ? 'success' : 'neutral'} className="tabular">
-              7 Gün Ort. %{weeklyAvgPct}
+              Ort. %{weeklyAvgPct}
             </Badge>
           </div>
           <div className="qm-week-bars" role="img" aria-label="Son 7 gün program uyum grafiği">
@@ -955,16 +953,19 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
         </div>
       </Card>
 
-      {/* Section B: Haftalık Programını Düzenle */}
+      {/* Section B: Haftalık Plan */}
       <Card glass className="qm-schedule-editor-card">
         <div className="qm-planner-card-head">
           <div>
-            <h2 className="qm-planner-section-title">Haftalık Programını Düzenle</h2>
-            <p className="qm-planner-section-sub tabular">
-              {allBlocks.length > 0
-                ? `${allBlocks.length} aktif blok · haftalık ${formatStudyDurationTr(weeklyPlannedMinutes * 60)} · ${CURRICULUM_METADATA[curriculumSystem].shortTitle}`
-                : 'Kendi saat ve ders bloklarını oluştur ya da hazır şablonu özelleştir'}
-            </p>
+            <div className="qm-planner-title-inline">
+              <h2 className="qm-planner-section-title">Haftalık Plan</h2>
+              <InfoTip text="Kendi saat ve ders bloklarını oluştur ya da hazır şablon ekle." />
+            </div>
+            {allBlocks.length > 0 && (
+              <p className="qm-planner-section-sub tabular">
+                {allBlocks.length} blok · {formatStudyDurationTr(weeklyPlannedMinutes * 60)}
+              </p>
+            )}
           </div>
           <div className="qm-schedule-head-actions">
             <Button
@@ -974,7 +975,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
               data-testid="open-templates-btn"
               onClick={() => setTemplateModalOpen(true)}
             >
-              Hazır Şablon
+              Şablon
             </Button>
             <Button
               variant="primary"
@@ -1011,21 +1012,20 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
           <div className="qm-templates-onboarding">
             <EmptyState
               icon="calendar"
-              title="Henüz haftalık çalışma bloğun yok"
-              description="Tek dokunuşla bir başlangıç şablonu yükleyip her bloğu kendine göre düzenleyebilir veya sıfırdan blok ekleyebilirsin."
+              title="Program boş"
             />
 
-            <div className="qm-template-cards">
+            <div className="qm-template-cards qm-stagger">
               {STARTER_TEMPLATES.map((tpl) => (
                 <div key={tpl.id} className="qm-template-card">
                   <div className="qm-template-card-head">
                     <Badge tone={tpl.id === 'maarif-11-balanced' ? 'primary' : 'info'}>
                       {tpl.badge}
                     </Badge>
-                    <span className="qm-template-hours tabular">{tpl.weeklyHoursLabel}</span>
+                    <InfoTip title={tpl.title} text={tpl.description} />
                   </div>
                   <h3 className="qm-template-title">{tpl.title}</h3>
-                  <p className="qm-template-desc">{tpl.description}</p>
+                  <span className="qm-template-hours tabular">{tpl.weeklyHoursLabel}</span>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -1035,7 +1035,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
                     data-testid={`template-${tpl.id}`}
                     onClick={() => handleApplyTemplate(tpl)}
                   >
-                    Şablonu Yükle ve Düzenle
+                    Yükle
                   </Button>
                 </div>
               ))}
@@ -1061,7 +1061,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
                     )}
                   </span>
                 </div>
-                <div className="qm-plan-edit-list">
+                <div className="qm-plan-edit-list qm-stagger">
                   {group.blocks.map((block) => renderEditableBlockRow(block, false))}
                 </div>
               </div>
@@ -1070,16 +1070,15 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
         ) : filteredBlocks.length === 0 ? (
           <EmptyState
             icon="clock"
-            title={`${DAY_NAMES_FULL[dayFilter as number]} için blok yok`}
-            description="Bu güne özel bir çalışma bloğu ekleyebilirsin."
+            title={`${DAY_NAMES_FULL[dayFilter as number]} boş`}
             action={
               <Button variant="primary" size="sm" icon="plus" onClick={openAddModal}>
-                Bu Güne Blok Ekle
+                Blok Ekle
               </Button>
             }
           />
         ) : (
-          <div className="qm-plan-edit-list">
+          <div className="qm-plan-edit-list qm-stagger">
             {filteredBlocks.map((block) => renderEditableBlockRow(block, dayFilter !== -1))}
           </div>
         )}
@@ -1089,7 +1088,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingBlock ? 'Çalışma Bloğunu Düzenle' : 'Yeni Çalışma Bloğu Ekle'}
+        title={editingBlock ? 'Bloğu Düzenle' : 'Blok Ekle'}
         footer={
           <div className="qm-planner-modal-footer">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
@@ -1102,7 +1101,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
               data-testid="plan-block-save-btn"
               onClick={handleSaveBlock}
             >
-              {editingBlock ? 'Değişiklikleri Kaydet' : 'Bloğu Ekle'}
+              {editingBlock ? 'Kaydet' : 'Ekle'}
             </Button>
           </div>
         }
@@ -1117,7 +1116,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
               onChange={(v) => setForm((prev) => ({ ...prev, dayOfWeek: Number(v) }))}
             />
             <TextField
-              label="Başlangıç Saati"
+              label="Saat"
               type="time"
               data-testid="plan-block-time-input"
               value={form.startTime}
@@ -1139,7 +1138,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
               ))}
             </div>
             <TextField
-              label="Özel Süre (dk)"
+              label="Dakika"
               type="number"
               min={5}
               max={600}
@@ -1151,7 +1150,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
           </div>
 
           <div className="qm-plan-exam-filter">
-            <span className="qm-field-label">Ders Seçimi</span>
+            <span className="qm-field-label">Ders</span>
             <div className="qm-plan-dur-chips">
               {(['ALL', 'TYT', 'AYT', 'YDT'] as const).map((ex) => (
                 <Chip
@@ -1173,8 +1172,8 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
           </div>
 
           <Select
-            label={`Konu · ${CURRICULUM_METADATA[curriculumSystem].shortTitle} (isteğe bağlı)`}
-            placeholder="Konu seç (isteğe bağlı)"
+            label="Konu"
+            placeholder="İsteğe bağlı"
             data-testid="plan-block-topic-select"
             options={modalTopicOptions}
             value={form.topicId}
@@ -1182,13 +1181,12 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
           />
 
           <TextField
-            label="Hedef Başlığı"
-            placeholder="Örn. 11. Sınıf Trigonometri 30 Soru"
+            label="Başlık"
+            placeholder="İsteğe bağlı"
             data-testid="plan-block-title-input"
             maxLength={120}
             value={form.title}
             onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-            hint="Boş bırakırsan seçtiğin ders/konudan otomatik oluşturulur."
           />
         </form>
       </Modal>
@@ -1197,24 +1195,20 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
       <Modal
         open={templateModalOpen}
         onClose={() => setTemplateModalOpen(false)}
-        title="Hazır Haftalık Program Şablonları"
+        title="Hazır Şablonlar"
       >
         <div className="qm-templates-modal-body">
-          <p className="qm-templates-modal-note">
-            Seçtiğin şablon programına eklenir; ardından her bloğun gününü, saatini veya konusunu
-            dilediğin gibi düzenleyip silebilirsin.
-          </p>
-          <div className="qm-template-cards is-stacked">
+          <div className="qm-template-cards is-stacked qm-stagger">
             {STARTER_TEMPLATES.map((tpl) => (
               <div key={tpl.id} className="qm-template-card">
                 <div className="qm-template-card-head">
                   <Badge tone={tpl.id === 'maarif-11-balanced' ? 'primary' : 'info'}>
                     {tpl.badge}
                   </Badge>
-                  <span className="qm-template-hours tabular">{tpl.weeklyHoursLabel}</span>
+                  <InfoTip title={tpl.title} text={tpl.description} />
                 </div>
                 <h3 className="qm-template-title">{tpl.title}</h3>
-                <p className="qm-template-desc">{tpl.description}</p>
+                <span className="qm-template-hours tabular">{tpl.weeklyHoursLabel}</span>
                 <Button
                   variant="primary"
                   size="sm"
@@ -1224,7 +1218,7 @@ export function WeeklyScheduleBuilder({ onStartBlock }: WeeklyScheduleBuilderPro
                   data-testid={`modal-template-${tpl.id}`}
                   onClick={() => handleApplyTemplate(tpl)}
                 >
-                  Programa Ekle
+                  Ekle
                 </Button>
               </div>
             ))}

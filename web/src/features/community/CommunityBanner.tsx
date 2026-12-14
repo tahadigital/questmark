@@ -17,24 +17,24 @@ interface CommunityBannerPrompt {
 const COMMUNITY_PROMPTS: readonly CommunityBannerPrompt[] = [
   {
     id: 'blog-maarif',
-    tag: 'Topluluk & Blog',
-    text: 'YKS çalışma stratejileri, Maarif notları ve öğrenci paylaşımları seni bekliyor.',
-    cta: "Blog'a Göz At",
+    tag: 'YKS Blog',
+    text: 'Yeni paylaşımlar',
+    cta: 'Aç',
     href: '#/community?category=blog',
   },
   {
     id: 'community-pdf',
     tag: 'Not Havuzu',
-    text: 'Diğer YKS adaylarının paylaştığı ücretsiz özet PDF ve deneme stratejilerini keşfet.',
-    cta: 'Topluluğu Aç',
-    href: '#/community',
+    text: 'Özet PDF & notlar',
+    cta: 'Aç',
+    href: '#/community?category=pdf',
   },
   {
     id: 'blog-strategy',
-    tag: 'YKS Blog',
-    text: 'Sınav turlama teknikleri, odak rutinleri ve gerçek çalışma deneyimleri tek yerde.',
-    cta: 'Yazıları Oku',
-    href: '#/community?category=blog',
+    tag: 'Topluluk',
+    text: 'Strateji & sorular',
+    cta: 'Aç',
+    href: '#/community',
   },
 ] as const;
 

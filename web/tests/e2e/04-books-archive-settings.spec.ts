@@ -18,31 +18,31 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
     await completeOnboardingWithSeed(page);
 
     await page.goto('/#/books');
-    await expect(page.getByRole('heading', { name: 'Kitap Atölyesi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kitaplar', exact: true })).toBeVisible();
 
     // Pick recipe "Kitap Seçkim"
     await page.locator('.qm-recipe-card', { hasText: 'Kitap Seçkim' }).click();
-    await expect(page.getByText('Yeni Kitap Oluştur')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Yeni Kitap', exact: true })).toBeVisible();
 
-    // Switch to step 2 ("2. Kapak & Düzen")
-    await page.getByRole('tab', { name: /Kapak & Düzen/i }).click();
+    // Switch to step 2 ("2 Tasarla")
+    await page.getByTestId('book-step-design').click();
 
     const turkishTitle = 'YKS Çalışma Kitabı — ğüşıİöç ĞÜŞIÖÇ';
     await page.getByLabel('Kitap Başlığı').fill(turkishTitle);
 
-    // Configure Çalışma Modu + 2 Sütun + book_end answer key
-    await page.getByRole('radio', { name: /Çalışma Modu/i }).click();
+    // Configure Çalışma + 2 Sütun + book_end answer key
+    await page.getByRole('radio', { name: 'Çalışma', exact: true }).click();
     await page.getByRole('radio', { name: /2 Sütun/i }).click();
-    await page.getByLabel('Cevap Anahtarı Konumu').selectOption('book_end');
+    await page.getByLabel('Cevap Anahtarı').selectOption('book_end');
 
-    // Step 3: Önizle & Oluştur -> capture PDF download
-    await page.getByRole('tab', { name: /Önizle & Oluştur/i }).click();
+    // Step 3: Üret -> capture PDF download
+    await page.getByTestId('book-step-preview').click();
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-book-e2e-'));
     try {
       const [download1] = await Promise.all([
         page.waitForEvent('download', { timeout: 45_000 }),
-        page.getByRole('button', { name: 'PDF Oluştur & Kaydet' }).click(),
+        page.getByRole('button', { name: 'PDF Oluştur', exact: true }).click(),
       ]);
 
       const calismaPdfPath = path.join(tmpDir, download1.suggestedFilename() || 'calisma.pdf');
@@ -58,16 +58,16 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
       expect(text1).toContain('YKS Çalışma Kitabı');
       expect(text1).toContain('CEVAP ANAHTARI');
 
-      // Also verify İnceleme Modu variant succeeds with solutions
-      await page.getByRole('button', { name: 'Düzeni Değiştir' }).click();
+      // Also verify İnceleme variant succeeds with solutions
+      await page.getByTestId('book-step-design').click();
       const incelemeTitle = 'İnceleme Çözümlü Fasikül — ğüşıİöç';
       await page.getByLabel('Kitap Başlığı').fill(incelemeTitle);
-      await page.getByRole('radio', { name: /İnceleme Modu/i }).click();
-      await page.getByRole('tab', { name: /Önizle & Oluştur/i }).click();
+      await page.getByRole('radio', { name: 'İnceleme', exact: true }).click();
+      await page.getByTestId('book-step-preview').click();
 
       const [download2] = await Promise.all([
         page.waitForEvent('download', { timeout: 45_000 }),
-        page.getByRole('button', { name: 'PDF Oluştur & Kaydet' }).click(),
+        page.getByRole('button', { name: 'PDF Oluştur', exact: true }).click(),
       ]);
 
       const incelemePdfPath = path.join(tmpDir, download2.suggestedFilename() || 'inceleme.pdf');
@@ -101,7 +101,7 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
     expect(origActiveDenemeler).toBe(3);
 
     // Export .qmark archive
-    await page.goto('/#/settings');
+    await page.goto('/#/account/settings/backup');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-archive-e2e-'));
 
     const freshContext = await browser.newContext({
@@ -114,7 +114,7 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
     try {
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 30_000 }),
-        page.getByRole('button', { name: 'Yedeği Kaydet (.qmark)' }).click(),
+        page.getByRole('button', { name: 'Kaydet', exact: true }).click(),
       ]);
       const suggested = download.suggestedFilename();
       expect(suggested.endsWith('.qmark')).toBe(true);
@@ -127,22 +127,22 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
       const emptyDb = await readQuestmarkDb(page2);
       expect(emptyDb.questions.length).toBe(0);
 
-      await page2.goto('/#/settings');
+      await page2.goto('/#/account/settings/backup');
 
       // Helper to trigger import filechooser cleanly
       const openImportModal = async () => {
         const [fc] = await Promise.all([
           page2.waitForEvent('filechooser'),
-          page2.getByRole('button', { name: 'İçe Aktar (.qmark)' }).click(),
+          page2.getByRole('button', { name: 'İçe Aktar', exact: true }).click(),
         ]);
         await fc.setFiles(qmarkPath);
-        await expect(page2.getByText('Yedek Önizleme & İçe Aktarma')).toBeVisible({ timeout: 20_000 });
+        await expect(page2.getByText('Yedek Önizleme')).toBeVisible({ timeout: 20_000 });
       };
 
       // 1. Merge into fresh context
       await openImportModal();
-      await page2.getByRole('button', { name: 'Birleştir ve Yükle' }).click();
-      await expect(page2.getByText('Yedek Önizleme & İçe Aktarma')).toBeHidden({ timeout: 20_000 });
+      await page2.getByRole('dialog').getByRole('button', { name: 'Birleştir', exact: true }).click();
+      await expect(page2.getByText('Yedek Önizleme')).toBeHidden({ timeout: 20_000 });
 
       const mergedDb = await readQuestmarkDb(page2);
       expect(mergedDb.questions.filter((q) => q.deletedAt === null).length).toBe(origActiveQs);
@@ -151,11 +151,9 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
 
       // 2. Re-import same archive with Merge -> idempotency (no duplicates)
       await openImportModal();
-      await page2.getByRole('button', { name: 'Birleştir ve Yükle' }).click();
-      await expect(page2.getByText('Yedek Önizleme & İçe Aktarma')).toBeHidden({ timeout: 20_000 });
-      await expect(page2.locator('.qm-toast').last()).toContainText(
-        'Tüm kayıtlar zaten güncel. Yeni değişiklik yapılmadı.',
-      );
+      await page2.getByRole('dialog').getByRole('button', { name: 'Birleştir', exact: true }).click();
+      await expect(page2.getByText('Yedek Önizleme')).toBeHidden({ timeout: 20_000 });
+      await expect(page2.locator('.qm-toast').last()).toContainText('Tüm kayıtlar güncel.');
 
       const remergedDb = await readQuestmarkDb(page2);
       expect(remergedDb.questions.filter((q) => q.deletedAt === null).length).toBe(origActiveQs);
@@ -163,11 +161,11 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
 
       // 3. Replace mode requires typing "SİL"
       await openImportModal();
-      await page2.getByRole('radio', { name: /Değiştir/i }).click();
-      const replaceBtn = page2.getByRole('button', { name: 'Tümünü Değiştir' });
+      await page2.getByRole('dialog').getByRole('radio', { name: /Değiştir/i }).click();
+      const replaceBtn = page2.getByRole('dialog').getByRole('button', { name: 'Değiştir', exact: true });
       await expect(replaceBtn).toBeDisabled();
 
-      const confirmInput = page2.getByLabel('Onay için "SİL" yazın');
+      const confirmInput = page2.getByLabel('Onay: "SİL" yaz');
       await confirmInput.fill('SIL');
       await expect(replaceBtn).toBeDisabled();
 
@@ -180,7 +178,7 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
         replaceBtn.click(),
       ]);
       expect(safetyDl.suggestedFilename()).toContain('guvenlik');
-      await expect(page2.getByText('Yedek Önizleme & İçe Aktarma')).toBeHidden({ timeout: 20_000 });
+      await expect(page2.getByText('Yedek Önizleme')).toBeHidden({ timeout: 20_000 });
 
       const replacedDb = await readQuestmarkDb(page2);
       expect(replacedDb.questions.filter((q) => q.deletedAt === null).length).toBe(origActiveQs);
@@ -201,39 +199,40 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
     const { fs, path, os } = await loadNode();
     await completeOnboardingWithSeed(page);
 
-    await page.goto('/#/settings');
-    await expect(page.getByRole('heading', { name: 'Ayarlar', exact: true })).toBeVisible();
+    // 1. Theme toggle Dark -> reload persists -> Light -> reload persists (in Personalize)
+    await page.goto('/#/account/personalize');
+    await expect(page.getByTestId('personalize-screen')).toBeVisible();
 
-    // 1. Theme toggle Dark -> reload persists -> Light -> reload persists
-    await page.getByRole('radio', { name: 'Karanlık' }).click();
+    await page.getByTestId('personalize-theme').getByRole('radio', { name: 'Karanlık' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    await page.getByRole('radio', { name: 'Aydınlık' }).click();
+    await page.getByTestId('personalize-theme').getByRole('radio', { name: 'Aydınlık' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-    // 2. Configure OpenAI provider & verify persistence across reload
+    // 2. Configure OpenAI provider & verify persistence across reload (in Settings -> AI)
+    await page.goto('/#/account/settings/ai');
     const secretKey = 'sk-questmark-e2e-secret-987654';
     await page
-      .getByRole('radiogroup', { name: 'AI Sağlayıcı Seçimi' })
+      .getByRole('radiogroup', { name: 'AI Sağlayıcı' })
       .getByRole('radio', { name: /^OpenAI\b/i })
       .click();
 
     await page.getByLabel(/^API Anahtarı/).fill(secretKey);
-    await page.getByLabel('Model Adı').fill('gpt-4o-mini');
+    await page.getByLabel('Model', { exact: true }).fill('gpt-4o-mini');
     await page.waitForTimeout(250);
 
     await page.reload();
     await expect(
-      page.getByRole('radiogroup', { name: 'AI Sağlayıcı Seçimi' }).getByRole('radio', { name: /^OpenAI\b/i }),
+      page.getByRole('radiogroup', { name: 'AI Sağlayıcı' }).getByRole('radio', { name: /^OpenAI\b/i }),
     ).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByLabel(/^API Anahtarı/)).toHaveValue(secretKey);
-    await expect(page.getByLabel('Model Adı')).toHaveValue('gpt-4o-mini');
+    await expect(page.getByLabel('Model', { exact: true })).toHaveValue('gpt-4o-mini');
 
-    // 3. Mock OpenAI chat completions endpoint and run "Bağlantıyı Test Et"
+    // 3. Mock OpenAI chat completions endpoint and run "Test Et"
     await page.route('https://api.openai.com/v1/chat/completions', async (route) => {
       await route.fulfill({
         status: 200,
@@ -245,7 +244,7 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
       });
     });
 
-    await page.getByRole('button', { name: 'Bağlantıyı Test Et' }).click();
+    await page.getByRole('button', { name: 'Test Et', exact: true }).click();
     const resultEl = page.getByTestId('ai-test-result');
     await expect(resultEl).toBeVisible();
     await expect(resultEl).toHaveClass(/\bok\b/);
@@ -253,11 +252,12 @@ test.describe('Flow 7, 8 & 9: Kitap Atölyesi + .qmark Archive Sync + Settings &
     await expect(resultEl).toContainText('Tamam');
 
     // 4. Export .qmark archive with default settings & verify API key is EXCLUDED
+    await page.goto('/#/account/settings/backup');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-keycheck-e2e-'));
     try {
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 30_000 }),
-        page.getByRole('button', { name: 'Yedeği Kaydet (.qmark)' }).click(),
+        page.getByRole('button', { name: 'Kaydet', exact: true }).click(),
       ]);
       const archivePath = path.join(tmpDir, download.suggestedFilename() || 'backup.qmark');
       await download.saveAs(archivePath);

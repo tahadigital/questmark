@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../../core/events';
-import { Badge, Button, Card, EmptyState, Icon, ProgressBar } from '../../ui';
+import { Badge, Button, Card, Icon, InfoTip, ProgressBar } from '../../ui';
 import { consumePendingPdfFile } from './pendingPdf';
 import { SplitEditor } from './SplitEditor';
 
@@ -58,7 +58,7 @@ async function renderPdfPageToBlob(
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('PDF sayfası görsele çevrilemedi'))),
+      (b) => (b ? resolve(b) : reject(new Error('PDF sayfası çevrilemedi'))),
       mime,
       mime === 'image/png' ? undefined : 0.88,
     );
@@ -132,7 +132,6 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
         setPageCount(doc.numPages);
         setLoadingPdf(false);
 
-        // Render thumbnail previews progressively so even 40-page denemeler stay responsive
         const maxThumbs = Math.min(doc.numPages, 60);
         for (let p = 1; p <= maxThumbs; p++) {
           if (gen !== loadGenRef.current) return;
@@ -149,14 +148,13 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
         }
       } catch (err) {
         console.error('[PdfImport] open failed:', err);
-        toast('PDF dosyası açılamadı. Dosyanın şifresiz ve geçerli olduğundan emin ol.', 'error');
+        toast('PDF açılamadı', 'error');
         setLoadingPdf(false);
       }
     },
     [clearThumbs],
   );
 
-  // Auto-open pending PDF dropped onto CaptureScreen or passed from ScannerScreen (StrictMode-safe)
   useEffect(() => {
     const pending = externalFile ?? consumePendingPdfFile() ?? pendingFileRef.current;
     if (!pending) return;
@@ -179,13 +177,12 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
       setActiveBlob(highRes);
     } catch (err) {
       console.error('[PdfImport] page render failed:', err);
-      toast(`Sayfa ${pageNum} oluşturulamadı.`, 'error');
+      toast(`Sayfa ${pageNum} açılamadı`, 'error');
     } finally {
       setRenderingPage(false);
     }
   }, []);
 
-  // When a page is opened in SplitEditor
   if (activePage !== null && activeBlob) {
     const navControls = (
       <div className="qm-pdf-page-nav">
@@ -199,7 +196,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
           Önceki
         </Button>
         <span className="qm-pdf-page-counter tabular">
-          {activePage} / {pageCount}
+          {activePage}/{pageCount}
         </span>
         <Button
           size="sm"
@@ -216,7 +213,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
     return (
       <SplitEditor
         pageBlob={activeBlob}
-        pageLabel={`${fileName || 'PDF'} · Sayfa ${activePage}`}
+        pageLabel={`S.${activePage}`}
         navControls={navControls}
         onBack={() => {
           setActivePage(null);
@@ -228,7 +225,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
 
   return (
     <div
-      className={`qm-pdf-import ${dragOver ? 'is-drag-over' : ''}`}
+      className={`qm-pdf-import qm-step-enter ${dragOver ? 'is-drag-over' : ''}`}
       data-testid="pdf-import"
       onDragOver={(e) => {
         e.preventDefault();
@@ -242,7 +239,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
           (x) => x.type === 'application/pdf' || x.name.toLowerCase().endsWith('.pdf'),
         );
         if (f) void openPdfFile(f);
-        else toast('Lütfen bir .pdf dosyası bırakın.', 'error');
+        else toast('.pdf dosyası seçin', 'error');
       }}
     >
       <input
@@ -260,36 +257,38 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
       />
 
       {pageCount === 0 ? (
-        <Card>
-          <EmptyState
-            icon="file-text"
-            title="PDF Deneme İçe Aktarıcı"
-            description="Dijital YKS denemesi veya ÖSYM çıkmış PDF dosyasını seç (ya da buraya sürükle). Sayfaları tek tıkla sorulara bölüp kasaya ekle."
-            action={
-              <Button
-                variant="primary"
-                size="lg"
-                icon="upload"
-                loading={loadingPdf}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                PDF Dosyası Seç
-              </Button>
-            }
-          />
-        </Card>
+        <div className="qm-pdf-pick-stage">
+          <div className="qm-scanner-step-head">
+            <h1 className="qm-scanner-step-title">PDF Seç</h1>
+            <InfoTip
+              title="PDF İçe Aktar"
+              text="Dijital YKS denemesi veya ÖSYM çıkmış PDF dosyasını seç ya da bırak. Sayfayı seçip sorulara böl."
+            />
+          </div>
+
+          <button
+            type="button"
+            className="qm-pdf-drop-tile qm-press"
+            disabled={loadingPdf}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <span className="qm-pdf-drop-icon">
+              <Icon name="upload" size={34} />
+            </span>
+            <span className="qm-pdf-drop-label">
+              {loadingPdf ? 'Yükleniyor…' : 'PDF Dosyası Seç'}
+            </span>
+          </button>
+        </div>
       ) : (
         <div className="qm-pdf-loaded">
-          <Card>
+          <Card className="qm-scanner-card">
             <div className="qm-pdf-summary-bar">
-              <div>
-                <div className="qm-pdf-filename">{fileName}</div>
-                <div className="qm-pdf-meta">
-                  <Badge tone="primary" className="tabular">
-                    {pageCount} sayfa
-                  </Badge>
-                  <span>Soru kırpmak istediğin sayfaya tıkla</span>
-                </div>
+              <div className="qm-pdf-summary-left">
+                <span className="qm-pdf-filename">{fileName}</span>
+                <Badge tone="primary" className="tabular">
+                  {pageCount} sayfa
+                </Badge>
               </div>
               <Button
                 size="sm"
@@ -297,7 +296,7 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
                 icon="upload"
                 onClick={() => fileInputRef.current?.click()}
               >
-                Başka PDF Aç
+                Değiştir
               </Button>
             </div>
 
@@ -306,26 +305,26 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
                 <ProgressBar
                   value={renderedCount}
                   max={Math.min(pageCount, 60)}
-                  ariaLabel="Sayfa önizlemeleri hazırlanıyor"
+                  ariaLabel="Önizlemeler"
                 />
               </div>
             )}
           </Card>
 
-          <div className="qm-pdf-thumb-grid">
+          <div className="qm-pdf-thumb-grid qm-stagger">
             {Array.from({ length: pageCount }, (_, i) => i + 1).map((pageNum) => {
               const thumbUrl = thumbs[pageNum];
               return (
                 <button
                   key={pageNum}
                   type="button"
-                  className="qm-pdf-thumb-card"
+                  className="qm-pdf-thumb-card qm-press"
                   disabled={renderingPage}
                   onClick={() => void openPageForSplit(pageNum)}
                 >
                   <div className="qm-pdf-thumb-img-wrap">
                     {thumbUrl ? (
-                      <img src={thumbUrl} alt={`PDF Sayfa ${pageNum}`} loading="lazy" />
+                      <img src={thumbUrl} alt={`Sayfa ${pageNum}`} loading="lazy" />
                     ) : (
                       <div className="qm-pdf-thumb-skeleton">
                         <Icon name="file-text" size={22} />
@@ -333,8 +332,8 @@ export function PdfImport({ externalFile, onConsumeExternal }: PdfImportProps): 
                     )}
                   </div>
                   <div className="qm-pdf-thumb-footer">
-                    <span className="tabular">Sayfa {pageNum}</span>
-                    <span className="qm-pdf-thumb-cta">Kırp →</span>
+                    <span className="tabular">S.{pageNum}</span>
+                    <Icon name="chevron-right" size={14} />
                   </div>
                 </button>
               );

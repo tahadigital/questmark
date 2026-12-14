@@ -5,10 +5,24 @@ import { newId } from './ids';
 import type {
   CurriculumOverride,
   CurriculumSystem,
+  PersonalizationSettings,
+  ProfileSettings,
   Settings,
   StreakReminderSettings,
   YksYear,
 } from './types';
+
+export const DEFAULT_PROFILE: ProfileSettings = {
+  name: 'Öğrenci',
+  avatar: '🎯',
+};
+
+export const DEFAULT_PERSONALIZATION: PersonalizationSettings = {
+  accent: 'teal',
+  motion: 'full',
+  colorfulBackgrounds: true,
+  textSize: 'm',
+};
 
 export const DEFAULT_STREAK_REMINDERS: StreakReminderSettings = {
   enabled: false,
@@ -70,10 +84,20 @@ export const DEFAULT_SETTINGS: Settings = {
   streakReminders: {
     ...DEFAULT_STREAK_REMINDERS,
   },
+  profile: {
+    ...DEFAULT_PROFILE,
+  },
+  personalization: {
+    ...DEFAULT_PERSONALIZATION,
+  },
 };
 
 function mergeSettings(raw: Partial<Settings> | undefined): Settings {
   if (!raw) return structuredClone(DEFAULT_SETTINGS);
+  const rawMotion = raw.personalization?.motion;
+  const fallbackMotion =
+    rawMotion ?? (raw.reduceMotion === true ? 'reduced' : DEFAULT_PERSONALIZATION.motion);
+
   return {
     ...DEFAULT_SETTINGS,
     ...raw,
@@ -84,6 +108,15 @@ function mergeSettings(raw: Partial<Settings> | undefined): Settings {
     streakReminders: {
       ...DEFAULT_STREAK_REMINDERS,
       ...(raw.streakReminders ?? {}),
+    },
+    profile: {
+      ...DEFAULT_PROFILE,
+      ...(raw.profile ?? {}),
+    },
+    personalization: {
+      ...DEFAULT_PERSONALIZATION,
+      ...(raw.personalization ?? {}),
+      motion: fallbackMotion,
     },
     ai: {
       ...DEFAULT_SETTINGS.ai,
@@ -125,6 +158,20 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
           ...patch.streakReminders,
         }
       : current.streakReminders,
+    profile: patch.profile
+      ? {
+          ...DEFAULT_PROFILE,
+          ...(current.profile ?? {}),
+          ...patch.profile,
+        }
+      : current.profile,
+    personalization: patch.personalization
+      ? {
+          ...DEFAULT_PERSONALIZATION,
+          ...(current.personalization ?? {}),
+          ...patch.personalization,
+        }
+      : current.personalization,
     ai: patch.ai
       ? {
           ...current.ai,
@@ -142,6 +189,10 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('qm_theme', next.theme);
+      localStorage.setItem('qm_accent', next.personalization.accent);
+      localStorage.setItem('qm_motion', next.personalization.motion);
+      localStorage.setItem('qm_colorful', String(next.personalization.colorfulBackgrounds));
+      localStorage.setItem('qm_text_size', next.personalization.textSize);
     }
   } catch {
     // ignore storage errors

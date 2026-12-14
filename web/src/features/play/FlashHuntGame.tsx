@@ -6,7 +6,7 @@ import { platform } from '../../core/platform';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { formatDuration } from '../../core/time';
 import type { Question } from '../../core/types';
-import { Badge, Button, Card, Icon, ProgressBar } from '../../ui';
+import { Badge, Button, Card, FocusExit, Icon, InfoTip, ProgressBar } from '../../ui';
 import { MATCH_DECKS } from './knowledgeBank';
 import {
   buildFlashHuntQuestions,
@@ -202,35 +202,28 @@ export function FlashHuntGame({
     const accuracy =
       questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
     return (
-      <div className="qm-play-stage" data-testid="flash-hunt-summary">
+      <div className="qm-play-stage qm-pop-in" data-testid="flash-hunt-summary">
         <div className="qm-play-topbar">
-          <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-            Oyunlar
-          </Button>
+          <FocusExit onExit={onBack} label="Oyunlara dön" />
           <Badge tone="primary">
             <Icon name="target" size={13} />
-            <span>Flaş Avı Tamamlandı</span>
+            <span>Tamamlandı</span>
           </Badge>
         </div>
 
         <Card glass className="qm-play-summary-card">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-emerald">
+            <div className="qm-play-summary-icon qm-tone-emerald qm-play-trophy-pop">
               <Icon name="target" size={26} />
             </div>
             <div>
               <h2 className="qm-play-summary-title">
-                {correctCount} / {questions.length} Doğru Hatırlama!
+                {correctCount} / {questions.length}
               </h2>
-              <p className="qm-play-summary-sub">
-                {vaultCount > 0
-                  ? `Bu turda kendi kasandan ${vaultCount} kart soruldu.`
-                  : 'ÖSYM Bilgi Bankası üzerinden hızlı tekrar tamamlandı.'}
-              </p>
             </div>
           </div>
 
-          <div className="qm-play-kpi-grid">
+          <div className="qm-play-kpi-grid qm-stagger">
             <div className="qm-play-kpi">
               <span className="qm-play-kpi-label">Puan</span>
               <strong className="qm-play-kpi-val tabular">{score}</strong>
@@ -240,7 +233,7 @@ export function FlashHuntGame({
               <strong className="qm-play-kpi-val tabular">%{accuracy}</strong>
             </div>
             <div className="qm-play-kpi">
-              <span className="qm-play-kpi-label">En İyi Seri</span>
+              <span className="qm-play-kpi-label">Seri</span>
               <strong className="qm-play-kpi-val tabular qm-accent-ink">{bestStreak}</strong>
             </div>
             <div className="qm-play-kpi">
@@ -251,10 +244,10 @@ export function FlashHuntGame({
 
           <div className="qm-play-summary-actions">
             <Button variant="primary" icon="refresh" onClick={handleRestart}>
-              Yeni Flaş Turu
+              Tekrar Oyna
             </Button>
             <Button variant="glass" icon="gamepad" onClick={onBack}>
-              Oyunlara Dön
+              Oyunlar
             </Button>
           </div>
         </Card>
@@ -266,16 +259,14 @@ export function FlashHuntGame({
   const pickedCorrect = currentQ.options.find((o) => o.id === pickedOptionId)?.isCorrect === true;
 
   return (
-    <div className="qm-play-stage" data-testid="flash-hunt-screen">
+    <div className="qm-play-stage qm-play-enter" data-testid="flash-hunt-screen">
       {/* Top Bar */}
       <div className="qm-play-topbar">
-        <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-          Oyunlar
-        </Button>
+        <FocusExit onExit={onBack} label="Oyunlardan çık" />
 
         <div className="qm-play-hud-pills">
           <span className="qm-play-hud-pill tabular">
-            {index + 1} / {questions.length}
+            {index + 1}/{questions.length}
           </span>
           <span className={`qm-play-hud-pill tabular ${timerTone}`} data-testid="flash-timer">
             <Icon name="clock" size={14} />
@@ -287,6 +278,8 @@ export function FlashHuntGame({
           </span>
           <span className="qm-play-hud-pill tabular">{score} p</span>
         </div>
+
+        <InfoTip text="Her kart için 15 saniyen var. 1-4 veya A-D tuşlarıyla da yanıtlayabilirsin." />
       </div>
 
       {/* Per-card 15s Timer Bar */}
@@ -376,7 +369,7 @@ export function FlashHuntGame({
               data-testid="flash-next-btn"
               onClick={handleNext}
             >
-              {index + 1 < questions.length ? 'Sonraki' : 'Özeti Gör'}
+              {index + 1 < questions.length ? 'Sonraki' : 'Özet'}
             </Button>
           </div>
         )}

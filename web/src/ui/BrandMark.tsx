@@ -52,7 +52,7 @@ export function BrandMark({
       {...rest}
     >
       {variant === 'tile' && (
-        <rect x="0" y="0" width="100" height="100" rx="24" fill="#2F7A6B" />
+        <rect x="0" y="0" width="100" height="100" rx="24" fill="var(--primary, #0F766E)" />
       )}
       <g transform={variant === 'tile' ? 'translate(8 8) scale(0.84)' : undefined}>
         <path d={BRAND_RING_PATH} fill={ringFill} />

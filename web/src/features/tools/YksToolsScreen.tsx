@@ -13,12 +13,16 @@ import {
   Button,
   Card,
   Chip,
+  FocusExit,
   Icon,
+  InfoTip,
+  NavTile,
+  PageHeader,
   ProgressBar,
   Select,
   Switch,
-  Tabs,
   TextField,
+  TileGrid,
 } from '../../ui';
 import {
   AMBIENT_MODES,
@@ -179,17 +183,18 @@ function presetLabelOf(preset: FocusPreset): string {
   return FOCUS_PRESETS.find((p) => p.id === preset)?.shortLabel ?? 'Odak';
 }
 
-export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
+export function YksToolsScreen({ initialTab }: YksToolsScreenProps) {
   const settings = useSettings();
-  const [tab, setTab] = useState<YksToolsTab>(initialTab);
+  const [tab, setTab] = useState<YksToolsTab | null>(initialTab ?? null);
+  const [focusDismissed, setFocusDismissed] = useState<boolean>(false);
 
   useEffect(() => {
-    setTab(initialTab);
+    setTab(initialTab ?? null);
   }, [initialTab]);
 
-  const handleTabChange = (next: YksToolsTab) => {
+  const handleOpenTab = (next: YksToolsTab) => {
     setTab(next);
-    navigate(`/tools?tab=${next}`, { replace: true });
+    navigate(`#/tools?tab=${next}`);
   };
 
   // Live DB queries
@@ -312,6 +317,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
   const resetTimerState = useCallback(() => {
     setRunning(false);
+    setFocusDismissed(false);
     accumulatedSecRef.current = 0;
     startedAtMsRef.current = null;
     autoSavedRunRef.current = false;
@@ -333,6 +339,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
         setElapsedSec(accumulatedSecRef.current);
       }
       setRunning(false);
+      setFocusDismissed(false);
       return;
     }
 
@@ -343,6 +350,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
       autoSavedRunRef.current = false;
     }
     startedAtMsRef.current = Date.now();
+    setFocusDismissed(false);
     setRunning(true);
   };
 
@@ -526,38 +534,182 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
     (t) => t.id !== track && scores[t.id].eligible,
   );
 
+  const showTimerFocus = tab === 'timer' && running && !focusDismissed;
+
+  if (showTimerFocus) {
+    return (
+      <div className="qm-focus-layer qm-timer-focus-layer" data-testid="timer-focus-layer">
+        <div className="qm-timer-focus-top">
+          <FocusExit onExit={() => setFocusDismissed(true)} label="Odak modundan çık" />
+          <div className="qm-timer-hero-tags">
+            <Badge tone="primary">
+              <Icon name="clock" size={12} />
+              <span>{presetLabelOf(preset)} · {plannedMin} dk</span>
+            </Badge>
+            {selectedSubject && <Badge tone="neutral">{selectedSubject.short}</Badge>}
+          </div>
+        </div>
+
+        <div className="qm-timer-focus-content" data-testid="tools-timer-panel">
+          <div className="qm-timer-ring-wrap qm-timer-focus-ring">
+            <svg
+              className="qm-timer-ring-svg"
+              viewBox="0 0 240 240"
+              role="img"
+              aria-label={`Kalan süre ${formatCountdown(remainingSec)}`}
+            >
+              <circle className="qm-timer-ring-track" cx="120" cy="120" r={ringRadius} />
+              <circle
+                className={`qm-timer-ring-progress ${completedNaturally ? 'done' : ''}`}
+                cx="120"
+                cy="120"
+                r={ringRadius}
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringDashOffset}
+              />
+            </svg>
+            <div className="qm-timer-ring-center">
+              <div className="qm-timer-clock tabular" data-testid="timer-display">
+                {formatCountdown(remainingSec)}
+              </div>
+              <div className="qm-timer-clock-sub tabular">
+                {formatCountdown(elapsedSec)}
+              </div>
+            </div>
+          </div>
+
+          <div className="qm-timer-controls">
+            <Button
+              variant="secondary"
+              size="lg"
+              icon="pause"
+              onClick={handleToggleTimer}
+              data-testid="timer-toggle-btn"
+            >
+              Duraklat
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              icon="check-circle"
+              loading={savingSession}
+              onClick={() => void handleFinishAndSave()}
+              data-testid="timer-save-btn"
+            >
+              Bitir
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              icon="refresh"
+              onClick={resetTimerState}
+              data-testid="timer-reset-btn"
+            >
+              Sıfırla
+            </Button>
+          </div>
+
+          <div className="qm-ambient-pills" role="group" aria-label="Ortam sesi">
+            {AMBIENT_MODES.map((m) => (
+              <Chip
+                key={m.id}
+                selected={ambientMode === m.id}
+                onClick={() => void handleSelectAmbient(m.id)}
+                title={m.description}
+                data-testid={`ambient-btn-${m.id}`}
+              >
+                {m.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === null) {
+    return (
+      <div className="qm-page qm-tools-page" data-testid="yks-tools-screen">
+        <PageHeader
+          title="YKS Araçları"
+          info="Odak sayacı, puan hesaplayıcı ve sınav kontrol listesi."
+          back="#/hub"
+          actions={
+            daysLeft > 0 ? (
+              <Badge className="qm-tools-exam-badge">
+                <Icon name="calendar" size={13} />
+                <span className="tabular">{daysLeft} gün</span>
+              </Badge>
+            ) : undefined
+          }
+        />
+
+        <TileGrid columns={2}>
+          <NavTile
+            icon="timer"
+            label="Odak Sayacı"
+            tone="violet"
+            badge={todayFocusMin > 0 ? `${todayFocusMin}dk` : undefined}
+            info="Pomodoro, TYT/AYT süresi, tam ekran odak modu ve çevrimdışı ortam sesleri."
+            onClick={() => handleOpenTab('timer')}
+            data-testid="tools-tile-timer"
+          />
+          <NavTile
+            icon="calculator"
+            label="Puan Hesapla"
+            tone="indigo"
+            info="TYT, AYT ve YDT netlerinle tahmini yerleştirme puanı ve sıralama bandı."
+            onClick={() => handleOpenTab('calculator')}
+            data-testid="tools-tile-calculator"
+          />
+          <NavTile
+            icon="check-circle"
+            label="Sınav Kontrolü"
+            tone="teal"
+            badge={`${checklistProgress.done}/${checklistProgress.total}`}
+            info="Sınav haftası ve sınav sabahı için kritik hazırlık kontrol listesi."
+            onClick={() => handleOpenTab('checklist')}
+            data-testid="tools-tile-checklist"
+          />
+        </TileGrid>
+      </div>
+    );
+  }
+
   return (
     <div className="qm-page qm-tools-page" data-testid="yks-tools-screen">
-      <div className="qm-page-header qm-tools-header">
-        <div>
-          <h1 className="qm-page-title">YKS Araçları</h1>
-          <p className="qm-page-subtitle">
-            Odak kronometresi, puan hesaplayıcı ve sınav kontrolü
-          </p>
-        </div>
-        {daysLeft > 0 ? (
-          <Badge className="qm-tools-exam-badge">
-            <Icon name="calendar" size={13} />
-            <span className="tabular">YKS’ye {daysLeft} gün</span>
-          </Badge>
-        ) : (
-          <Badge tone="primary">
-            <Icon name="clock" size={13} />
-            <span>Çalışma Stüdyosu</span>
-          </Badge>
-        )}
-      </div>
-
-      <Tabs<YksToolsTab>
-        className="qm-tools-tabs"
-        value={tab}
-        onChange={handleTabChange}
-        items={[
-          { value: 'timer', label: 'Odak Kronometresi' },
-          { value: 'calculator', label: 'Puan & Sıralama' },
-          { value: 'checklist', label: 'Sınav Kontrolü' },
-        ]}
-      />
+      {tab === 'timer' && (
+        <PageHeader
+          title="Odak Sayacı"
+          info="Süreyi seçip başlat. Çalışırken tam ekran odak moduna geçer."
+          back="#/tools"
+          actions={
+            running ? (
+              <Button variant="secondary" size="sm" icon="zoom-in" onClick={() => setFocusDismissed(false)}>
+                Tam Ekran
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+      {tab === 'calculator' && (
+        <PageHeader
+          title="Puan Hesapla"
+          info={YKS_SCORE_DISCLAIMER}
+          back="#/tools"
+        />
+      )}
+      {tab === 'checklist' && (
+        <PageHeader
+          title="Sınav Kontrolü"
+          info={
+            settings.examDate
+              ? `Hedef sınav: ${formatTrDate(settings.examDate, 'long')}. İşaretler cihazında çevrimdışı saklanır.`
+              : 'İşaretler cihazında çevrimdışı saklanır.'
+          }
+          back="#/tools"
+        />
+      )}
 
       {/* ==================== TAB 1: ODAK KRONOMETRESİ ==================== */}
       {tab === 'timer' && (
@@ -581,7 +733,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 <div className="qm-timer-custom-field">
                   <TextField
                     type="number"
-                    label="Özel Süre (dakika)"
+                    label="Dakika"
                     min={1}
                     max={300}
                     step={1}
@@ -632,9 +784,9 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                   <span className="qm-timer-status-dot" aria-hidden="true" />
                   <span>
                     {running
-                      ? 'Odaklanılıyor'
+                      ? 'Aktif'
                       : completedNaturally
-                        ? 'Tamamlandı'
+                        ? 'Bitti'
                         : elapsedSec > 0
                           ? 'Duraklatıldı'
                           : 'Hazır'}
@@ -670,8 +822,8 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                   </div>
                   <div className="qm-timer-clock-sub tabular">
                     {elapsedSec > 0
-                      ? `Geçen: ${formatCountdown(elapsedSec)}`
-                      : `Hedef: ${plannedMin} dk`}
+                      ? formatCountdown(elapsedSec)
+                      : `${plannedMin} dk`}
                   </div>
                 </div>
               </div>
@@ -707,7 +859,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                   onClick={() => void handleFinishAndSave()}
                   data-testid="timer-save-btn"
                 >
-                  Oturumu Bitir &amp; Kaydet
+                  Kaydet
                 </Button>
               </div>
 
@@ -715,7 +867,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 <div className="qm-ambient-head">
                   <span className="qm-ambient-label">
                     <Icon name="volume" size={14} />
-                    <span>Ortam Sesi · Çevrimdışı</span>
+                    <span>Ortam Sesi</span>
                   </span>
                   <div className="qm-ambient-pills" role="group" aria-label="Ortam sesi seçimi">
                     {AMBIENT_MODES.map((m) => (
@@ -734,7 +886,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
                 {ambientMode !== 'off' && (
                   <div className="qm-ambient-vol">
-                    <span>Ses düzeyi</span>
+                    <span>Ses</span>
                     <input
                       type="range"
                       className="qm-ambient-slider"
@@ -755,17 +907,17 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
           <div className="qm-tools-col">
             <Card>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                <h2 className="qm-tools-section-title">Oturum Detayı</h2>
+                <h2 className="qm-tools-section-title">Oturum</h2>
                 <Select
-                  label="Ders (isteğe bağlı)"
-                  placeholder="Ders seçilmedi"
+                  label="Ders"
+                  placeholder="İsteğe bağlı"
                   options={subjectOptions}
                   value={subjectId}
                   onChange={setSubjectId}
                 />
                 <TextField
-                  label="Oturum Etiketi (isteğe bağlı)"
-                  placeholder="Örn. TYT Paragraf 25 soru veya AYT Türev"
+                  label="Etiket"
+                  placeholder="İsteğe bağlı"
                   maxLength={80}
                   value={sessionLabel}
                   onChange={(e) => setSessionLabel(e.target.value)}
@@ -777,7 +929,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
             <Card>
               <div className="qm-focus-progress-head">
                 <div>
-                  <h2 className="qm-tools-section-title">Bugünkü Odak Hedefi</h2>
+                  <h2 className="qm-tools-section-title">Bugün</h2>
                   <div className="qm-focus-progress-val tabular">
                     {todayFocusMin} / {dailyGoalMin} dk
                   </div>
@@ -791,11 +943,6 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 max={dailyGoalMin}
                 ariaLabel="Bugünkü odak süresi ilerlemesi"
               />
-              <p className="qm-focus-progress-cap">
-                {todayFocusMin >= dailyGoalMin
-                  ? 'Günlük odak hedefine ulaştın — ritmini koruyorsun.'
-                  : `Günlük hedefine ${Math.max(0, dailyGoalMin - todayFocusMin)} dk kaldı.`}
-              </p>
             </Card>
 
             <Card>
@@ -806,10 +953,10 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
               {recentFocusSessions.length === 0 ? (
                 <p className="qm-focus-progress-cap" style={{ marginTop: 'var(--space-3)' }}>
-                  Henüz kaydedilmiş oturum yok.
+                  Kayıt yok.
                 </p>
               ) : (
-                <div className="qm-focus-list">
+                <div className="qm-focus-list qm-stagger">
                   {recentFocusSessions.map((sess: FocusSessionRecord) => {
                     const subj = sess.subjectId ? subjectById(sess.subjectId) : undefined;
                     return (
@@ -831,7 +978,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                             {formatSessionDuration(sess.actualSec)}
                           </span>
                           <Badge tone={sess.completed ? 'success' : 'neutral'}>
-                            {sess.completed ? 'Tamamlandı' : 'Kısmi'}
+                            {sess.completed ? 'Tamam' : 'Kısmi'}
                           </Badge>
                         </div>
                       </div>
@@ -855,7 +1002,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                   type="button"
                   role="radio"
                   aria-checked={track === opt.id}
-                  className={`qm-track-btn ${track === opt.id ? 'active' : ''}`}
+                  className={`qm-track-btn qm-press ${track === opt.id ? 'active' : ''}`}
                   onClick={() => setTrack(opt.id)}
                   data-testid={`track-btn-${opt.id}`}
                 >
@@ -873,7 +1020,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 onClick={() => void handleFillFromDeneme()}
                 data-testid="fill-from-deneme-btn"
               >
-                Son Denememden Doldur
+                Denemeden Al
               </Button>
               <Button
                 variant="ghost"
@@ -891,7 +1038,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
             <div>
               <span className="qm-imported-banner" data-testid="imported-deneme-banner">
                 <Icon name="check-circle" size={14} />
-                <span>Aktarılan deneme: {importedSource}</span>
+                <span>{importedSource}</span>
               </span>
             </div>
           )}
@@ -901,14 +1048,15 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
               {/* OBP Card */}
               <Card>
                 <div className="qm-obp-card-grid">
-                  <div>
-                    <h2 className="qm-tools-section-title">Diploma Notu &amp; OBP</h2>
+                  <div className="qm-tools-title-inline">
+                    <h2 className="qm-tools-section-title">Diploma &amp; OBP</h2>
+                    <InfoTip text="ÖSYM kuralı gereği 50 altı diploma notu 50 kabul edilir. Kırık OBP geçen yıl yerleşenler için katsayıyı yarıya (×0,3) düşürür." />
                   </div>
 
                   <div className="qm-obp-top-row">
                     <TextField
                       type="number"
-                      label="Diploma Notu (50–100)"
+                      label="Diploma Notu"
                       min={50}
                       max={100}
                       step={0.5}
@@ -919,15 +1067,10 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                         const clamped = Math.min(100, Math.max(50, diplomaValue));
                         setDiplomaInput(String(clamped));
                       }}
-                      hint={
-                        diplomaRaw !== null && diplomaRaw < 50
-                          ? 'ÖSYM kuralı gereği 50 altı diploma notu 50 kabul edilir.'
-                          : `OBP = ${NET_FMT.format(Math.min(100, Math.max(50, diplomaValue)) * 5)} / 500`
-                      }
                       data-testid="diploma-input"
                     />
                     <div className="qm-obp-preview">
-                      <span className="qm-obp-preview-label">OBP Katkısı</span>
+                      <span className="qm-obp-preview-label">OBP</span>
                       <span className={`qm-obp-preview-val tabular ${kirikObp ? 'kirik' : ''}`}>
                         +{SCORE_FMT.format(obpPreview)}
                       </span>
@@ -936,26 +1079,21 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
                   <Switch
                     label="Kırık OBP (×0,3)"
-                    description="Geçen yıl yerleştiysen OBP katsayısı yarıya düşer."
                     checked={kirikObp}
                     onChange={setKirikObp}
                   />
                 </div>
               </Card>
 
-              {/* TYT Nets Card (always contributes 100% to TYT or 40% to AYT/YDT) */}
+              {/* TYT Nets Card */}
               <Card>
                 <div className="qm-net-card-head">
-                  <div>
-                    <h2 className="qm-tools-section-title">TYT Netleri (120 Soru)</h2>
-                    <p className="qm-tools-section-sub">
-                      {track === 'TYT'
-                        ? '%100 ağırlık'
-                        : `${activeTrackMeta.label} puanına %40 katkı`}
-                    </p>
+                  <div className="qm-tools-title-inline">
+                    <h2 className="qm-tools-section-title">TYT Netleri</h2>
+                    <InfoTip text={track === 'TYT' ? 'TYT puanına %100 ağırlık.' : `${activeTrackMeta.label} puanına %40 katkı.`} />
                   </div>
                   <Badge tone="primary">
-                    <span className="tabular">{NET_FMT.format(tytTotalNet)} / 120 net</span>
+                    <span className="tabular">{NET_FMT.format(tytTotalNet)} / 120</span>
                   </Badge>
                 </div>
 
@@ -971,9 +1109,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                           <label htmlFor={`net-${field.key}`} className="qm-net-field-label">
                             {field.label}
                           </label>
-                          <span className="qm-net-field-max tabular">
-                            {field.hint ? `${field.hint} · ` : ''}/{max}
-                          </span>
+                          <span className="qm-net-field-max tabular">/{max}</span>
                         </div>
                         <input
                           id={`net-${field.key}`}
@@ -1001,12 +1137,12 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
               {track !== 'TYT' && (
                 <Card>
                   <div className="qm-net-card-head">
-                    <div>
-                      <h2 className="qm-tools-section-title">{TRACK_EXTRA_FIELDS[track].title}</h2>
-                      <p className="qm-tools-section-sub">{TRACK_EXTRA_FIELDS[track].subtitle}</p>
+                    <div className="qm-tools-title-inline">
+                      <h2 className="qm-tools-section-title">{activeTrackMeta.label} Netleri</h2>
+                      <InfoTip text={`${TRACK_EXTRA_FIELDS[track].title} · ${TRACK_EXTRA_FIELDS[track].subtitle}`} />
                     </div>
                     <Badge tone="primary">
-                      <span className="tabular">{NET_FMT.format(activeFieldTotalNet)} / 80 net</span>
+                      <span className="tabular">{NET_FMT.format(activeFieldTotalNet)} / 80</span>
                     </Badge>
                   </div>
 
@@ -1022,9 +1158,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                             <label htmlFor={`net-${field.key}`} className="qm-net-field-label">
                               {field.label}
                             </label>
-                            <span className="qm-net-field-max tabular">
-                              {field.hint ? `${field.hint} · ` : ''}/{max}
-                            </span>
+                            <span className="qm-net-field-max tabular">/{max}</span>
                           </div>
                           <input
                             id={`net-${field.key}`}
@@ -1050,20 +1184,20 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
               )}
             </div>
 
-            {/* Live Editorial Liquid Glass Result Card */}
+            {/* Live Result Card */}
             <div className="qm-calc-result-col">
               <Card glass className="qm-score-result-card" data-testid="score-result-card">
                 <div className="qm-score-hero-top">
-                  <span className="qm-score-track-name">{activeTrackMeta.fullName}</span>
+                  <span className="qm-score-track-name">{activeTrackMeta.label}</span>
                   <Badge className={kirikObp ? 'qm-obp-chip-kirik' : ''} tone={kirikObp ? 'warning' : 'primary'}>
-                    {kirikObp ? 'Kırık OBP (×0,3)' : 'Normal OBP (×0,6)'}
+                    {kirikObp ? 'Kırık OBP' : 'Normal OBP'}
                   </Badge>
                 </div>
 
                 {activeResult.eligible ? (
                   <>
                     <div className="qm-score-primary-block">
-                      <span className="qm-score-label">Yerleştirme Puanı</span>
+                      <span className="qm-score-label">Yerleştirme</span>
                       <div className="qm-score-big tabular" data-testid="yerlestirme-puan-value">
                         {SCORE_FMT.format(activeResult.yerlestirmePuan)}
                         <span className="qm-score-big-denom">/ 560</span>
@@ -1071,7 +1205,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                     </div>
 
                     <div className="qm-rank-band-box">
-                      <span className="qm-rank-band-label">Tahmini Sıralama Bandı</span>
+                      <span className="qm-rank-band-label">Tahmini Sıralama</span>
                       <span className="qm-rank-band-value tabular" data-testid="rank-band-value">
                         {RANK_FMT.format(activeResult.estimatedRankLow)} –{' '}
                         {RANK_FMT.format(activeResult.estimatedRankHigh)}
@@ -1080,21 +1214,19 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
 
                     <div className="qm-score-stats-grid">
                       <div className="qm-score-stat">
-                        <span className="qm-score-stat-label">Ham Puan</span>
+                        <span className="qm-score-stat-label">Ham</span>
                         <span className="qm-score-stat-val tabular" data-testid="ham-puan-value">
                           {SCORE_FMT.format(activeResult.hamPuan)}
                         </span>
                       </div>
                       <div className="qm-score-stat">
-                        <span className="qm-score-stat-label">OBP Katkısı</span>
+                        <span className="qm-score-stat-label">OBP</span>
                         <span className="qm-score-stat-val tabular" data-testid="obp-katki-value">
                           +{SCORE_FMT.format(activeResult.obpKatki)}
                         </span>
                       </div>
                       <div className="qm-score-stat">
-                        <span className="qm-score-stat-label">
-                          {track === 'TYT' ? 'TYT Net' : `${activeTrackMeta.label} Net`}
-                        </span>
+                        <span className="qm-score-stat-label">Net</span>
                         <span className="qm-score-stat-val tabular">
                           {NET_FMT.format(activeFieldTotalNet)}
                         </span>
@@ -1104,18 +1236,13 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 ) : (
                   <div className="qm-score-ineligible" data-testid="score-ineligible-notice">
                     <Icon name="alert" size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-                    <div>
-                      <div>{activeResult.ineligibleReason}</div>
-                      <div style={{ fontWeight: 500, marginTop: 4, fontSize: 'var(--fs-xs)' }}>
-                        Netlerini gir veya “Son Denememden Doldur” ile aktar.
-                      </div>
-                    </div>
+                    <span>{activeResult.ineligibleReason}</span>
                   </div>
                 )}
 
                 {otherEligibleTracks.length > 0 && (
                   <div className="qm-score-other-tracks">
-                    <span className="qm-score-label">Diğer Hesaplanan Puan Türleri</span>
+                    <span className="qm-score-label">Diğer Puanlar</span>
                     <div className="qm-score-other-grid">
                       {otherEligibleTracks.map((opt) => {
                         const r = scores[opt.id];
@@ -1123,7 +1250,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                           <button
                             key={opt.id}
                             type="button"
-                            className="qm-score-mini-track"
+                            className="qm-score-mini-track qm-press"
                             onClick={() => setTrack(opt.id)}
                           >
                             <strong>{opt.label}</strong>
@@ -1136,8 +1263,9 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 )}
 
                 <div className="qm-score-disclaimer" data-testid="yks-score-disclaimer">
-                  <Icon name="alert" size={15} />
-                  <span>{YKS_SCORE_DISCLAIMER}</span>
+                  <Icon name="alert" size={14} />
+                  <span>Tahmini hesap</span>
+                  <InfoTip title="Puan Hesaplama" text={YKS_SCORE_DISCLAIMER} />
                 </div>
               </Card>
             </div>
@@ -1150,14 +1278,6 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
         <div className="qm-checklist-wrap" data-testid="tools-checklist-panel">
           <Card glass className="qm-checklist-hero">
             <div className="qm-checklist-hero-head">
-              <div>
-                <h2 className="qm-tools-section-title">Sınav Haftası Kontrolü</h2>
-                <p className="qm-tools-section-sub">
-                  {settings.examDate
-                    ? `Hedef sınav: ${formatTrDate(settings.examDate, 'long')}`
-                    : 'İşaretler cihazında çevrimdışı saklanır'}
-                </p>
-              </div>
               <div className="qm-checklist-hero-stats">
                 <Badge tone={checklistProgress.done === checklistProgress.total ? 'success' : 'primary'}>
                   <span className="tabular">
@@ -1187,7 +1307,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 onClick={() => navigate('#/vault/rules')}
                 data-testid="checklist-pocket-pdf-cta"
               >
-                Son 48 Saat Cep Özet PDF
+                Cep Özet PDF
               </Button>
               <Button
                 variant="ghost"
@@ -1197,7 +1317,7 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                 onClick={() => void handleResetChecklist()}
                 data-testid="checklist-reset-btn"
               >
-                Listeyi Sıfırla
+                Sıfırla
               </Button>
             </div>
           </Card>
@@ -1209,9 +1329,9 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
             return (
               <section key={phase.id} className="qm-checklist-phase">
                 <div className="qm-checklist-phase-head">
-                  <div>
+                  <div className="qm-tools-title-inline">
                     <h3 className="qm-tools-section-title">{phase.label}</h3>
-                    <p className="qm-tools-section-sub">{phase.subtitle}</p>
+                    <InfoTip text={phase.subtitle} title={phase.label} />
                   </div>
                   <Badge tone={phaseDone === phaseItems.length ? 'success' : 'neutral'}>
                     <span className="tabular">
@@ -1220,34 +1340,34 @@ export function YksToolsScreen({ initialTab = 'timer' }: YksToolsScreenProps) {
                   </Badge>
                 </div>
 
-                <div className="qm-checklist-items">
+                <div className="qm-checklist-items qm-stagger">
                   {phaseItems.map((item) => {
                     const checked = Boolean(checklist[item.id]);
                     return (
-                      <label
+                      <div
                         key={item.id}
                         className={`qm-checklist-row ${checked ? 'checked' : ''}`}
                         data-testid={`checklist-item-${item.id}`}
                       >
-                        <input
-                          type="checkbox"
-                          className="qm-checklist-checkbox"
-                          checked={checked}
-                          onChange={() => void handleToggleChecklist(item.id)}
-                        />
-                        <div className="qm-checklist-body">
-                          <div className="qm-checklist-title-row">
-                            <span className="qm-checklist-title">{item.title}</span>
-                            {item.critical && (
-                              <Badge className="qm-tools-critical-badge">
-                                <Icon name="alert" size={11} />
-                                <span>Kritik</span>
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="qm-checklist-detail">{item.detail}</p>
+                        <label className="qm-checklist-label-hit">
+                          <input
+                            type="checkbox"
+                            className="qm-checklist-checkbox"
+                            checked={checked}
+                            onChange={() => void handleToggleChecklist(item.id)}
+                          />
+                          <span className="qm-checklist-title">{item.title}</span>
+                        </label>
+                        <div className="qm-checklist-row-end">
+                          {item.critical && (
+                            <Badge className="qm-tools-critical-badge">
+                              <Icon name="alert" size={11} />
+                              <span>Kritik</span>
+                            </Badge>
+                          )}
+                          <InfoTip text={item.detail} title={item.title} />
                         </div>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>

@@ -68,7 +68,7 @@ describe('CommunityScreen UI Integration (XSS, Offline, Composer, Delete Ownersh
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
     await act(async () => {
-      root.render(<CommunityScreen />);
+      root.render(<CommunityScreen initialCategory="all" />);
     });
     await flushMicrotasks();
 
@@ -121,7 +121,7 @@ describe('CommunityScreen UI Integration (XSS, Offline, Composer, Delete Ownersh
     );
 
     await act(async () => {
-      root.render(<CommunityScreen />);
+      root.render(<CommunityScreen initialCategory="all" />);
     });
     await flushMicrotasks();
 
@@ -151,7 +151,7 @@ describe('CommunityScreen UI Integration (XSS, Offline, Composer, Delete Ownersh
     fetchMock.mockResolvedValueOnce(jsonRes({ posts: [], total: 0 }));
 
     await act(async () => {
-      root.render(<CommunityScreen />);
+      root.render(<CommunityScreen initialCategory="all" />);
     });
     await flushMicrotasks();
 

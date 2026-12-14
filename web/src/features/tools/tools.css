@@ -6,6 +6,48 @@
   gap: var(--space-4);
 }
 
+.qm-tools-title-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Full-screen Focus Layer for Running Focus Timer */
+.qm-timer-focus-layer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--section-bg, var(--bg));
+  color: var(--section-ink, var(--text));
+}
+
+.qm-timer-focus-top {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-timer-focus-content {
+  width: 100%;
+  max-width: 460px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+}
+
+.qm-timer-focus-ring {
+  width: min(272px, 76vw);
+  height: min(272px, 76vw);
+}
+
 .qm-tools-header {
   margin-bottom: 0;
   flex-wrap: wrap;
@@ -173,10 +215,11 @@
 
 .qm-timer-ring-progress {
   fill: none;
-  stroke: var(--primary);
+  stroke: var(--section-accent, var(--primary));
   stroke-width: 10;
   stroke-linecap: round;
-  transition: stroke-dashoffset 280ms var(--ease);
+  transition: stroke-dashoffset calc(280ms * var(--motion, 1)) var(--ease);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--section-accent, var(--primary)) 40%, transparent));
 }
 
 .qm-timer-ring-progress.done {
@@ -793,14 +836,30 @@
 
 .qm-checklist-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
   padding: 13px 14px;
   border-radius: var(--radius-m);
-  background: var(--surface);
+  background: var(--section-surface, var(--surface));
   border: 1px solid var(--border);
-  cursor: pointer;
   transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.qm-checklist-label-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.qm-checklist-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .qm-checklist-row:hover {
@@ -870,6 +929,8 @@
 }
 
 [data-reduce-motion="true"] .qm-timer-ring-progress,
-[data-reduce-motion="true"] .qm-net-bar-fill {
-  transition: none;
+[data-reduce-motion="true"] .qm-net-bar-fill,
+[data-motion="off"] .qm-timer-ring-progress,
+[data-motion="off"] .qm-net-bar-fill {
+  transition: none !important;
 }

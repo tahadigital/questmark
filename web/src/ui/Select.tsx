@@ -1,4 +1,5 @@
 import { useId, type SelectHTMLAttributes } from 'react';
+import { InfoTip } from './InfoTip';
 
 export interface SelectOption {
   value: string;
@@ -28,10 +29,15 @@ export function Select({
   const fieldId = id ?? autoId;
   return (
     <div className="qm-field">
-      {label && (
-        <label htmlFor={fieldId} className="qm-field-label">
-          {label}
-        </label>
+      {(label || hint) && (
+        <div className="qm-field-label-row">
+          {label && (
+            <label htmlFor={fieldId} className="qm-field-label">
+              {label}
+            </label>
+          )}
+          {hint && <InfoTip text={hint} title={label} size={14} />}
+        </div>
       )}
       <select
         id={fieldId}
@@ -47,7 +53,6 @@ export function Select({
           </option>
         ))}
       </select>
-      {hint && <span className="qm-field-hint">{hint}</span>}
     </div>
   );
 }

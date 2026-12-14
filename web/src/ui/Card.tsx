@@ -19,7 +19,7 @@ export function Card({
     'qm-card',
     glass ? 'qm-glass-card' : '',
     padded ? 'qm-card-pad' : '',
-    interactive ? 'qm-card-interactive' : '',
+    interactive ? 'qm-card-interactive qm-press' : '',
     className,
   ]
     .filter(Boolean)

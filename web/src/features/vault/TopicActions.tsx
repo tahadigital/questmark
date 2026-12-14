@@ -9,7 +9,7 @@ export interface TopicActionsProps {
   compact?: boolean;
 }
 
-export function TopicActions({ subjectId, topicId, compact = false }: TopicActionsProps) {
+export function TopicActions({ subjectId, topicId }: TopicActionsProps) {
   const filter: DeckFilter = { subjectIds: [subjectId], topicIds: [topicId] };
 
   const handleStudyTopic = () => {
@@ -34,23 +34,25 @@ export function TopicActions({ subjectId, topicId, compact = false }: TopicActio
         variant="primary"
         size="sm"
         icon="play"
+        className="qm-press"
         onClick={(e) => {
           e.stopPropagation();
           handleStudyTopic();
         }}
       >
-        {compact ? 'Çalış' : 'Bu Konudan Çalış'}
+        Çalış
       </Button>
       <Button
         variant="secondary"
         size="sm"
         icon="book"
+        className="qm-press"
         onClick={(e) => {
           e.stopPropagation();
           handleGenerateBooklet();
         }}
       >
-        {compact ? 'Fasikül' : 'Fasikül Üret'}
+        Fasikül
       </Button>
     </div>
   );

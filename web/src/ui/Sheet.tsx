@@ -44,6 +44,7 @@ export function Sheet({ open, onClose, title, snap = 'full', footer, children }:
       }}
     >
       <div className={`qm-sheet qm-sheet-${snap}`}>
+        <div className="qm-sheet-handle" aria-hidden="true" />
         {title && (
           <div className="qm-sheet-header">
             <h2 className="qm-sheet-title">{title}</h2>

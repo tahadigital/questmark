@@ -99,7 +99,8 @@ test.describe('Flow 10: Visual Screenshot Audit (Pixel-7 & Desktop × Light & Da
           const prefix = `${SCREENSHOTS_DIR}/${vp.id}-${theme}`;
 
           // 1. Settings
-          await expect(page.getByRole('heading', { name: 'Ayarlar', exact: true })).toBeVisible();
+          await page.goto('/#/account/settings');
+          await expect(page.getByTestId('settings-home')).toBeVisible();
           await page.waitForTimeout(150);
           await assertLayoutHealth(page, vp, `${theme} settings`);
           await page.screenshot({ path: `${prefix}-08-settings.png`, fullPage: false });
@@ -118,16 +119,16 @@ test.describe('Flow 10: Visual Screenshot Audit (Pixel-7 & Desktop × Light & Da
           await assertLayoutHealth(page, vp, `${theme} review-card`, true);
           await page.screenshot({ path: `${prefix}-02-review-card.png`, fullPage: false });
 
-          // 4. Quick Capture
+          // 4. Quick Capture (Focus mode)
           await page.goto('/#/capture');
-          await expect(page.getByRole('heading', { name: 'Hızlı Soru Ekle' })).toBeVisible();
+          await expect(page.getByTestId('capture-gallery-input')).toBeAttached();
           await page.waitForTimeout(150);
-          await assertLayoutHealth(page, vp, `${theme} capture`);
+          await assertLayoutHealth(page, vp, `${theme} capture`, true);
           await page.screenshot({ path: `${prefix}-03-capture.png`, fullPage: false });
 
-          // 5. Document Scanner (load skewed fixture once in light, or view active scan doc)
+          // 5. Document Scanner (Focus mode: load skewed fixture once in light, or view active scan doc)
           await page.goto('/#/scan');
-          await expect(page.getByRole('heading', { name: /Belge Tarayıcı/i })).toBeVisible();
+          await expect(page.getByTestId('scanner-gallery-input')).toBeAttached();
           if (theme === 'light') {
             await page
               .getByTestId('scanner-gallery-input')
@@ -142,7 +143,7 @@ test.describe('Flow 10: Visual Screenshot Audit (Pixel-7 & Desktop × Light & Da
             }
           }
           await page.waitForTimeout(150);
-          await assertLayoutHealth(page, vp, `${theme} scanner`);
+          await assertLayoutHealth(page, vp, `${theme} scanner`, true);
           await page.screenshot({ path: `${prefix}-04-scanner.png`, fullPage: false });
 
           // 6. Vault (Questions Grid)
@@ -154,14 +155,14 @@ test.describe('Flow 10: Visual Screenshot Audit (Pixel-7 & Desktop × Light & Da
 
           // 7. Vault Analytics
           await page.goto('/#/vault/analytics');
-          await expect(page.getByText('Ders Bazında Takılmalar')).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Analitik', exact: true })).toBeVisible();
           await page.waitForTimeout(200);
           await assertLayoutHealth(page, vp, `${theme} analytics`);
           await page.screenshot({ path: `${prefix}-06-analytics.png`, fullPage: false });
 
           // 8. Book Studio
           await page.goto('/#/books');
-          await expect(page.getByRole('heading', { name: 'Kitap Atölyesi' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Kitaplar', exact: true })).toBeVisible();
           await page.waitForTimeout(150);
           await assertLayoutHealth(page, vp, `${theme} books`);
           await page.screenshot({ path: `${prefix}-07-books.png`, fullPage: false });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cropRect } from '../../core/image/imageUtils';
-import { Button, Icon } from '../../ui';
+import { Button, InfoTip } from '../../ui';
+import './capture.css';
 
 export interface CropRect {
   x: number;
@@ -12,6 +13,8 @@ export interface CropRect {
 export interface CropEditorProps {
   src: Blob;
   initial?: CropRect;
+  confirmLabel?: string;
+  cancelLabel?: string;
   onDone(r: { blob: Blob; rect: CropRect; rotation: 0 | 90 | 180 | 270 }): void;
   onCancel(): void;
 }
@@ -19,10 +22,10 @@ export interface CropEditorProps {
 type DragHandle = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
 interface NormRect {
-  x: number; // 0..1
-  y: number; // 0..1
-  w: number; // 0.05..1
-  h: number; // 0.05..1
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 const MIN_NORM = 0.06;
@@ -31,10 +34,6 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-/**
- * Map a rectangle in clockwise-rotated display coordinates back into the unrotated source image coordinates
- * so `cropRect(src, srcRect, rotation)` extracts the exact selected area.
- */
 function displayRectToSourceRect(
   norm: NormRect,
   origW: number,
@@ -69,7 +68,6 @@ function displayRectToSourceRect(
       h: Math.round(dh),
     };
   }
-  // 270 CW
   return {
     x: Math.round(origW - dy - dh),
     y: Math.round(dx),
@@ -78,7 +76,14 @@ function displayRectToSourceRect(
   };
 }
 
-export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps): JSX.Element {
+export function CropEditor({
+  src,
+  initial,
+  confirmLabel = 'Onayla',
+  cancelLabel = 'Vazgeç',
+  onDone,
+  onCancel,
+}: CropEditorProps): JSX.Element {
   const [imgEl, setImgEl] = useState<HTMLImageElement | null>(null);
   const [origDims, setOrigDims] = useState<{ w: number; h: number }>({ w: 1000, h: 1000 });
   const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0);
@@ -99,7 +104,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
     stageH: number;
   } | null>(null);
 
-  // Load source Blob into an HTMLImageElement
   useEffect(() => {
     const url = URL.createObjectURL(src);
     let active = true;
@@ -123,11 +127,12 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
     img.src = url;
     return () => {
       active = false;
-      URL.revokeObjectURL(url);
+      img.onload = null;
+      img.onerror = null;
+      window.setTimeout(() => URL.revokeObjectURL(url), 500);
     };
   }, [src, initial]);
 
-  // Render rotated image onto preview canvas
   useEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!canvas || !imgEl) return;
@@ -153,7 +158,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
     ctx.restore();
   }, [imgEl, origDims, rotation]);
 
-  // Draw 2.5x magnifier loupe while dragging a corner/edge handle
   useEffect(() => {
     const loupe = loupeCanvasRef.current;
     const srcCanvas = previewCanvasRef.current;
@@ -183,8 +187,7 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
       size,
     );
 
-    // Crosshair
-    ctx.strokeStyle = 'rgba(47, 122, 107, 0.9)';
+    ctx.strokeStyle = 'rgba(217, 119, 6, 0.92)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(size / 2, 0);
@@ -202,7 +205,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
       try {
         outBlob = await cropRect(src, srcRect, rotation);
       } catch {
-        // Fallback via preview canvas if createImageBitmap is unavailable
         const canvas = previewCanvasRef.current;
         if (canvas) {
           const sx = Math.round(rect.x * canvas.width);
@@ -226,7 +228,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
     }
   }, [rect, origDims, rotation, src, onDone]);
 
-  // Desktop keyboard shortcuts (Arrow nudge, R rotate, Enter confirm, Esc cancel)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 0.04 : 0.01;
@@ -336,14 +337,14 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
     : `${origDims.w} / ${origDims.h}`;
 
   const HANDLES: { id: DragHandle; label: string }[] = [
-    { id: 'nw', label: 'Sol üst köşe' },
-    { id: 'n', label: 'Üst kenar' },
-    { id: 'ne', label: 'Sağ üst köşe' },
-    { id: 'e', label: 'Sağ kenar' },
-    { id: 'se', label: 'Sağ alt köşe' },
-    { id: 's', label: 'Alt kenar' },
-    { id: 'sw', label: 'Sol alt köşe' },
-    { id: 'w', label: 'Sol kenar' },
+    { id: 'nw', label: 'Sol üst' },
+    { id: 'n', label: 'Üst' },
+    { id: 'ne', label: 'Sağ üst' },
+    { id: 'e', label: 'Sağ' },
+    { id: 'se', label: 'Sağ alt' },
+    { id: 's', label: 'Alt' },
+    { id: 'sw', label: 'Sol alt' },
+    { id: 'w', label: 'Sol' },
   ];
 
   return (
@@ -356,7 +357,7 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
             icon="rotate-cw"
             onClick={() => setRotation((r) => (((r + 90) % 360) as 0 | 90 | 180 | 270))}
           >
-            90° Döndür
+            90°
           </Button>
           <Button
             size="sm"
@@ -370,7 +371,10 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
             Sıfırla
           </Button>
         </div>
-        <span className="qm-crop-hint">Köşeleri sürükle · Ok tuşlarıyla ince ayar</span>
+        <InfoTip
+          title="Kırpma"
+          text="Köşe ve kenar tutamaçlarını sürükleyerek soruyu çerçevele. Klavye oklarıyla ince ayar yapabilirsin."
+        />
       </div>
 
       <div className="qm-crop-viewport">
@@ -384,7 +388,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
         >
           <canvas ref={previewCanvasRef} className="qm-crop-canvas" />
 
-          {/* Dimmed outer mask */}
           <div className="qm-crop-mask-top" style={{ height: `${rect.y * 100}%` }} />
           <div
             className="qm-crop-mask-bottom"
@@ -407,7 +410,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
             }}
           />
 
-          {/* Interactive crop selection box */}
           <div
             className={`qm-crop-box ${dragging ? 'is-dragging' : ''}`}
             style={{
@@ -418,7 +420,6 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
             }}
             onPointerDown={startDrag('move')}
           >
-            {/* Rule-of-thirds grid */}
             <span className="qm-crop-grid-v1" aria-hidden="true" />
             <span className="qm-crop-grid-v2" aria-hidden="true" />
             <span className="qm-crop-grid-h1" aria-hidden="true" />
@@ -432,12 +433,11 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
                 className={`qm-crop-handle qm-crop-handle-${h.id}`}
                 onPointerDown={startDrag(h.id)}
               >
-                <span className="qm-crop-handle-vis" />
+                <span className="qm-crop-handle-vis qm-crop-handle-pop" />
               </button>
             ))}
           </div>
 
-          {/* 2.5x Magnifier loupe */}
           {loupePt && (
             <div
               className={`qm-loupe ${loupePt.nx < 0.5 ? 'qm-loupe-right' : 'qm-loupe-left'}`}
@@ -451,11 +451,16 @@ export function CropEditor({ src, initial, onDone, onCancel }: CropEditorProps):
 
       <div className="qm-crop-footer">
         <Button variant="ghost" onClick={onCancel} disabled={applying}>
-          Vazgeç
+          {cancelLabel}
         </Button>
-        <Button variant="primary" icon="check" loading={applying} onClick={() => void handleConfirm()}>
-          <Icon name="crop" size={16} style={{ display: 'none' }} />
-          Kırpmayı Onayla
+        <Button
+          variant="primary"
+          icon="check"
+          loading={applying}
+          onClick={() => void handleConfirm()}
+          data-testid="crop-confirm-btn"
+        >
+          {confirmLabel}
         </Button>
       </div>
     </div>

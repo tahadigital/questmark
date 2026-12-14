@@ -312,107 +312,85 @@ async function assertV3LiquidGlassHealth(
   page: Page,
   vp: ViewportSpec,
   label: string,
+  fullscreen = false,
 ): Promise<void> {
   const metrics = await page.evaluate(
-    ({ isMobile }) => {
+    ({ isMobile, isFullscreen }) => {
       const docOverflow = document.documentElement.scrollWidth - window.innerWidth;
       const bodyOverflow = document.body.scrollWidth - window.innerWidth;
       const issues: string[] = [];
 
-      if (isMobile) {
-        const nav = document.querySelector('.qm-bottom-nav');
-        if (!nav) {
-          issues.push('missing .qm-bottom-nav');
-        } else {
-          const nr = nav.getBoundingClientRect();
-          if (nr.left < -1 || nr.right > window.innerWidth + 1) {
-            issues.push(`floating bottom dock clipped horizontally: ${nr.left.toFixed(1)}..${nr.right.toFixed(1)} (vw=${window.innerWidth})`);
-          }
-          if (nr.bottom > window.innerHeight + 2) {
-            issues.push(`floating bottom dock clipped vertically: bottom=${nr.bottom.toFixed(1)} > vh=${window.innerHeight}`);
-          }
-          const style = getComputedStyle(nav);
-          if (parseFloat(style.borderTopLeftRadius) < 10) {
-            issues.push(`bottom dock missing pill border-radius: ${style.borderTopLeftRadius}`);
-          }
-        }
-
-        const topbar = document.querySelector('.qm-mobile-topbar');
-        if (!topbar) {
-          issues.push('missing .qm-mobile-topbar');
-        } else {
-          const tr = topbar.getBoundingClientRect();
-          if (tr.right > window.innerWidth + 1) {
-            issues.push(`mobile topbar overflows right edge: ${tr.right.toFixed(1)} > ${window.innerWidth}`);
-          }
-          const brandSvg = topbar.querySelector('svg.qm-brand-mark');
-          if (!brandSvg) {
-            issues.push('missing BrandMark SVG in mobile topbar');
+      if (!isFullscreen) {
+        if (isMobile) {
+          const nav = document.querySelector('.qm-bottom-nav');
+          if (!nav) {
+            issues.push('missing .qm-bottom-nav');
           } else {
-            const br = brandSvg.getBoundingClientRect();
-            if (br.width < 20 || br.height < 20) {
-              issues.push(`mobile BrandMark too small: ${br.width}x${br.height}`);
+            const nr = nav.getBoundingClientRect();
+            if (nr.left < -1 || nr.right > window.innerWidth + 1) {
+              issues.push(`floating bottom dock clipped horizontally: ${nr.left.toFixed(1)}..${nr.right.toFixed(1)} (vw=${window.innerWidth})`);
+            }
+            if (nr.bottom > window.innerHeight + 2) {
+              issues.push(`floating bottom dock clipped vertically: bottom=${nr.bottom.toFixed(1)} > vh=${window.innerHeight}`);
+            }
+            const style = getComputedStyle(nav);
+            if (parseFloat(style.borderTopLeftRadius) < 10) {
+              issues.push(`bottom dock missing pill border-radius: ${style.borderTopLeftRadius}`);
             }
           }
 
-          const pillIds = ['mobile-pill-play', 'mobile-pill-tools', 'mobile-pill-community'];
-          const pillRects: Array<{ id: string; rect: DOMRect }> = [];
-          for (const id of pillIds) {
-            const el = topbar.querySelector(`[data-testid="${id}"]`);
-            if (!el) {
-              issues.push(`missing mobile topbar pill ${id}`);
+          const topbar = document.querySelector('.qm-mobile-topbar');
+          if (!topbar) {
+            issues.push('missing .qm-mobile-topbar');
+          } else {
+            const tr = topbar.getBoundingClientRect();
+            if (tr.right > window.innerWidth + 1) {
+              issues.push(`mobile topbar overflows right edge: ${tr.right.toFixed(1)} > ${window.innerWidth}`);
+            }
+            const brandSvg = topbar.querySelector('svg.qm-brand-mark');
+            if (!brandSvg) {
+              issues.push('missing BrandMark SVG in mobile topbar');
             } else {
-              const r = el.getBoundingClientRect();
-              if (r.width < 36 || r.height < 24) {
-                issues.push(`mobile pill ${id} collapsed: ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+              const br = brandSvg.getBoundingClientRect();
+              if (br.width < 20 || br.height < 20) {
+                issues.push(`mobile BrandMark too small: ${br.width}x${br.height}`);
               }
-              if (r.right > window.innerWidth + 1 || r.left < 0) {
-                issues.push(`mobile pill ${id} clipped: ${r.left.toFixed(1)}..${r.right.toFixed(1)}`);
-              }
-              pillRects.push({ id, rect: r });
             }
           }
-          for (let i = 0; i < pillRects.length - 1; i += 1) {
-            const a = pillRects[i];
-            const b = pillRects[i + 1];
-            if (a.rect.right > b.rect.left + 1) {
-              issues.push(`mobile pills overlap: ${a.id} (${a.rect.right.toFixed(1)}) > ${b.id} (${b.rect.left.toFixed(1)})`);
-            }
-          }
-        }
-      } else {
-        const rail = document.querySelector('.qm-rail');
-        const pageEl = document.querySelector('.qm-page');
-        if (!rail) {
-          issues.push('missing .qm-rail on desktop');
         } else {
-          const rr = rail.getBoundingClientRect();
-          const brandSvg = rail.querySelector('svg.qm-brand-mark');
-          if (!brandSvg) {
-            issues.push('missing BrandMark SVG in desktop rail');
+          const rail = document.querySelector('.qm-rail');
+          const pageEl = document.querySelector('.qm-page');
+          if (!rail) {
+            issues.push('missing .qm-rail on desktop');
           } else {
-            const br = brandSvg.getBoundingClientRect();
-            if (br.width < 24 || br.height < 24) {
-              issues.push(`desktop BrandMark too small: ${br.width}x${br.height}`);
+            const rr = rail.getBoundingClientRect();
+            const brandSvg = rail.querySelector('svg.qm-brand-mark');
+            if (!brandSvg) {
+              issues.push('missing BrandMark SVG in desktop rail');
+            } else {
+              const br = brandSvg.getBoundingClientRect();
+              if (br.width < 24 || br.height < 24) {
+                issues.push(`desktop BrandMark too small: ${br.width}x${br.height}`);
+              }
             }
-          }
-          if (pageEl) {
-            const pr = pageEl.getBoundingClientRect();
-            if (pr.left < rr.right - 2) {
-              issues.push(`desktop rail (${rr.right.toFixed(1)}) overlaps .qm-page (${pr.left.toFixed(1)})`);
+            if (pageEl) {
+              const pr = pageEl.getBoundingClientRect();
+              if (pr.left < rr.right - 2) {
+                issues.push(`desktop rail (${rr.right.toFixed(1)}) overlaps .qm-page (${pr.left.toFixed(1)})`);
+              }
             }
-          }
-          const railLinks = Array.from(rail.querySelectorAll<HTMLElement>('.qm-rail-link'));
-          for (const link of railLinks) {
-            const lr = link.getBoundingClientRect();
-            if (lr.right > rr.right + 1) {
-              issues.push(`rail link "${link.textContent?.trim()}" overflows rail right edge`);
-            }
-            const kbd = link.querySelector<HTMLElement>('.qm-kbd');
-            if (kbd) {
-              const kr = kbd.getBoundingClientRect();
-              if (kr.height > 26) {
-                issues.push(`rail .qm-kbd wrapped vertically (${kr.height.toFixed(1)}px) on "${link.textContent?.trim()}"`);
+            const railLinks = Array.from(rail.querySelectorAll<HTMLElement>('.qm-rail-link'));
+            for (const link of railLinks) {
+              const lr = link.getBoundingClientRect();
+              if (lr.right > rr.right + 1) {
+                issues.push(`rail link "${link.textContent?.trim()}" overflows rail right edge`);
+              }
+              const kbd = link.querySelector<HTMLElement>('.qm-kbd');
+              if (kbd) {
+                const kr = kbd.getBoundingClientRect();
+                if (kr.height > 26) {
+                  issues.push(`rail .qm-kbd wrapped vertically (${kr.height.toFixed(1)}px) on "${link.textContent?.trim()}"`);
+                }
               }
             }
           }
@@ -424,7 +402,7 @@ async function assertV3LiquidGlassHealth(
 
       return { docOverflow, bodyOverflow, issues, hasMojibake };
     },
-    { isMobile: vp.isMobile },
+    { isMobile: vp.isMobile, isFullscreen: fullscreen },
   );
 
   expect(
@@ -446,19 +424,20 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     const errors = attachErrorGuard(page);
     await completeOnboardingWithSeed(page);
 
-    // Navigate via Desktop Rail tool link to #/play
-    await page.getByTestId('rail-tool-play-arcade').click();
+    // Navigate via Hub (Araçlar) to #/play
+    await page.getByTestId('nav-hub').click();
+    await page.getByTestId('hub-tile-play-arcade').click();
     await expect(page).toHaveURL(/#\/play/);
     await expect(page.getByTestId('play-arcade-screen')).toBeVisible();
 
-    // 1. Verify all 4 Liquid Glass mode cards render in the Arcade Hub
+    // 1. Verify all 4 mode tiles render in the Arcade Hub
     await expect(page.getByTestId('mode-card-instants')).toBeVisible();
     await expect(page.getByTestId('mode-card-trap_blitz')).toBeVisible();
     await expect(page.getByTestId('mode-card-memory_match')).toBeVisible();
     await expect(page.getByTestId('mode-card-flash_hunt')).toBeVisible();
 
-    // 2. Enter YKS Instants
-    await page.getByTestId('start-instants-btn').click();
+    // 2. Enter YKS Instants (runs in full-screen focus layer)
+    await page.getByTestId('mode-card-instants').click();
     await expect(page.getByTestId('instants-viewer')).toBeVisible();
     await expect(page.getByTestId('instants-active-card')).toBeVisible();
 
@@ -473,12 +452,12 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     await page.getByTestId('instants-active-card').click();
     await expect(page.getByTestId('instants-answer-panel')).toBeVisible();
 
-    // Test REAL pointer drag LEFT ("Hâlâ Anlamadım") -> queues card for replay
+    // Test REAL pointer drag LEFT -> queues card for replay
     await dragPlayCard(page, 'instants-active-card', 'left');
-    await expect(page.getByTestId('instants-replay-count')).toContainText('Tekrara eklenen: 1');
+    await expect(page.getByTestId('instants-replay-count')).toContainText('Tekrar: 1');
     await expect(page.getByTestId('instants-streak')).toContainText('0');
 
-    // Test REAL pointer drag RIGHT ("Anladım / Doğru") -> increments streak to 1
+    // Test REAL pointer drag RIGHT -> increments streak to 1
     await dragPlayCard(page, 'instants-active-card', 'right');
     await expect(page.getByTestId('instants-streak')).toContainText('1');
 
@@ -486,12 +465,12 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     await page.getByTestId('instants-reveal-btn').click();
     await expect(page.getByTestId('instants-answer-panel')).toBeVisible();
 
-    // Test explicit Left button ("Hâlâ Anlamadım") -> queues 2nd replay card, resets streak to 0
+    // Test explicit Left button -> queues 2nd replay card, resets streak to 0
     await page.getByTestId('instants-swipe-left').click();
-    await expect(page.getByTestId('instants-replay-count')).toContainText('Tekrara eklenen: 2');
+    await expect(page.getByTestId('instants-replay-count')).toContainText('Tekrar: 2');
     await expect(page.getByTestId('instants-streak')).toContainText('0');
 
-    // Complete remaining 7 cards of main deck + 2 replay round cards using Right button ("Anladım")
+    // Complete remaining 7 cards of main deck + 2 replay round cards using Right button
     for (let step = 0; step < 12; step += 1) {
       if (await page.getByTestId('instants-summary').isVisible()) break;
       await page.getByTestId('instants-swipe-right').click();
@@ -499,7 +478,7 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     }
 
     await expect(page.getByTestId('instants-summary')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('Harika Tekrar Turu!')).toBeVisible();
+    await expect(page.getByText('Tur Bitti')).toBeVisible();
 
     // v4: First qualifying activity of the day pops BadgeUpgradeModal — close it cleanly
     const streakCloseBtn = page.getByTestId('streak-upgrade-close-btn');
@@ -517,7 +496,7 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     }).toPass();
 
     // Return to Hub & verify recent score strip displays the saved Instants run
-    await page.getByRole('button', { name: 'Oyunlara Dön' }).click();
+    await page.getByRole('button', { name: 'Oyunlar', exact: true }).click();
     await expect(page.getByTestId('play-recent-scores')).toContainText('Instants');
 
     // 3. Enter 60sn Doğru mu Tuzak mı? (Trap Blitz)
@@ -561,7 +540,7 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     }).toPass();
 
     // 4. Enter Kavram & Formül Eşleştirme (Memory Match)
-    await page.getByRole('button', { name: 'Oyunlara Dön' }).click();
+    await page.getByRole('button', { name: 'Oyunlar', exact: true }).click();
     await page.getByTestId('mode-card-memory_match').click();
     await expect(page.getByTestId('memory-match-screen')).toBeVisible();
     await expect(page.getByTestId('memory-match-board')).toBeVisible();
@@ -570,7 +549,7 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     const deckChips = page.locator('.qm-match-deck-picker button');
     await expect(deckChips).toHaveCount(5);
     await deckChips.nth(1).click();
-    await expect(page.getByTestId('match-progress')).toContainText('0 / 5');
+    await expect(page.getByTestId('match-progress')).toContainText(/0\s*\/\s*5/);
 
     // Match all 5 pairs cleanly using data-pair-id attributes
     const leftTiles = page.locator('.qm-match-col').first().locator('.qm-match-tile');
@@ -611,12 +590,14 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     const errors = attachErrorGuard(page);
     await completeOnboardingWithSeed(page);
 
-    // Navigate via Desktop Rail tool link to #/tools
-    await page.getByTestId('rail-tool-yks-tools').click();
+    // Navigate via Hub (Araçlar) to #/tools -> big-tile menu -> Odak Sayacı
+    await page.getByTestId('nav-hub').click();
+    await page.getByTestId('hub-tile-yks-tools').click();
     await expect(page).toHaveURL(/#\/tools/);
     await expect(page.getByTestId('yks-tools-screen')).toBeVisible();
+    await page.getByTestId('tools-tile-timer').click();
 
-    // 1. Odak Kronometresi
+    // 1. Odak Kronometresi (runs in full-screen focus layer while ticking)
     await expect(page.getByTestId('tools-timer-panel')).toBeVisible();
     await page.getByTestId('preset-chip-pomodoro_25').click();
     await expect(page.getByTestId('timer-display')).toHaveText('25:00');
@@ -628,9 +609,9 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     // Let timer tick at least 1 second, then pause
     await expect(page.getByTestId('timer-display')).not.toHaveText('25:00', { timeout: 5_000 });
     await page.getByTestId('timer-toggle-btn').click();
-    await expect(page.getByTestId('timer-toggle-btn')).toContainText('Devam Et');
+    await expect(page.getByTestId('timer-toggle-btn')).toContainText(/Devam/i);
 
-    // Click "Oturumu Bitir & Kaydet" -> verify IndexedDB `focusSessions` record persisted
+    // Click save -> verify IndexedDB `focusSessions` record persisted
     await page.getByTestId('timer-save-btn').click();
     await expect(page.getByTestId('focus-session-row').first()).toContainText('TYT Matematik Odak Turu');
 
@@ -645,7 +626,7 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     }).toPass();
 
     // 2. Puan & Sıralama Hesaplayıcı
-    await page.getByRole('tab', { name: 'Puan & Sıralama' }).click();
+    await page.goto('/#/tools?tab=calculator');
     await expect(page.getByTestId('tools-calculator-panel')).toBeVisible();
 
     // Click "Son Denememden Doldur" (`fill-from-deneme-btn`)
@@ -681,14 +662,14 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     expect(obpKirik).toBeCloseTo(obpNormal / 2, 2);
     expect(yerlestirmeKirik).toBeCloseTo(hamNormal + obpKirik, 1);
 
-    // Verify mandatory ÖSYM disclaimer is visible
+    // Verify mandatory ÖSYM disclaimer badge & InfoTip are present
     const disclaimer = page.getByTestId('yks-score-disclaimer');
     await expect(disclaimer).toBeVisible();
-    await expect(disclaimer).toContainText('Tahmini sıralama bandı');
-    await expect(disclaimer).toContainText('ÖSYM');
+    await expect(disclaimer).toContainText('Tahmini hesap');
+    await expect(disclaimer.locator('button')).toBeVisible();
 
     // 3. Sınav Kontrol Listesi
-    await page.getByRole('tab', { name: 'Sınav Kontrolü' }).click();
+    await page.goto('/#/tools?tab=checklist');
     await expect(page.getByTestId('tools-checklist-panel')).toBeVisible();
 
     const item1 = page.getByTestId('checklist-item-chk-giris-belgesi').locator('input[type="checkbox"]');
@@ -737,18 +718,18 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
     const api = await installCommunityApiMock(page);
     await completeOnboardingWithSeed(page);
 
-    // Navigate to #/community
-    await page.getByTestId('rail-tool-community-beta').click();
+    // Navigate to #/community via Hub -> click Tümü category tile
+    await page.getByTestId('nav-hub').click();
+    await page.getByTestId('hub-tile-community').click();
     await expect(page).toHaveURL(/#\/community/);
     await expect(page.getByTestId('community-screen')).toBeVisible();
+    await page.getByTestId('community-tile-all').click();
 
-    // Verify BETA badge & seeded feed + PDF attachment card
-    await expect(page.getByText('Topluluk & Not Havuzu · BETA')).toBeVisible();
+    // Verify seeded feed + PDF attachment card
     const cards = page.getByTestId('community-post-card');
     await expect(cards).toHaveCount(2);
     await expect(page.getByTestId('community-pdf-card')).toBeVisible();
     await expect(page.getByTestId('community-pdf-card')).toContainText('TYT-Optik-Altin-Ozet.pdf');
-    await expect(page.getByTestId('community-pdf-card')).toContainText('PDF Aç / İndir');
 
     // Initially none of the seeded posts belong to this device -> 0 "Sil" buttons
     await expect(page.getByTestId('community-delete-btn')).toHaveCount(0);
@@ -760,7 +741,7 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
 
     await composer.getByRole('button', { name: 'Soru Paylaşımı' }).click();
     await composer.getByRole('button', { name: 'TYT', exact: true }).click();
-    await composer.getByLabel('Takma Ad (İsteğe bağlı)').fill('Zeynep YKS');
+    await composer.getByLabel('Takma Ad').fill('Zeynep YKS');
     await composer.locator('#qm-comm-title-input').fill('TYT Paragraf Turlama Deneyimim');
     await composer
       .locator('#qm-comm-body-input')
@@ -833,15 +814,13 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
       };
     });
 
-    // Navigate away and back so initial feed fetch runs offline against empty posts state
+    // Navigate away and back into feed so initial feed fetch runs offline against empty posts state
     await page.goto('/#/review');
     await expect(page.getByTestId('preset-due')).toBeVisible();
-    await page.goto('/#/community');
+    await page.goto('/#/community?category=all');
 
     await expect(page.getByTestId('community-offline-state')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId('community-offline-state')).toContainText(
-      'Topluluk akışına şu an ulaşılamıyor',
-    );
+    await expect(page.getByTestId('community-offline-state')).toContainText('Bağlantı yok');
     await expect(
       page.getByTestId('community-offline-state').getByRole('button', { name: 'Tekrar Dene' }),
     ).toBeVisible();
@@ -890,8 +869,8 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
           await assertV3LiquidGlassHealth(page, vp, `${theme} play-hub`);
           await page.screenshot({ path: `${prefix}-play.png`, fullPage: false });
 
-          // 2. #/play?mode=instants — Liquid Glass Instants Story Card Viewer
-          await page.getByTestId('start-instants-btn').click();
+          // 2. #/play?mode=instants — Full-screen Focus Instants Story Card Viewer
+          await page.getByTestId('mode-card-instants').click();
           await expect(page.getByTestId('instants-active-card')).toBeVisible();
           const pauseBtn = page.getByTestId('instants-pause-btn');
           if (await pauseBtn.isVisible()) {
@@ -900,19 +879,19 @@ test.describe('Questmark v3.0 Full E2E Suite (Editorial Liquid Glass)', () => {
           await page.getByTestId('instants-reveal-btn').click();
           await expect(page.getByTestId('instants-answer-panel')).toBeVisible();
           await page.waitForTimeout(180);
-          await assertV3LiquidGlassHealth(page, vp, `${theme} instants`);
+          await assertV3LiquidGlassHealth(page, vp, `${theme} instants`, true);
           await page.screenshot({ path: `${prefix}-instants.png`, fullPage: false });
 
-          // 3. #/tools — Liquid Glass YKS Student Tools (Focus Timer)
-          await page.goto('/#/tools');
+          // 3. #/tools?tab=timer — YKS Student Tools (Focus Timer)
+          await page.goto('/#/tools?tab=timer');
           await expect(page.getByTestId('tools-timer-panel')).toBeVisible();
           await expect(page.locator('.qm-toast')).toHaveCount(0, { timeout: 6_000 }).catch(() => {});
           await page.waitForTimeout(180);
           await assertV3LiquidGlassHealth(page, vp, `${theme} tools-timer`);
           await page.screenshot({ path: `${prefix}-tools.png`, fullPage: false });
 
-          // 4. #/community — In-App Beta Community with mocked Turkish posts & PDF card
-          await page.goto('/#/community');
+          // 4. #/community?category=all — In-App Beta Community with mocked Turkish posts & PDF card
+          await page.goto('/#/community?category=all');
           await expect(page.getByTestId('community-post-card').first()).toBeVisible();
           await expect(page.getByTestId('community-pdf-card')).toBeVisible();
           await expect(page.locator('.qm-toast')).toHaveCount(0, { timeout: 6_000 }).catch(() => {});

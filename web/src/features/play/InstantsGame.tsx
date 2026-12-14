@@ -3,7 +3,7 @@ import { GameScores } from '../../core/db/repos';
 import type { GoldenRuleItem } from '../../core/goldenRules';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { formatDuration } from '../../core/time';
-import { Badge, Button, Card, Icon } from '../../ui';
+import { Badge, Button, Card, FocusExit, Icon, InfoTip } from '../../ui';
 import { MATCH_DECKS, TRAP_STATEMENTS } from './knowledgeBank';
 import {
   buildInstantsFeed,
@@ -249,34 +249,29 @@ export function InstantsGame({
   if (finished || !currentCard) {
     const accuracy = totalSwipes > 0 ? Math.round((understoodCount / totalSwipes) * 100) : 100;
     return (
-      <div className="qm-play-stage" data-testid="instants-summary">
+      <div className="qm-play-stage qm-pop-in" data-testid="instants-summary">
         <div className="qm-play-topbar">
-          <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-            Oyunlar
-          </Button>
+          <FocusExit onExit={onBack} label="Oyunlara dön" />
           <Badge tone="success">
             <Icon name="trophy" size={13} />
-            <span>Instants Tamamlandı</span>
+            <span>Tamamlandı</span>
           </Badge>
         </div>
 
         <Card glass className="qm-play-summary-card">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-emerald">
+            <div className="qm-play-summary-icon qm-tone-emerald qm-play-trophy-pop">
               <Icon name="sparkles" size={26} />
             </div>
             <div>
-              <h2 className="qm-play-summary-title">Harika Tekrar Turu!</h2>
-              <p className="qm-play-summary-sub">
-                Skorun otomatik olarak kaydedildi.
-                {replayedTotal > 0
-                  ? ` Takıldığın ${replayedTotal} kartı tekrar turunda pekiştirdin.`
-                  : ' Tüm kartları ilk geçişte tamamladın!'}
-              </p>
+              <h2 className="qm-play-summary-title">Tur Bitti</h2>
+              {replayedTotal > 0 && (
+                <p className="qm-play-summary-sub">{replayedTotal} kart pekiştirildi</p>
+              )}
             </div>
           </div>
 
-          <div className="qm-play-kpi-grid">
+          <div className="qm-play-kpi-grid qm-stagger">
             <div className="qm-play-kpi">
               <span className="qm-play-kpi-label">Puan</span>
               <strong className="qm-play-kpi-val tabular">{score}</strong>
@@ -286,7 +281,7 @@ export function InstantsGame({
               <strong className="qm-play-kpi-val tabular">%{accuracy}</strong>
             </div>
             <div className="qm-play-kpi">
-              <span className="qm-play-kpi-label">En İyi Seri</span>
+              <span className="qm-play-kpi-label">Seri</span>
               <strong className="qm-play-kpi-val tabular qm-accent-ink">{bestStreak}</strong>
             </div>
             <div className="qm-play-kpi">
@@ -297,10 +292,10 @@ export function InstantsGame({
 
           <div className="qm-play-summary-actions">
             <Button variant="primary" icon="refresh" onClick={handleRestart}>
-              Yeni Deste Başlat
+              Tekrar Oyna
             </Button>
             <Button variant="glass" icon="gamepad" onClick={onBack}>
-              Oyunlara Dön
+              Oyunlar
             </Button>
           </div>
         </Card>
@@ -312,16 +307,14 @@ export function InstantsGame({
   const glowOpacity = dragDir ? Math.min(1, swipe.progress) : 0;
 
   return (
-    <div className="qm-play-stage qm-instants-shell" data-testid="instants-viewer">
+    <div className="qm-play-stage qm-instants-shell qm-play-enter" data-testid="instants-viewer">
       {/* Top Story Navigation & Controls */}
       <div className="qm-play-topbar">
-        <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-          Oyunlar
-        </Button>
+        <FocusExit onExit={onBack} label="Oyunlardan çık" />
 
         <div className="qm-play-hud-pills">
           <span className="qm-play-hud-pill tabular">
-            {index + 1} / {queue.length}
+            {index + 1}/{queue.length}
           </span>
           <span className="qm-play-hud-pill qm-play-hud-accent tabular" data-testid="instants-streak">
             <Icon name="flame" size={14} />
@@ -332,6 +325,7 @@ export function InstantsGame({
         </div>
 
         <div className="qm-play-topbar-right">
+          <InfoTip text="Karta dokun cevabı gör. Sola kaydır tekrara al, sağa kaydır seriyi büyüt." />
           {!prefersReduced && (
             <Button
               variant="glass"
@@ -339,7 +333,7 @@ export function InstantsGame({
               icon={paused ? 'play' : 'pause'}
               data-testid="instants-pause-btn"
               onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? 'Otomatik zamanlayıcıyı devam ettir' : 'Otomatik zamanlayıcıyı duraklat'}
+              aria-label={paused ? 'Devam ettir' : 'Duraklat'}
             >
               {paused ? 'Devam' : 'Duraklat'}
             </Button>
@@ -390,32 +384,24 @@ export function InstantsGame({
         })}
       </div>
 
-      {/* Status micro-row: Replay banner, personal rule count, or reduced-motion notice */}
+      {/* Status micro-row */}
       <div className="qm-instants-subbar">
         {isReplayRound ? (
           <Badge tone="warning">
             <Icon name="repeat" size={12} />
-            <span>Hızlı Tekrar Turu · Takıldığın {queue.length} kart</span>
+            <span>Tekrar · {queue.length}</span>
           </Badge>
         ) : (
           <Badge tone="primary">
             <Icon name="sparkles" size={12} />
-            <span>
-              {personalCountInFeed > 0
-                ? `${personalCountInFeed} Kişisel Altın Kural + ÖSYM`
-                : 'ÖSYM Bilgi & Tuzak Karması'}
-            </span>
+            <span>{personalCountInFeed > 0 ? `+${personalCountInFeed} Kural` : 'ÖSYM Karma'}</span>
           </Badge>
         )}
 
         {replayQueue.length > 0 && (
           <Badge tone="danger" data-testid="instants-replay-count">
-            Tekrara eklenen: {replayQueue.length}
+            Tekrar: {replayQueue.length}
           </Badge>
-        )}
-
-        {prefersReduced && (
-          <Badge tone="neutral">Azaltılmış hareket · Oto-sayaç kapalı</Badge>
         )}
       </div>
 
@@ -506,15 +492,9 @@ export function InstantsGame({
             ) : (
               <div className="qm-instants-tap-cue">
                 <Icon name="eye" size={16} />
-                <span>Cevabı görmek için karta dokun veya Boşluk tuşuna bas</span>
+                <span>Cevabı gör</span>
               </div>
             )}
-          </div>
-
-          {/* Bottom swipe guide inside card */}
-          <div className="qm-instants-swipe-hint-row" aria-hidden="true">
-            <span className="qm-hint-left">← Sola: Hâlâ Anlamadım</span>
-            <span className="qm-hint-right">Sağa: Anladım →</span>
           </div>
         </div>
       </div>
@@ -523,14 +503,13 @@ export function InstantsGame({
       <div className="qm-instants-actions">
         <button
           type="button"
-          className="qm-play-decision-btn is-left"
+          className="qm-play-decision-btn is-left qm-press"
           data-testid="instants-swipe-left"
           onClick={() => swipe.triggerSwipe('left')}
         >
           <Icon name="arrow-left" size={18} />
           <span className="qm-play-decision-copy">
-            <strong>Hâlâ Anlamadım</strong>
-            <small>Tekrara ekle · ←</small>
+            <strong>Tekrar</strong>
           </span>
         </button>
 
@@ -547,13 +526,12 @@ export function InstantsGame({
 
         <button
           type="button"
-          className="qm-play-decision-btn is-right"
+          className="qm-play-decision-btn is-right qm-press"
           data-testid="instants-swipe-right"
           onClick={() => swipe.triggerSwipe('right')}
         >
           <span className="qm-play-decision-copy">
-            <strong>Anladım / Doğru</strong>
-            <small>Seri +1 · →</small>
+            <strong>Anladım</strong>
           </span>
           <Icon name="arrow-right" size={18} />
         </button>

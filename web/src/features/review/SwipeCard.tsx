@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useBlobUrl } from '../../core/db/blobs';
-import { INTENT_LABELS, INTENT_TONES, PRIORITY_LABELS } from '../../core/taxonomy/labels';
+import { PRIORITY_LABELS } from '../../core/taxonomy/labels';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { topicById } from '../../core/taxonomy/topics';
 import type { Choice, SwipeDir } from '../../core/types';
@@ -77,7 +77,7 @@ export function SwipeCard({
         .slice(0, 2)
         .reverse()
         .map((peek, revIdx, arr) => {
-          const depth = arr.length - revIdx; // 1 = directly beneath, 2 = further beneath
+          const depth = arr.length - revIdx;
           return (
             <div
               key={`${peek.question.id}-peek-${depth}`}
@@ -90,7 +90,7 @@ export function SwipeCard({
       {/* Active draggable front card */}
       <div
         ref={swipe.cardRef}
-        className={`qm-swipe-card qm-swipe-card-active ${zoomMode ? 'zoomed' : ''}`}
+        className={`qm-swipe-card qm-swipe-card-active qm-card-enter ${zoomMode ? 'zoomed' : ''}`}
         style={swipe.style}
         data-testid="active-swipe-card"
         {...swipe.bind}
@@ -106,14 +106,14 @@ export function SwipeCard({
           </div>
         )}
 
-        {/* Meta strip (NO Kör Nokta badge here — only revealed in Stage 2!) */}
+        {/* Minimal Meta Strip (NO Kör Nokta badge here — only revealed in Stage 2!) */}
         <div className="qm-card-meta-bar">
           <div className="qm-card-meta-chips">
             <Badge
               style={
                 subject
                   ? {
-                      backgroundColor: `${subject.color}1c`,
+                      backgroundColor: `${subject.color}20`,
                       color: subject.color,
                     }
                   : undefined
@@ -126,12 +126,11 @@ export function SwipeCard({
                 {topic.name}
               </Badge>
             )}
-            <Badge tone={INTENT_TONES[question.intent]}>{INTENT_LABELS[question.intent]}</Badge>
           </div>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <div className="qm-card-meta-right">
             {question.bookmarked === 1 && (
-              <span className="qm-card-flag-icon" title="Kitap seçkisinde">
+              <span className="qm-card-flag-icon" title="Kitapta">
                 <Icon name="bookmark" size={14} />
               </span>
             )}
@@ -160,7 +159,7 @@ export function SwipeCard({
           ) : (
             <div className="qm-card-img-placeholder">
               <Icon name="image" size={32} />
-              <span>Soru görseli yükleniyor…</span>
+              <span>Yükleniyor…</span>
             </div>
           )}
 
@@ -190,16 +189,16 @@ export function SwipeCard({
           )}
         </div>
 
-        {/* Source / Deneme Footer */}
-        {(denemeName || question.source || question.questionNo != null) && (
+        {/* Minimal Source / Zoom Footer */}
+        {(denemeName || question.source || question.questionNo != null || zoomMode) && (
           <div className="qm-card-source-row">
             <span>
               {denemeName
-                ? `Deneme: ${denemeName}`
+                ? denemeName
                 : question.source
                   ? question.source
-                  : 'Soru'}
-              {question.questionNo != null ? ` · Soru ${question.questionNo}` : ''}
+                  : ''}
+              {question.questionNo != null ? ` · S.${question.questionNo}` : ''}
             </span>
             {zoomMode && (
               <button
@@ -208,13 +207,13 @@ export function SwipeCard({
                 data-no-swipe="true"
                 onClick={onToggleZoom}
               >
-                Yakınlaştırmayı Kapat (Z)
+                Küçült
               </button>
             )}
           </div>
         )}
 
-        {/* Interactive A–E Answer Strip (only when correctAnswer is known) */}
+        {/* Interactive A–E Answer Strip */}
         {question.correctAnswer && !scratchpadOpen && (
           <AnswerStrip
             correctAnswer={question.correctAnswer}

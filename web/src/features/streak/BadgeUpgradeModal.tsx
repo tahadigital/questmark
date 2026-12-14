@@ -189,7 +189,13 @@ export function BadgeUpgradeModal({
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
+  const motionOffAttr =
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-motion') === 'off';
+
   const reduceMotion =
+    motionOffAttr ||
+    settings.personalization?.motion === 'off' ||
     settings.reduceMotion === true ||
     (settings.reduceMotion === 'system' && osReducedMotion);
 
@@ -341,24 +347,24 @@ export function BadgeUpgradeModal({
   const showingEvolved = !isSpecial || stage === 'evolved';
 
   const kickerText = crossed
-    ? `${crossed.milestone} Gün Serisi`
+    ? `${crossed.milestone} Gün`
     : activeEvent.shieldSavedStreak
-      ? 'Seri Kalkanı Serini Korudu!'
-      : 'Günlük Seri Yükseldi!';
+      ? 'Kalkan Aktif'
+      : 'Seri +1';
 
   const headingText = crossed
-    ? `Yeni Rozet Açıldı · ${crossed.title}`
+    ? crossed.title
     : activeEvent.nextStreak === 1
-      ? 'İlk Kıvılcım Yandı!'
+      ? 'İlk Kıvılcım'
       : activeEvent.nextTier.title;
 
   const subtitleText = crossed
     ? stage === 'charging'
-      ? `${activeEvent.prevStreak} → ${activeEvent.nextStreak} gün sıçraması · Yeni rozet hazırlanıyor…`
-      : crossed.subtitle
+      ? `${activeEvent.prevStreak} → ${activeEvent.nextStreak} gün`
+      : 'Yeni Rozet'
     : activeEvent.shieldSavedStreak
-      ? 'Haftalık Seri Kalkanın aradaki günü telafi etti, serin kesintisiz devam ediyor.'
-      : `${ACTIVITY_LABELS[activeEvent.activityKind] ?? 'Çalışma'} tamamlandı · Bugünün serisi kayda geçti.`;
+      ? 'Seri Korundu'
+      : ACTIVITY_LABELS[activeEvent.activityKind] ?? 'Çalışma';
 
   const progressCurrent = nextMilestone
     ? Math.min(activeEvent.nextStreak, nextMilestone.milestone)
@@ -495,7 +501,7 @@ export function BadgeUpgradeModal({
         {activeEvent.shieldSavedStreak && (
           <div className="qm-streak-shield-banner" data-testid="streak-shield-saved-banner">
             <Icon name="shield" size={16} />
-            <span>Seri Kalkanı dünkü boşluğu korudu (1/1 haftalık hak kullanıldı).</span>
+            <span>Seri Kalkanı korudu (1/1)</span>
           </div>
         )}
 
@@ -505,8 +511,7 @@ export function BadgeUpgradeModal({
             <>
               <div className="qm-streak-progress-head tabular">
                 <span>
-                  <strong>{nextMilestone.milestone} gün</strong> rozetine{' '}
-                  <strong>{daysRemaining} gün</strong> kaldı
+                  <strong>{nextMilestone.milestone} güne</strong> {daysRemaining} gün
                 </span>
                 <span>
                   {activeEvent.nextStreak}/{nextMilestone.milestone}
@@ -520,9 +525,7 @@ export function BadgeUpgradeModal({
             </>
           ) : (
             <div className="qm-streak-progress-head">
-              <span>
-                <strong>Elmas Zirve ·</strong> Tüm 6 kilometre taşı rozeti açıldı!
-              </span>
+              <strong>Elmas Zirve</strong>
               <Icon name="trophy" size={15} />
             </div>
           )}
@@ -536,7 +539,7 @@ export function BadgeUpgradeModal({
             onClick={handleClose}
             data-testid="streak-upgrade-close-btn"
           >
-            Harika, Devam Et
+            Devam Et
           </Button>
         </div>
       </div>

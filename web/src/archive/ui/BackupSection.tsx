@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   Icon,
+  InfoTip,
   Modal,
   ProgressBar,
   SegmentedControl,
@@ -38,6 +39,15 @@ function platformLabel(kind: 'web' | 'android' | 'desktop'): string {
   return 'Web / PWA';
 }
 
+const PRESET_INFO: Record<ExportPreset, string> = {
+  full: 'Tüm sorular, denemeler, mini denemeler, tekrar geçmişi, sesli notlar, kitap PDF’leri ve tarama sayfaları.',
+  questions_only: 'Yalnızca soru kartları, denemeler, görseller ve sesli notlar (en küçük boyut).',
+  compact: 'Tüm kayıtlar, mini denemeler ve tekrar geçmişi dahil; büyük kitap PDF’leri hariç.',
+};
+
+const SYNC_GUIDE_TEXT =
+  '1) Telefonunda Paylaş ile .qmark dosyasını aktar. 2) Diğer cihazda İçe Aktar seçip Birleştir onayla. 3) En güncel kayıt korunur, görseller SHA-256 ile tekilleştirilir.';
+
 export function BackupSection(): JSX.Element {
   const settings = useSettings();
   const stats = useLiveQuery(async () => {
@@ -55,7 +65,6 @@ export function BackupSection(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<ArchiveProgress | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [syncGuideOpen, setSyncGuideOpen] = useState(false);
 
   // Import modal state
   const [parsed, setParsed] = useState<ParsedArchive | null>(null);
@@ -79,7 +88,7 @@ export function BackupSection(): JSX.Element {
       if (busy) return;
       setBusy(true);
       setImportError(null);
-      setProgress({ phase: 'collect', done: 0, total: 10, label: 'Yedek hazırlanıyor…' });
+      setProgress({ phase: 'collect', done: 0, total: 10, label: 'Hazırlanıyor…' });
       try {
         const result = await exportArchive(
           { preset, includeApiKeys },
@@ -89,7 +98,7 @@ export function BackupSection(): JSX.Element {
         if (action === 'share') {
           await platform.shareFile(result.filename, result.blob, ARCHIVE_MIME);
           await updateSettings({ lastBackupAt: Date.now() });
-          toast(`Yedek paylaşıma hazır (${formatBytes(result.blob.size)})`, 'success');
+          toast(`Yedek hazır (${formatBytes(result.blob.size)})`, 'success');
         } else {
           const saved = await platform.saveFile(result.filename, result.blob, ARCHIVE_MIME);
           if (saved.ok) {
@@ -110,7 +119,7 @@ export function BackupSection(): JSX.Element {
   const openArchiveBlob = useCallback(async (file: File) => {
     setBusy(true);
     setImportError(null);
-    setProgress({ phase: 'extract', done: 0, total: 3, label: 'Yedek inceleniyor…' });
+    setProgress({ phase: 'extract', done: 0, total: 3, label: 'İnceleniyor…' });
     try {
       const result = await inspectArchive(file, {
         onProgress: (p) => setProgress(p),
@@ -122,7 +131,7 @@ export function BackupSection(): JSX.Element {
       const msg =
         err instanceof ArchiveError
           ? err.message
-          : 'Arşiv dosyası okunamadı. Geçerli bir .qmark dosyası seçin.';
+          : 'Geçerli bir .qmark dosyası seçin.';
       setImportError(msg);
       toast(msg, 'error');
     } finally {
@@ -142,7 +151,6 @@ export function BackupSection(): JSX.Element {
     await openArchiveBlob(file);
   }, [busy, openArchiveBlob]);
 
-  // Listen to macOS native menu shortcuts (Yedekle ⌘E / İçe Aktar ⌘I)
   useEffect(() => {
     const onTriggerExport = () => {
       void handleExport('save');
@@ -165,14 +173,14 @@ export function BackupSection(): JSX.Element {
     }
 
     setBusy(true);
-    setProgress({ phase: 'write', done: 0, total: 10, label: 'İçe aktarılıyor…' });
+    setProgress({ phase: 'write', done: 0, total: 10, label: 'Yükleniyor…' });
     try {
       if (importMode === 'replace') {
         setProgress({
           phase: 'collect',
           done: 0,
           total: 10,
-          label: 'Önce otomatik güvenlik yedeği oluşturuluyor…',
+          label: 'Güvenlik yedeği alınıyor…',
         });
         const safety = await exportArchive(
           { preset: 'full', includeApiKeys: false },
@@ -190,20 +198,20 @@ export function BackupSection(): JSX.Element {
 
       if (importMode === 'replace') {
         toast(
-          `Yedek yüklendi: ${result.counts.questions ?? 0} soru, ${result.counts.denemeler ?? 0} deneme.`,
+          `Yüklendi: ${result.counts.questions ?? 0} soru, ${result.counts.denemeler ?? 0} deneme.`,
           'success',
         );
       } else if (result.changedTotal === 0) {
-        toast('Tüm kayıtlar zaten güncel. Yeni değişiklik yapılmadı.', 'info');
+        toast('Tüm kayıtlar güncel.', 'info');
       } else {
         toast(
-          `Birleştirme tamamlandı: ${result.changedTotal} değişiklik, ${result.blobsAdded} yeni medya.`,
+          `Birleştirildi: ${result.changedTotal} kayıt, ${result.blobsAdded} medya.`,
           'success',
         );
       }
     } catch (err) {
       console.error('[BackupSection] import failed:', err);
-      toast('İçe aktarma sırasında bir hata oluştu.', 'error');
+      toast('İçe aktarma başarısız.', 'error');
     } finally {
       setBusy(false);
       setProgress(null);
@@ -216,7 +224,7 @@ export function BackupSection(): JSX.Element {
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.qmark')) {
-      toast('Lütfen .qmark uzantılı bir Questmark yedek dosyası bırakın.', 'error');
+      toast('Yalnızca .qmark dosyası bırakın.', 'error');
       return;
     }
     void openArchiveBlob(file);
@@ -239,33 +247,25 @@ export function BackupSection(): JSX.Element {
       <Card
         style={
           dragOver
-            ? { outline: '2px dashed var(--primary)', outlineOffset: 2 }
+            ? { outline: '2px dashed var(--section-accent, var(--primary))', outlineOffset: 2 }
             : undefined
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           {/* Header */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: 'var(--space-3)',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>
-                Yedekleme &amp; Aktarım (.qmark)
-              </h2>
-              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Tüm verilerin tek çevrimdışı arşiv dosyasında.
-              </p>
+          <div className="qm-set-card-head">
+            <div className="qm-set-card-title">
+              <h2>Arşiv (.qmark)</h2>
+              <InfoTip
+                title="Yedekleme & Aktarım"
+                text={`Tüm verilerin tek çevrimdışı .qmark arşivinde saklanır. ${SYNC_GUIDE_TEXT}`}
+                size={15}
+              />
             </div>
             <Badge tone={isOverdue ? 'warning' : 'primary'} className="tabular">
               {settings.lastBackupAt !== null
-                ? `Son yedek: ${formatTrDate(settings.lastBackupAt, 'short')}`
-                : 'Henüz yedek yok'}
+                ? formatTrDate(settings.lastBackupAt, 'short')
+                : 'Yedek yok'}
             </Badge>
           </div>
 
@@ -279,7 +279,7 @@ export function BackupSection(): JSX.Element {
                 justifyContent: 'space-between',
                 gap: 'var(--space-3)',
                 flexWrap: 'wrap',
-                padding: 'var(--space-3) var(--space-4)',
+                padding: 'var(--space-3)',
                 borderRadius: 'var(--radius-m)',
                 background: 'var(--accent-soft)',
                 border: '1px solid var(--accent)',
@@ -287,10 +287,8 @@ export function BackupSection(): JSX.Element {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
                 <Icon name="alert" size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                <span style={{ fontSize: 'var(--fs-s)', fontWeight: 600 }}>
-                  {daysSinceBackup !== null
-                    ? `Son yedek ${daysSinceBackup} gün önce — verilerini korumak için yedekle.`
-                    : 'Soruların yalnızca bu cihazda saklanıyor — ilk yedeğini al.'}
+                <span style={{ fontSize: 'var(--fs-s)', fontWeight: 700 }}>
+                  {daysSinceBackup !== null ? `${daysSinceBackup} gün geçti` : 'Yedek önerilir'}
                 </span>
               </div>
               <Button
@@ -309,111 +307,97 @@ export function BackupSection(): JSX.Element {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
               gap: 'var(--space-2)',
               padding: 'var(--space-3)',
               borderRadius: 'var(--radius-m)',
-              background: 'var(--surface-2)',
+              background: 'var(--section-soft, var(--surface-2))',
             }}
           >
-            <div>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Sorular</div>
-              <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
-                {stats.questions}
+            {[
+              ['Soru', stats.questions],
+              ['Deneme', stats.denemeler],
+              ['Mini', stats.miniExams],
+              ['Kitap', stats.books],
+              ['Medya', stats.blobs],
+            ].map(([lbl, val]) => (
+              <div key={String(lbl)}>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)', fontWeight: 600 }}>
+                  {lbl}
+                </div>
+                <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 800 }}>
+                  {val}
+                </div>
               </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Denemeler</div>
-              <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
-                {stats.denemeler}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Mini Deneme</div>
-              <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
-                {stats.miniExams}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Kitaplar</div>
-              <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
-                {stats.books}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Medya</div>
-              <div className="tabular" style={{ fontSize: 'var(--fs-l)', fontWeight: 700 }}>
-                {stats.blobs}
-              </div>
-            </div>
+            ))}
           </div>
 
           {/* Export Scope */}
           <div className="qm-field">
-            <span className="qm-field-label">Dışa Aktarım Kapsamı</span>
+            <span className="qm-set-row-label">
+              <span className="qm-field-label">Kapsam</span>
+              <InfoTip text={PRESET_INFO[preset]} size={14} />
+            </span>
             <SegmentedControl<ExportPreset>
               ariaLabel="Yedek kapsamı"
               fullWidth
               value={preset}
               options={[
-                { value: 'full', label: 'Tam Yedek' },
-                { value: 'questions_only', label: 'Sadece Sorular' },
+                { value: 'full', label: 'Tam' },
+                { value: 'questions_only', label: 'Sorular' },
                 { value: 'compact', label: 'Kompakt' },
               ]}
               onChange={setPreset}
             />
-            <span className="qm-field-hint">
-              {preset === 'full' &&
-                'Tüm sorular, denemeler, mini denemeler, FSRS tekrar geçmişi, sesli notlar, kitap PDF’leri ve tarama sayfaları.'}
-              {preset === 'questions_only' &&
-                'Yalnızca soru kartları, denemeler, soru/çözüm görselleri ve sesli çözüm notları (en küçük boyut).'}
-              {preset === 'compact' &&
-                'Tüm kayıtlar, mini denemeler, tekrar geçmişi ve sesli notlar dahil; büyük kitap PDF’leri ve ham taramalar hariç.'}
-            </span>
           </div>
 
           {/* API Key Inclusion Opt-In */}
-          <Switch
-            label="API anahtarlarını yedeğe dahil et"
-            description="Varsayılan olarak kapalıdır; yapay zeka anahtarları yedek dosyasına yazılmaz."
-            checked={includeApiKeys}
-            onChange={(checked) =>
-              void updateSettings({
-                ai: { ...settings.ai, includeKeysInBackup: checked },
-              })
-            }
-          />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <Switch
+                label="API Anahtarları"
+                checked={includeApiKeys}
+                onChange={(checked) =>
+                  void updateSettings({
+                    ai: { ...settings.ai, includeKeysInBackup: checked },
+                  })
+                }
+              />
+            </div>
+            <InfoTip
+              text="Varsayılan kapalıdır. Açıkken AI anahtarları şifresiz olarak yedeğe eklenir; dosyayı paylaşmayın."
+              size={14}
+            />
+          </div>
 
           {includeApiKeys && (
             <div
               role="alert"
               style={{
                 display: 'flex',
+                alignItems: 'center',
                 gap: 'var(--space-2)',
-                padding: 'var(--space-3)',
+                padding: 'var(--space-2) var(--space-3)',
                 borderRadius: 'var(--radius-s)',
                 background: 'var(--danger-soft)',
                 border: '1px solid var(--danger)',
                 fontSize: 'var(--fs-xs)',
-                color: 'var(--text)',
+                fontWeight: 700,
+                color: 'var(--danger)',
               }}
             >
-              <Icon name="shield" size={18} style={{ color: 'var(--danger)', flexShrink: 0 }} />
-              <div>
-                <strong>Güvenlik Uyarısı:</strong> AI API anahtarlarınız bu yedeğin içine şifresiz
-                olarak eklenecektir. Oluşturduğunuz <code>.qmark</code> dosyasını başkalarıyla
-                paylaşmayın.
-              </div>
+              <Icon name="shield" size={16} style={{ flexShrink: 0 }} />
+              <span>Anahtarlar dahil — dosyayı paylaşma</span>
             </div>
           )}
 
           {/* Reminder Interval */}
-          <div style={{ maxWidth: 260 }}>
+          <div style={{ maxWidth: 200 }}>
             <TextField
               type="number"
               min={1}
               max={90}
-              label="Yedekleme Hatırlatma Aralığı (gün)"
+              label="Hatırlatma (gün)"
               value={String(settings.backupReminderDays)}
               onChange={(e) => {
                 const days = Math.max(1, Math.min(90, Number(e.target.value) || 7));
@@ -442,7 +426,7 @@ export function BackupSection(): JSX.Element {
                 background: 'var(--danger-soft)',
                 color: 'var(--danger)',
                 fontSize: 'var(--fs-s)',
-                fontWeight: 500,
+                fontWeight: 600,
               }}
             >
               {importError}
@@ -457,7 +441,7 @@ export function BackupSection(): JSX.Element {
               loading={busy}
               onClick={() => void handleExport('save')}
             >
-              Yedeği Kaydet (.qmark)
+              Kaydet
             </Button>
             <Button
               variant="secondary"
@@ -465,7 +449,7 @@ export function BackupSection(): JSX.Element {
               disabled={busy}
               onClick={() => void handleExport('share')}
             >
-              Paylaş / Gönder
+              Paylaş
             </Button>
             <Button
               variant="secondary"
@@ -473,75 +457,8 @@ export function BackupSection(): JSX.Element {
               disabled={busy}
               onClick={() => void handlePickImport()}
             >
-              İçe Aktar (.qmark)
+              İçe Aktar
             </Button>
-          </div>
-
-          {/* Android <-> Desktop Sync Guide */}
-          <div
-            style={{
-              borderTop: '1px solid var(--border)',
-              paddingTop: 'var(--space-3)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setSyncGuideOpen((v) => !v)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-                background: 'transparent',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                color: 'var(--text)',
-                fontSize: 'var(--fs-s)',
-                fontWeight: 600,
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <Icon name="refresh" size={16} />
-                Android ⇄ Masaüstü Çift Yönlü Senkronizasyon Rehberi
-              </span>
-              <Icon
-                name={syncGuideOpen ? 'chevron-down' : 'chevron-right'}
-                size={16}
-                style={{ color: 'var(--text-3)' }}
-              />
-            </button>
-
-            {syncGuideOpen && (
-              <ol
-                style={{
-                  margin: 'var(--space-3) 0 0',
-                  paddingLeft: 'var(--space-5)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--space-2)',
-                  fontSize: 'var(--fs-s)',
-                  color: 'var(--text-2)',
-                }}
-              >
-                <li>
-                  <strong>1. Dışa Aktar:</strong> Telefonunda <em>Paylaş / Gönder</em> ile{' '}
-                  <code>.qmark</code> dosyasını Quick Share, Telegram Kayıtlı Mesajlar, Google
-                  Drive veya USB üzerinden bilgisayarına aktar.
-                </li>
-                <li>
-                  <strong>2. Birleştir:</strong> Masaüstü uygulamasında{' '}
-                  <em>İçe Aktar (.qmark)</em> butonuna tıkla (veya dosyayı doğrudan bu kartın
-                  üzerine sürükleyip bırak) ve <strong>Birleştir (Önerilen)</strong> seçeneğini
-                  onayla.
-                </li>
-                <li>
-                  <strong>3. Geri Aktar:</strong> Bilgisayarda PDF deneme kırpıp veya kitap
-                  hazırladıktan sonra aynı işlemi ters yönde yap. Birleştirme kuralı en son
-                  güncellenen kaydı korur, aynı görselleri tekilleştirir ve kopya oluşturmaz.
-                </li>
-              </ol>
-            )}
           </div>
         </div>
       </Card>
@@ -555,7 +472,7 @@ export function BackupSection(): JSX.Element {
             setReplaceConfirm('');
           }
         }}
-        title="Yedek Önizleme & İçe Aktarma"
+        title="Yedek Önizleme"
         dismissible={!busy}
         footer={
           <>
@@ -576,19 +493,18 @@ export function BackupSection(): JSX.Element {
               disabled={!canConfirmImport}
               onClick={() => void handleConfirmImport()}
             >
-              {importMode === 'replace' ? 'Tümünü Değiştir' : 'Birleştir ve Yükle'}
+              {importMode === 'replace' ? 'Değiştir' : 'Birleştir'}
             </Button>
           </>
         }
       >
         {parsed && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-            {/* Source Device Metadata */}
             <div
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '6px',
+                gap: 6,
                 padding: 'var(--space-3)',
                 borderRadius: 'var(--radius-m)',
                 background: 'var(--surface-2)',
@@ -600,12 +516,11 @@ export function BackupSection(): JSX.Element {
                 <Badge tone="info">{platformLabel(parsed.preview.platform)}</Badge>
               </div>
               <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Tarih: {formatTrDate(Date.parse(parsed.preview.createdAt), 'long')} · Boyut:{' '}
+                {formatTrDate(Date.parse(parsed.preview.createdAt), 'short')} ·{' '}
                 {formatBytes(parsed.preview.totalArchiveBytes)} · v{parsed.preview.appVersion}
               </div>
             </div>
 
-            {/* Archive Counts */}
             <div
               style={{
                 display: 'grid',
@@ -616,7 +531,7 @@ export function BackupSection(): JSX.Element {
               {[
                 ['Soru', parsed.preview.counts.questions],
                 ['Deneme', parsed.preview.counts.denemeler],
-                ['Mini Deneme', parsed.preview.counts.miniExams ?? 0],
+                ['Mini', parsed.preview.counts.miniExams ?? 0],
                 ['Tekrar', parsed.preview.counts.reviewLogs],
                 ['Kitap', parsed.preview.counts.books],
                 ['Medya', parsed.preview.counts.blobs],
@@ -637,56 +552,45 @@ export function BackupSection(): JSX.Element {
               ))}
             </div>
 
-            {/* Merge Estimate */}
-            <div
-              style={{
-                fontSize: 'var(--fs-xs)',
-                color: 'var(--text-2)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 'var(--space-2)',
-              }}
-            >
-              <Badge tone="success">+{parsed.preview.mergeEstimate.questionsAdded} yeni soru</Badge>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+              <Badge tone="success">+{parsed.preview.mergeEstimate.questionsAdded} yeni</Badge>
               <Badge tone="primary">
-                {parsed.preview.mergeEstimate.questionsUpdated} güncellenecek
+                {parsed.preview.mergeEstimate.questionsUpdated} güncel
               </Badge>
               {parsed.preview.mergeEstimate.questionsKeptLocal > 0 && (
                 <Badge tone="neutral">
-                  {parsed.preview.mergeEstimate.questionsKeptLocal} yerel daha güncel
-                </Badge>
-              )}
-              {parsed.preview.mergeEstimate.blobsDeduped > 0 && (
-                <Badge tone="neutral">
-                  {parsed.preview.mergeEstimate.blobsDeduped} medya tekilleştirildi
+                  {parsed.preview.mergeEstimate.questionsKeptLocal} yerel
                 </Badge>
               )}
             </div>
 
-            {/* Import Mode Selector */}
             <div className="qm-field">
-              <span className="qm-field-label">İçe Aktarma Yöntemi</span>
+              <span className="qm-set-row-label">
+                <span className="qm-field-label">Yöntem</span>
+                <InfoTip
+                  text={
+                    importMode === 'merge'
+                      ? 'İki cihazdaki verileri birleştirir. En son güncellenen kayıt kazanır.'
+                      : 'Tüm mevcut veriler silinir ve bu yedek yüklenir. Önce güvenlik yedeği indirilir.'
+                  }
+                  size={14}
+                />
+              </span>
               <SegmentedControl<'merge' | 'replace'>
                 ariaLabel="İçe aktarma yöntemi"
                 fullWidth
                 value={importMode}
                 options={[
-                  { value: 'merge', label: 'Birleştir (Önerilen)' },
-                  { value: 'replace', label: 'Değiştir (Tümünü Sil)' },
+                  { value: 'merge', label: 'Birleştir' },
+                  { value: 'replace', label: 'Değiştir' },
                 ]}
                 onChange={(m) => {
                   setImportMode(m);
                   setReplaceConfirm('');
                 }}
               />
-              <span className="qm-field-hint">
-                {importMode === 'merge'
-                  ? 'İki cihazdaki verileri birleştirir. En son güncellenen kayıt kazanır, görseller SHA-256 ile tekilleştirilir.'
-                  : 'Bu cihazdaki tüm veriler silinir ve yalnızca bu yedek yüklenir. Öncesinde otomatik güvenlik yedeği indirilir.'}
-              </span>
             </div>
 
-            {/* Replace confirmation gate */}
             {importMode === 'replace' && (
               <div
                 style={{
@@ -699,11 +603,8 @@ export function BackupSection(): JSX.Element {
                   border: '1px solid var(--danger)',
                 }}
               >
-                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--danger)' }}>
-                  Bu işlem mevcut verilerin tamamını siler. Devam etmek için aşağıya SİL yazın.
-                </div>
                 <TextField
-                  label='Onay için "SİL" yazın'
+                  label='Onay: "SİL" yaz'
                   placeholder="SİL"
                   value={replaceConfirm}
                   onChange={(e) => setReplaceConfirm(e.target.value)}

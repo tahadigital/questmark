@@ -155,7 +155,8 @@ test.describe('Flow 3 & 4: Tekrar Stüdyosu (Swipe + Socratic AI + Undo + Scratc
     const errors = attachErrorGuard(page);
     await completeOnboardingWithSeed(page);
 
-    // Seed has 4 backdated 'tam' cards eligible for Kör Nokta Kontrolü
+    // Open Desteler sheet -> Seed has 4 backdated 'tam' cards eligible for Kör Nokta Kontrolü
+    await page.getByTestId('open-decks-tile').click();
     const bsPreset = page.getByTestId('preset-blindspot');
     await expect(bsPreset).toBeVisible();
     await expect(bsPreset).toBeEnabled();

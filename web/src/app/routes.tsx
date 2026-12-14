@@ -1,23 +1,101 @@
+import { useEffect } from 'react';
 import type { CommunityCategory } from '../core/communityConfig';
 import type { GameMode, MiniExamType } from '../core/types';
+import {
+  AccountScreen,
+  ActivityScreen,
+  PersonalizeScreen,
+  SettingsHome,
+  SettingsSection,
+  type SettingsSectionId,
+} from '../features/account';
 import { BookStudioScreen } from '../features/books';
 import { CaptureScreen } from '../features/capture';
 import { CommunityScreen } from '../features/community/CommunityScreen';
 import { CurriculumTrackerScreen } from '../features/curriculum';
+import { HubScreen } from '../features/hub';
 import { PlannerScreen, type PlannerTab } from '../features/planner';
 import { PlayArcadeScreen } from '../features/play/PlayArcadeScreen';
 import { ReviewSession, ReviewSetupScreen } from '../features/review';
 import { MiniExamScreen } from '../features/review/MiniExamScreen';
 import { ScannerScreen } from '../features/scanner';
-import { SettingsScreen } from '../features/settings';
 import { YksToolsScreen, type YksToolsTab } from '../features/tools/YksToolsScreen';
 import { DenemeDetail, QuestionDetail, VaultScreen } from '../features/vault';
 import { CurriculumMapView } from '../features/vault/CurriculumMapView';
 import { GoldenRulesView } from '../features/vault/GoldenRulesView';
-import { matchRoute, type RouteState } from './router';
+import { matchRoute, navigate, type RouteState } from './router';
 
-export function isFullscreenRoute(path: string): boolean {
-  return path === '/review/session';
+export type SectionId =
+  | 'review'
+  | 'vault'
+  | 'add'
+  | 'tools'
+  | 'account'
+  | 'personalize'
+  | 'settings';
+
+export function isFocusRoute(path: string): boolean {
+  if (
+    path === '/review/session' ||
+    path === '/review/exam' ||
+    path === '/capture' ||
+    path === '/scan' ||
+    path === '/scanner' ||
+    path === '/books/new'
+  ) {
+    return true;
+  }
+  return Boolean(matchRoute('/scan/:docId', path) ?? matchRoute('/scanner/:docId', path));
+}
+
+export const isFullscreenRoute = isFocusRoute;
+
+export function getSectionForPath(path: string): SectionId {
+  if (path === '/account/personalize') return 'personalize';
+  if (
+    path === '/account/settings' ||
+    path.startsWith('/account/settings/') ||
+    path === '/settings'
+  ) {
+    return 'settings';
+  }
+  if (path === '/account' || path.startsWith('/account/')) return 'account';
+  if (
+    path === '/capture' ||
+    path === '/scan' ||
+    path.startsWith('/scan/') ||
+    path === '/scanner' ||
+    path.startsWith('/scanner/')
+  ) {
+    return 'add';
+  }
+  if (
+    path === '/hub' ||
+    path === '/curriculum' ||
+    path === '/planner' ||
+    path === '/play' ||
+    path === '/tools' ||
+    path === '/community' ||
+    path === '/books' ||
+    path.startsWith('/books/')
+  ) {
+    return 'tools';
+  }
+  if (path === '/vault' || path.startsWith('/vault/')) return 'vault';
+  return 'review';
+}
+
+function parseSettingsSection(raw: string): SettingsSectionId | null {
+  if (
+    raw === 'general' ||
+    raw === 'study' ||
+    raw === 'ai' ||
+    raw === 'backup' ||
+    raw === 'about'
+  ) {
+    return raw;
+  }
+  return null;
 }
 
 function parseMiniExamType(raw: string | null): MiniExamType | undefined {
@@ -46,8 +124,8 @@ function parseToolsTab(raw: string | null): YksToolsTab | undefined {
   return undefined;
 }
 
-function parseCommunityCategory(raw: string | null): CommunityCategory | undefined {
-  if (raw === 'blog' || raw === 'soru' || raw === 'pdf' || raw === 'strateji') {
+function parseCommunityCategory(raw: string | null): CommunityCategory | 'all' | undefined {
+  if (raw === 'all' || raw === 'blog' || raw === 'soru' || raw === 'pdf' || raw === 'strateji') {
     return raw;
   }
   return undefined;
@@ -67,6 +145,13 @@ function parsePlannerTab(raw: string | null): PlannerTab | undefined {
     return raw;
   }
   return undefined;
+}
+
+function SettingsRedirect() {
+  useEffect(() => {
+    navigate('#/account/settings', { replace: true });
+  }, []);
+  return <SettingsHome />;
 }
 
 export function RouteView({ route }: { route: RouteState }) {
@@ -98,14 +183,38 @@ export function RouteView({ route }: { route: RouteState }) {
     return <CaptureScreen scanDocId={scanDocId} page={Number.isFinite(page) ? page : undefined} />;
   }
   if (path === '/scan' || path === '/scanner') {
-    const mode = query.get('mode') === 'pdf' || (path === '/scanner' && query.get('mode') !== 'scan')
-      ? 'pdf'
-      : 'scan';
+    const mode =
+      query.get('mode') === 'pdf' || (path === '/scanner' && query.get('mode') !== 'scan')
+        ? 'pdf'
+        : 'scan';
     return <ScannerScreen initialMode={mode} />;
   }
   const scanParams = matchRoute('/scan/:docId', path) ?? matchRoute('/scanner/:docId', path);
   if (scanParams) {
     return <ScannerScreen docId={scanParams.docId} />;
+  }
+  if (path === '/hub') {
+    return <HubScreen />;
+  }
+  if (path === '/account') {
+    return <AccountScreen />;
+  }
+  if (path === '/account/activity') {
+    return <ActivityScreen />;
+  }
+  if (path === '/account/personalize') {
+    return <PersonalizeScreen />;
+  }
+  if (path === '/account/settings') {
+    return <SettingsHome />;
+  }
+  const settingsSecParams = matchRoute('/account/settings/:section', path);
+  if (settingsSecParams) {
+    const parsed = parseSettingsSection(settingsSecParams.section);
+    return parsed ? <SettingsSection section={parsed} /> : <SettingsHome />;
+  }
+  if (path === '/settings') {
+    return <SettingsRedirect />;
   }
   if (path === '/curriculum') {
     return (
@@ -125,7 +234,13 @@ export function RouteView({ route }: { route: RouteState }) {
   }
   if (path === '/vault') {
     const view = query.get('view') === 'list' ? 'list' : 'grid';
-    return <VaultScreen initialTab="questions" encodedFilter={query.get('f') ?? undefined} initialView={view} />;
+    return (
+      <VaultScreen
+        initialTab="questions"
+        encodedFilter={query.get('f') ?? undefined}
+        initialView={view}
+      />
+    );
   }
   if (path === '/vault/analytics') {
     return <VaultScreen initialTab="analytics" />;
@@ -152,7 +267,9 @@ export function RouteView({ route }: { route: RouteState }) {
   }
   if (path === '/books/new') {
     const ids = query.get('ids')?.split(',').filter(Boolean);
-    return <BookStudioScreen isNew encodedFilter={query.get('f') ?? undefined} preselectedIds={ids} />;
+    return (
+      <BookStudioScreen isNew encodedFilter={query.get('f') ?? undefined} preselectedIds={ids} />
+    );
   }
   const bookParams = matchRoute('/books/:id', path);
   if (bookParams) {
@@ -166,9 +283,6 @@ export function RouteView({ route }: { route: RouteState }) {
   }
   if (path === '/community') {
     return <CommunityScreen initialCategory={parseCommunityCategory(query.get('category'))} />;
-  }
-  if (path === '/settings') {
-    return <SettingsScreen />;
   }
 
   return <ReviewSetupScreen />;

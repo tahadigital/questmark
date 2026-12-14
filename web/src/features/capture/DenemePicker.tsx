@@ -17,10 +17,6 @@ export interface DenemePickerProps {
   compact?: boolean;
 }
 
-/**
- * Find an existing deneme matching a proposed name via Turkish-insensitive normalization
- * (e.g. "ozdebir tyt tg 4" === "Özdebir TYT TG-4" or shared publisher + same number tokens).
- */
 export function findDuplicateDeneme(
   candidateName: string,
   candidateExam: Exam,
@@ -34,7 +30,6 @@ export function findDuplicateDeneme(
     if (existingClean === clean) return d;
   }
 
-  // Fuzzy dedupe: same exam + first word (publisher) + identical numeric tokens ("ozdebir 4" vs "Özdebir TYT TG-4")
   const tokens = clean.split(' ').filter(Boolean);
   const nums = tokens.filter((t) => /^\d+$/.test(t));
   if (tokens.length >= 2 && nums.length > 0) {
@@ -77,7 +72,6 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState('');
 
-  // Inline create form state (§14-A10 smart naming: Publisher + Exam + Code)
   const [publisher, setPublisher] = useState('');
   const [newExam, setNewExam] = useState<Exam>(exam);
   const [code, setCode] = useState('');
@@ -118,7 +112,6 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
             norm(d.exam).includes(q),
         )
       : denemeler;
-    // Prioritize same exam first, then most recent
     return [...list].sort((a, b) => {
       const aMatch = a.exam === exam ? 0 : 1;
       const bMatch = b.exam === exam ? 0 : 1;
@@ -141,7 +134,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
   const handleCreate = async () => {
     const finalName = composedName.trim();
     if (!finalName) {
-      toast('Deneme adı veya yayınevi girin.', 'error');
+      toast('Deneme adı girin', 'error');
       return;
     }
     setSaving(true);
@@ -161,7 +154,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
       onSelect(created, 1);
     } catch (err) {
       console.error('[DenemePicker] create failed:', err);
-      toast('Deneme oluşturulamadı.', 'error');
+      toast('Deneme oluşturulamadı', 'error');
     } finally {
       setSaving(false);
     }
@@ -184,7 +177,6 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
         </button>
       </div>
 
-      {/* Selected or quick-pick recent denemeler */}
       {!creating && (
         <>
           {denemeler.length > 4 && !compact && (
@@ -195,7 +187,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
                 className="qm-input qm-deneme-search-input"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Kayıtlı denemelerde ara..."
+                placeholder="Deneme ara…"
                 aria-label="Kayıtlı denemelerde ara"
               />
             </div>
@@ -203,7 +195,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
 
           <div className="qm-chip-group qm-deneme-chips">
             <Chip selected={denemeId === null} onClick={() => handlePickExisting(null)}>
-              Denemesiz
+              Yok
             </Chip>
             {filteredDenemeler.slice(0, search ? 12 : 6).map((d) => (
               <Chip
@@ -213,7 +205,6 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
                 onClick={() => handlePickExisting(d)}
               >
                 <span>{d.name}</span>
-                <span className="qm-deneme-chip-date">{formatTrDate(d.date)}</span>
               </Chip>
             ))}
           </div>
@@ -228,9 +219,8 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
         </>
       )}
 
-      {/* Smart inline deneme creator (§14-A10) */}
       {creating && (
-        <div className="qm-deneme-create-box">
+        <div className="qm-deneme-create-box qm-fade-in">
           <PublisherCombo
             label="Yayınevi"
             value={publisher}
@@ -240,7 +230,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
                 setCustomName('');
               }
             }}
-            placeholder="Özdebir, 3D, Bilgi Sarmal..."
+            placeholder="Özdebir, 3D…"
           />
 
           <div className="qm-deneme-row-2">
@@ -262,7 +252,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
                 setCode(e.target.value);
                 setNameEdited(false);
               }}
-              placeholder="örn. TG-4, Deneme 5"
+              placeholder="TG-4"
             />
           </div>
 
@@ -274,7 +264,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
                 setCustomName(e.target.value);
                 setNameEdited(true);
               }}
-              placeholder="örn. Özdebir TYT TG-4"
+              placeholder="Özdebir TYT TG-4"
             />
             <TextField
               label="Tarih"
@@ -289,8 +279,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
               <div className="qm-deneme-dup-text">
                 <Icon name="alert" size={16} />
                 <span>
-                  Benzer deneme zaten kayıtlı: <strong>{duplicate.name}</strong> (
-                  {formatTrDate(duplicate.date)})
+                  Mevcut: <strong>{duplicate.name}</strong>
                 </span>
               </div>
               <Button
@@ -298,7 +287,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
                 variant="secondary"
                 onClick={() => handlePickExisting(duplicate)}
               >
-                Mevcut denemeyi seç
+                Seç
               </Button>
             </div>
           )}
@@ -315,7 +304,7 @@ export function DenemePicker({ exam, denemeId, onSelect, compact = false }: Dene
               disabled={!composedName.trim()}
               onClick={handleCreate}
             >
-              Denemeyi Oluştur ve Seç
+              Oluştur
             </Button>
           </div>
         </div>

@@ -624,18 +624,18 @@
   border-radius: var(--radius-l);
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--primary-soft) 55%, var(--surface)) 0%,
-    var(--surface) 100%
+    color-mix(in srgb, var(--section-soft, var(--primary-soft)) 75%, var(--section-surface, var(--surface))) 0%,
+    var(--section-surface, var(--surface)) 100%
   );
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--section-accent, var(--primary)) 22%, var(--border));
   box-shadow: var(--shadow-1);
 }
 
 [data-theme="dark"] .qm-badges-hero {
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--primary-soft) 45%, var(--surface)) 0%,
-    var(--surface-2) 100%
+    color-mix(in srgb, var(--section-soft, var(--primary-soft)) 55%, var(--section-surface, var(--surface))) 0%,
+    var(--section-surface, var(--surface-2)) 100%
   );
 }
 
@@ -734,6 +734,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .qm-badges-shield-text strong {
@@ -776,6 +777,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.qm-badges-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .qm-badges-grid {
@@ -970,9 +977,27 @@
    ========================================================================= */
 .qm-streak-modal-card.is-reduced-motion,
 .qm-streak-modal-card.is-reduced-motion *,
-.qm-streak-modal-backdrop.is-reduced-motion {
+.qm-streak-modal-backdrop.is-reduced-motion,
+[data-motion="off"] .qm-streak-crest.is-animated .qm-streak-crest-svg,
+[data-motion="off"] .qm-streak-modal-backdrop,
+[data-motion="off"] .qm-streak-modal-card,
+[data-motion="off"] .qm-streak-crest-enter,
+[data-motion="off"] .qm-streak-crest-charging,
+[data-motion="off"] .qm-streak-crest-evolved,
+[data-motion="off"] .qm-streak-energy-ring,
+[data-motion="off"] .qm-streak-starburst,
+[data-motion="off"] .qm-streak-shockwave,
+[data-motion="off"] .qm-confetti-piece,
+[data-motion="off"] .qm-streak-modal-title.is-metallic {
   animation: none !important;
   transition: none !important;
+}
+
+[data-motion="off"] .qm-streak-starburst,
+[data-motion="off"] .qm-confetti-layer,
+[data-motion="off"] .qm-streak-energy-ring,
+[data-motion="off"] .qm-streak-shockwave {
+  display: none !important;
 }
 
 .qm-streak-modal-card.is-reduced-motion .qm-streak-modal-title.is-metallic {

@@ -8,7 +8,7 @@ import {
 } from '../../core/taxonomy/labels';
 import { formatTrDate } from '../../core/time';
 import type { ErrorType, Question } from '../../core/types';
-import { Badge, Button, Chip, Icon, Sheet, TextField } from '../../ui';
+import { Badge, Button, Chip, Icon, InfoTip, Sheet, TextField } from '../../ui';
 import { explainStep, getHintPack } from '../service';
 import {
   canRevealFinalAnswer,
@@ -459,13 +459,14 @@ export function SocraticPanel({
                 }}
                 data-testid="socratic-reflect"
               >
-                <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <h3 style={{ margin: 0, fontSize: 'var(--fs-m)', fontWeight: 700 }}>
                     Neden takıldım?
                   </h3>
-                  <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                    Hata tipini işaretle — analiz ekranında zayıf noktalarını otomatik çıkaralım.
-                  </p>
+                  <InfoTip
+                    text="Hata tipini işaretle — analiz ekranında zayıf noktalarını otomatik çıkaralım."
+                    size={14}
+                  />
                 </div>
 
                 <div className="qm-soc-error-grid">

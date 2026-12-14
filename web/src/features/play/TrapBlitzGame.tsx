@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScores } from '../../core/db/repos';
 import { subjectById } from '../../core/taxonomy/subjects';
-import { Badge, Button, Card, Icon, ProgressBar, SegmentedControl } from '../../ui';
+import { Badge, Button, Card, FocusExit, Icon, InfoTip, ProgressBar, SegmentedControl } from '../../ui';
 import { TRAP_STATEMENTS, type TrapStatement } from './knowledgeBank';
 import {
   buildTrapBlitzQueue,
@@ -209,33 +209,28 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
   if (finished) {
     const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
     return (
-      <div className="qm-play-stage" data-testid="trap-blitz-summary">
+      <div className="qm-play-stage qm-pop-in" data-testid="trap-blitz-summary">
         <div className="qm-play-topbar">
-          <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-            Oyunlar
-          </Button>
+          <FocusExit onExit={onBack} label="Oyunlara dön" />
           <Badge tone="warning">
             <Icon name="zap" size={13} />
-            <span>60sn Tuzak Sprinti Bitti</span>
+            <span>Sprint Bitti</span>
           </Badge>
         </div>
 
         <Card glass className="qm-play-summary-card">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-amber">
+            <div className="qm-play-summary-icon qm-tone-amber qm-play-trophy-pop">
               <Icon name="flame" size={26} />
             </div>
             <div>
               <h2 className="qm-play-summary-title">
-                {answeredCount > 0 ? `${correctCount} / ${answeredCount} İsabet!` : 'Sprint Tamamlandı'}
+                {answeredCount > 0 ? `${correctCount} / ${answeredCount}` : 'Tamamlandı'}
               </h2>
-              <p className="qm-play-summary-sub">
-                {FILTER_LABELS[examFilter]} filtresiyle skorun kaydedildi.
-              </p>
             </div>
           </div>
 
-          <div className="qm-play-kpi-grid">
+          <div className="qm-play-kpi-grid qm-stagger">
             <div className="qm-play-kpi">
               <span className="qm-play-kpi-label">Puan</span>
               <strong className="qm-play-kpi-val tabular">{score}</strong>
@@ -245,21 +240,21 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
               <strong className="qm-play-kpi-val tabular">%{accuracy}</strong>
             </div>
             <div className="qm-play-kpi">
-              <span className="qm-play-kpi-label">En İyi Seri</span>
+              <span className="qm-play-kpi-label">Seri</span>
               <strong className="qm-play-kpi-val tabular qm-accent-ink">{bestStreak}</strong>
             </div>
             <div className="qm-play-kpi">
-              <span className="qm-play-kpi-label">Yanıtlanan</span>
+              <span className="qm-play-kpi-label">Yanıt</span>
               <strong className="qm-play-kpi-val tabular">{answeredCount}</strong>
             </div>
           </div>
 
           <div className="qm-play-summary-actions">
             <Button variant="primary" icon="refresh" onClick={() => startRound(examFilter)}>
-              Tekrar 60sn Oyna
+              Tekrar Oyna
             </Button>
             <Button variant="glass" icon="gamepad" onClick={onBack}>
-              Oyunlara Dön
+              Oyunlar
             </Button>
           </div>
         </Card>
@@ -267,17 +262,17 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
         {missed.length > 0 && (
           <Card className="qm-play-review-list">
             <h3 className="qm-play-section-heading">
-              Kaçırdığın Tuzaklar ({missed.length})
+              Kaçanlar ({missed.length})
             </h3>
             <div className="qm-play-missed-items">
               {missed.map((item) => (
                 <div key={item.id} className="qm-play-missed-item">
                   <div className="qm-play-missed-meta">
                     <Badge tone={item.isTrue ? 'success' : 'danger'}>
-                      {item.isTrue ? 'Doğru Bilgi' : 'ÖSYM Tuzağı'}
+                      {item.isTrue ? 'Doğru' : 'Tuzak'}
                     </Badge>
                     <Badge tone="neutral">
-                      {item.exam} · {item.subject} · {item.trapTag}
+                      {item.exam} · {item.subject}
                     </Badge>
                   </div>
                   <p className="qm-play-missed-stmt">{item.statement}</p>
@@ -296,12 +291,10 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
   const urgentClass = timeLeft <= 10 ? 'is-danger' : timeLeft <= 20 ? 'is-warn' : '';
 
   return (
-    <div className="qm-play-stage" data-testid="trap-blitz-screen">
+    <div className="qm-play-stage qm-play-enter" data-testid="trap-blitz-screen">
       {/* Top Bar */}
       <div className="qm-play-topbar">
-        <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-          Oyunlar
-        </Button>
+        <FocusExit onExit={onBack} label="Oyunlardan çık" />
 
         <div className="qm-play-hud-pills">
           <span className={`qm-play-hud-pill tabular ${urgentClass}`} data-testid="trap-timer">
@@ -318,9 +311,12 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
           </span>
         </div>
 
-        <Button variant="glass" size="sm" onClick={persistAndFinish} data-testid="trap-finish-btn">
-          Bitir
-        </Button>
+        <div className="qm-play-topbar-right">
+          <InfoTip text="İfade doğruysa sağa, ÖSYM tuzağıysa sola kaydır veya dokun." />
+          <Button variant="glass" size="sm" onClick={persistAndFinish} data-testid="trap-finish-btn">
+            Bitir
+          </Button>
+        </div>
       </div>
 
       {/* Timer bar + Exam Filter */}
@@ -406,13 +402,7 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
             </div>
 
             <div className="qm-instants-card-body">
-              <span className="qm-instants-prompt-kicker">Bu ifade ÖSYM’ye göre doğru mu?</span>
               <p className="qm-trap-statement">{currentTrap.statement}</p>
-            </div>
-
-            <div className="qm-instants-swipe-hint-row" aria-hidden="true">
-              <span className="qm-hint-left">← Sola Kaydır: Tuzak / Yanlış</span>
-              <span className="qm-hint-right">Sağa Kaydır: Doğru →</span>
             </div>
           </div>
         </div>
@@ -422,26 +412,24 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
       <div className="qm-trap-actions">
         <button
           type="button"
-          className="qm-play-decision-btn qm-trap-big-btn is-left"
+          className="qm-play-decision-btn qm-trap-big-btn is-left qm-press"
           data-testid="trap-btn-false"
           onClick={() => swipe.triggerSwipe('left')}
         >
           <Icon name="x-circle" size={22} />
           <span className="qm-play-decision-copy">
-            <strong>Tuzak / Yanlış</strong>
-            <small>Sola kaydır · ←</small>
+            <strong>Tuzak</strong>
           </span>
         </button>
 
         <button
           type="button"
-          className="qm-play-decision-btn qm-trap-big-btn is-right"
+          className="qm-play-decision-btn qm-trap-big-btn is-right qm-press"
           data-testid="trap-btn-true"
           onClick={() => swipe.triggerSwipe('right')}
         >
           <span className="qm-play-decision-copy">
             <strong>Doğru</strong>
-            <small>Sağa kaydır · →</small>
           </span>
           <Icon name="check-circle" size={22} />
         </button>

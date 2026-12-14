@@ -233,22 +233,24 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-m);
   border: 1.5px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--section-surface, var(--surface));
+  color: var(--section-ink, var(--text));
   text-align: left;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  transition:
+    border-color calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease, ease),
+    background calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease, ease);
 }
 
 .qm-ai-provider-card:hover {
-  background: var(--surface-2);
+  background: var(--section-soft, var(--surface-2));
 }
 
 .qm-ai-provider-card.active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
+  border-color: var(--section-accent, var(--primary));
+  background: var(--section-soft, var(--primary-soft));
 }
 
 .qm-ai-provider-top {

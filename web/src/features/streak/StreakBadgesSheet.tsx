@@ -11,7 +11,7 @@ import {
   STREAK_TIERS,
 } from '../../core/streak';
 import type { StreakBadgeTier } from '../../core/types';
-import { Badge, Button, Icon, ProgressBar, Sheet } from '../../ui';
+import { Badge, Button, Icon, InfoTip, ProgressBar, Sheet } from '../../ui';
 import { computeActivitySummary } from '../review/StreakHeatmap';
 import { dispatchPreviewStreakUpgrade } from './BadgeUpgradeModal';
 import { StreakBadgeCrest } from './StreakBadgeCrest';
@@ -78,14 +78,21 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
 
   const handleGoSettings = () => {
     onClose();
-    navigate('#/settings');
+    navigate('#/account/settings/general');
   };
+
+  const shieldInfo = summary.shieldWouldSaveToday
+    ? 'Bugün tek bir aktivite tamamlarsan kalkanın dünkü boşluğu koruyacak.'
+    : 'Haftada 1 gün kaçırsan bile serin bozulmadan devam eder. Pazartesi otomatik yenilenir.';
+
+  const streakRulesInfo =
+    'Soru Tekrarı, Konu Testi, Mini Deneme, Mini Oyun, en az 5 dk Kronometre veya Program Görevi günlük seriyi artırır.';
 
   return (
     <Sheet open={open} onClose={onClose} title="Seri & Rozetler" snap="full">
       <div className="qm-badges-sheet-body" data-testid="streak-badges-sheet">
         {/* Active Streak Hero Card */}
-        <section className="qm-badges-hero" aria-label="Aktif seri özeti">
+        <section className="qm-badges-hero qm-fade-in" aria-label="Aktif seri özeti">
           <div className="qm-badges-hero-top">
             <StreakBadgeCrest
               tier={activeTier}
@@ -94,20 +101,19 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
             />
             <div className="qm-badges-hero-meta">
               <div className="qm-badges-hero-streak tabular" data-testid="sheet-current-streak">
-                {displayStreak} gün seri
+                {displayStreak} gün
               </div>
               <div className="qm-badges-hero-tier">{activeTier.title}</div>
-              <div className="qm-badges-hero-sub">{activeTier.subtitle}</div>
             </div>
           </div>
 
           <div className="qm-badges-stats-row">
             <div className="qm-badges-stat-pill tabular">
-              <span>En Uzun Seri</span>
+              <span>En Uzun</span>
               <strong>{longestStreak} gün</strong>
             </div>
             <div className="qm-badges-stat-pill tabular">
-              <span>Açılan Rozet</span>
+              <span>Rozetler</span>
               <strong>
                 {unlockedCount} / {MILESTONE_TIERS.length}
               </strong>
@@ -123,17 +129,11 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
             <div className="qm-badges-shield-text">
               <strong>
                 {summary.shieldAvailableThisWeek
-                  ? 'Haftalık Seri Kalkanı: Aktif (1/1)'
-                  : 'Haftalık Seri Kalkanı: Bu hafta kullanıldı'}
+                  ? 'Seri Kalkanı: Aktif'
+                  : 'Seri Kalkanı: Kullanıldı'}
               </strong>
-              <span>
-                {summary.shieldWouldSaveToday
-                  ? 'Bugün tek bir aktivite tamamlarsan kalkanın dünkü boşluğu koruyacak.'
-                  : summary.shieldAvailableThisWeek
-                    ? 'Haftada 1 gün kaçırsan bile serin bozulmadan devam eder.'
-                    : 'Pazartesi günü yeni haftalık kalkanın otomatik yenilenir.'}
-              </span>
             </div>
+            <InfoTip title="Seri Kalkanı" text={shieldInfo} />
           </div>
 
           {/* Next Milestone Countdown */}
@@ -142,9 +142,9 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
               <>
                 <div className="qm-badges-next-head tabular">
                   <span>
-                    Sıradaki: <strong>{nextMilestone.title} ({nextMilestone.milestone} gün)</strong>
+                    <strong>{nextMilestone.title}</strong> ({nextMilestone.milestone} gün)
                   </span>
-                  <strong>{daysToNext} gün kaldı</strong>
+                  <strong>{daysToNext} gün</strong>
                 </div>
                 <ProgressBar
                   value={Math.min(displayStreak, nextMilestone.milestone)}
@@ -154,9 +154,7 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
               </>
             ) : (
               <div className="qm-badges-next-head">
-                <span>
-                  <strong>Elmas Zirve ·</strong> Tüm kilometre taşı rozetlerini açtın!
-                </span>
+                <strong>Elmas Zirve</strong>
                 <Badge tone="success">Tamamlandı</Badge>
               </div>
             )}
@@ -166,14 +164,17 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
         {/* 6 Milestone Badges Grid (10, 30, 50, 100, 150, 200 gün) */}
         <section aria-label="Kilometre taşı rozetleri">
           <h3 className="qm-badges-section-title">
-            <span>Kilometre Taşı Rozetleri</span>
+            <span className="qm-badges-section-label">
+              <span>Rozetler</span>
+              <InfoTip title="Seri Nasıl Artar?" text={streakRulesInfo} />
+            </span>
             <Badge tone="neutral" className="tabular">
               {unlockedCount}/{MILESTONE_TIERS.length}
             </Badge>
           </h3>
         </section>
 
-        <div className="qm-badges-grid" data-testid="streak-milestones-grid">
+        <div className="qm-badges-grid qm-stagger" data-testid="streak-milestones-grid">
           {MILESTONE_TIERS.map((tier) => {
             const unlocked = unlockedSet.has(tier.milestone);
             const progressDays = Math.min(displayStreak, tier.milestone);
@@ -201,17 +202,17 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
                 {unlocked ? (
                   <button
                     type="button"
-                    className="qm-badge-preview-btn"
+                    className="qm-badge-preview-btn qm-press"
                     onClick={() => handlePreviewMilestone(tier)}
                     data-testid={`preview-milestone-${tier.milestone}`}
                   >
                     <Icon name="sparkles" size={13} />
-                    <span>Açıldı · Animasyonu İzle</span>
+                    <span>İzle</span>
                   </button>
                 ) : (
                   <div className="qm-badge-tile-progress">
                     <span className="qm-badge-tile-progress-label tabular">
-                      {progressDays} / {tier.milestone} gün
+                      {progressDays} / {tier.milestone}
                     </span>
                     <ProgressBar
                       value={progressDays}
@@ -225,23 +226,18 @@ export function StreakBadgesSheet({ open, onClose }: StreakBadgesSheetProps): JS
           })}
         </div>
 
-        {/* Short Calm Footer */}
-        <footer className="qm-badges-footer-card">
-          <p>
-            <strong>Seriyi hangi aktiviteler artırır?</strong> Soru Tekrarı, Konu Testi,
-            Mini Deneme, Mini Oyun, ≥5 dk Kronometre/Odak veya Program Görevi.
-          </p>
-          <div className="qm-badges-footer-actions">
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="bell"
-              onClick={handleGoSettings}
-              data-testid="streak-settings-link"
-            >
-              Hatırlatma Bildirimlerini Ayarla
-            </Button>
-          </div>
+        {/* Minimal Footer Action */}
+        <footer className="qm-badges-footer-actions">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="bell"
+            fullWidth
+            onClick={handleGoSettings}
+            data-testid="streak-settings-link"
+          >
+            Hatırlatmalar
+          </Button>
         </footer>
       </div>
     </Sheet>

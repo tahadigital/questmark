@@ -8,12 +8,12 @@ import { platform } from '../../core/platform';
 import { INTENT_LABELS, INTENT_LIST } from '../../core/taxonomy/labels';
 import type { Intent } from '../../core/types';
 import { suggestQuestionBoxes } from '../../cv';
-import { Badge, Button, Card, Icon } from '../../ui';
+import { Badge, Button, Card, Icon, InfoTip } from '../../ui';
 import { advanceStickyMeta, MetaForm, recordRecentSubject, useStickyMeta } from '../capture/MetaForm';
 
 export interface SplitBox {
   id: string;
-  x: number; // pixel coords in pageBlob
+  x: number;
   y: number;
   w: number;
   h: number;
@@ -30,6 +30,7 @@ export interface SplitEditorProps {
 }
 
 type BoxDragMode = 'move' | 'nw' | 'ne' | 'se' | 'sw' | 'draw';
+type SplitSubStep = 'boxes' | 'meta' | 'saved';
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -88,12 +89,15 @@ export function SplitEditor({
   navControls,
 }: SplitEditorProps): JSX.Element {
   const [meta, setMeta] = useStickyMeta();
+  const [subStep, setSubStep] = useState<SplitSubStep>('boxes');
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [dims, setDims] = useState<{ w: number; h: number }>({ w: 1000, h: 1400 });
   const [boxes, setBoxes] = useState<SplitBox[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detecting, setDetecting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const [listOpen, setListOpen] = useState(false);
   const [drawDraft, setDrawDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -109,18 +113,24 @@ export function SplitEditor({
     stageH: number;
   } | null>(null);
 
-  // Load page blob preview & dimensions
   useEffect(() => {
+    setSubStep('boxes');
     const url = URL.createObjectURL(pageBlob);
+    let active = true;
     setImgUrl(url);
     const img = new Image();
     img.onload = () => {
-      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      if (active && img.naturalWidth > 0 && img.naturalHeight > 0) {
         setDims({ w: img.naturalWidth, h: img.naturalHeight });
       }
     };
     img.src = url;
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      active = false;
+      img.onload = null;
+      img.onerror = null;
+      window.setTimeout(() => URL.revokeObjectURL(url), 500);
+    };
   }, [pageBlob]);
 
   const runAutoSegment = useCallback(async () => {
@@ -141,13 +151,12 @@ export function SplitEditor({
       setSelectedId(mapped[0]?.id ?? null);
     } catch (err) {
       console.error('[SplitEditor] suggestQuestionBoxes failed:', err);
-      toast('Otomatik soru bölme başarısız — kutuları elle çizebilirsiniz.', 'info');
+      toast('Kutuları elle çizebilirsin', 'info');
     } finally {
       setDetecting(false);
     }
   }, [pageBlob, meta.intent, meta.questionNo]);
 
-  // Run automatic segmentation whenever pageBlob changes
   useEffect(() => {
     void runAutoSegment();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,7 +211,6 @@ export function SplitEditor({
     };
 
   const startDraw = (e: React.PointerEvent) => {
-    // Only initiate draw on empty stage surface
     if (e.target !== e.currentTarget && !(e.target as HTMLElement).classList.contains('qm-split-img')) {
       return;
     }
@@ -300,11 +308,11 @@ export function SplitEditor({
 
   const handleSaveAll = async () => {
     if (boxes.length === 0) {
-      toast('Önce sayfadan en az bir soru kutusu seçin.', 'error');
+      toast('En az bir soru seçin', 'error');
       return;
     }
     if (!meta.subjectId) {
-      toast('Lütfen bir ders seçin.', 'error');
+      toast('Ders seçin', 'error');
       return;
     }
 
@@ -336,62 +344,110 @@ export function SplitEditor({
       recordRecentSubject(meta.subjectId);
       setMeta(advanceStickyMeta(meta, createdCount));
       platform.haptic('success');
-
-      toast(`${createdCount} soru kartı kasaya eklendi`, 'success', {
-        label: 'Kasada gör',
-        run: () => navigate('#/vault'),
-      });
-      onSaved?.(createdCount);
+      setSavedCount(createdCount);
+      setSubStep('saved');
+      toast(`${createdCount} soru kartı kasaya eklendi`, 'success');
     } catch (err) {
       console.error('[SplitEditor] batch save failed:', err);
-      toast('Sorular kaydedilirken hata oluştu.', 'error');
+      toast('Kaydedilemedi', 'error');
     } finally {
       setSaving(false);
     }
   };
 
+  // Sub-step 3: Celebratory Save Success
+  if (subStep === 'saved') {
+    return (
+      <div className="qm-split-saved qm-step-enter" data-testid="split-editor">
+        <div className="qm-save-celebrate" aria-hidden="true">
+          <span className="qm-spark s1" />
+          <span className="qm-spark s2" />
+          <span className="qm-spark s3" />
+          <span className="qm-spark s4" />
+          <div className="qm-save-check-ring">
+            <Icon name="check" size={38} />
+          </div>
+        </div>
+        <h2 className="qm-scanner-saved-title">Kaydedildi!</h2>
+        <Badge tone="success" className="tabular">
+          {savedCount} soru kartı
+        </Badge>
+        <div className="qm-scanner-saved-actions">
+          <Button
+            variant="primary"
+            size="lg"
+            icon="check"
+            fullWidth
+            onClick={() => {
+              setSubStep('boxes');
+              onSaved?.(savedCount);
+            }}
+          >
+            Tamam
+          </Button>
+          <Button
+            variant="secondary"
+            size="lg"
+            icon="vault"
+            fullWidth
+            onClick={() => navigate('#/vault')}
+          >
+            Kasa
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="qm-split-editor" data-testid="split-editor">
+    <div className="qm-split-editor qm-step-enter" data-testid="split-editor">
       <div className="qm-split-topbar">
         <div className="qm-split-topbar-left">
-          <Button size="sm" variant="ghost" icon="arrow-left" onClick={onBack}>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="arrow-left"
+            onClick={() => (subStep === 'meta' ? setSubStep('boxes') : onBack())}
+          >
             Geri
           </Button>
           {pageLabel && <Badge tone="primary">{pageLabel}</Badge>}
           <Badge tone={boxes.length > 0 ? 'success' : 'neutral'} className="tabular">
-            {boxes.length} soru kutusu
+            {boxes.length} kutu
           </Badge>
         </div>
 
         <div className="qm-split-topbar-right">
           {navControls}
-          <Button
-            size="sm"
-            variant="secondary"
-            icon="sparkles"
-            loading={detecting}
-            onClick={() => void runAutoSegment()}
-          >
-            Otomatik Böl
-          </Button>
-          <Button size="sm" variant="secondary" icon="plus" onClick={addManualBox}>
-            Kutu Ekle
-          </Button>
-          {boxes.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => setBoxes([])}>
-              Temizle
-            </Button>
-          )}
+          <InfoTip
+            title="Bölme"
+            text="Kutuları sürükleyip boyutlandırabilir veya boş alana sürükleyerek yeni soru kutusu çizebilirsin."
+          />
         </div>
       </div>
 
-      <div className="qm-split-grid">
-        {/* Interactive page box editor */}
-        <div className="qm-split-canvas-col">
-          <p className="qm-split-instruction">
-            Kutuları sürükleyip boyutlandırabilir veya boş alana sürükleyerek yeni soru kutusu
-            çizebilirsin.
-          </p>
+      {/* Sub-step 1: Kutular (Page Canvas) */}
+      {subStep === 'boxes' && (
+        <div key="split-boxes" className="qm-split-step qm-step-enter">
+          <div className="qm-split-tools-row">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="sparkles"
+              loading={detecting}
+              onClick={() => void runAutoSegment()}
+            >
+              Oto Böl
+            </Button>
+            <Button size="sm" variant="secondary" icon="plus" onClick={addManualBox}>
+              Ekle
+            </Button>
+            {boxes.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => setBoxes([])}>
+                Temizle
+              </Button>
+            )}
+          </div>
 
           <div className="qm-split-viewport">
             <div
@@ -418,7 +474,7 @@ export function SplitEditor({
                   <div
                     key={box.id}
                     data-testid={`split-box-${index}`}
-                    className={`qm-split-box ${selected ? 'selected' : ''}`}
+                    className={`qm-split-box qm-split-box-pop ${selected ? 'selected' : ''}`}
                     style={{
                       left: `${(box.x / dims.w) * 100}%`,
                       top: `${(box.y / dims.h) * 100}%`,
@@ -427,7 +483,7 @@ export function SplitEditor({
                     }}
                     onPointerDown={startBoxDrag('move', box)}
                   >
-                    <span className="qm-split-box-badge tabular">Soru {box.questionNo}</span>
+                    <span className="qm-split-box-badge tabular">S.{box.questionNo}</span>
                     <button
                       type="button"
                       className="qm-split-box-del"
@@ -465,73 +521,96 @@ export function SplitEditor({
               )}
             </div>
           </div>
-        </div>
 
-        {/* Shared MetaForm + Per-box quick overrides + Batch Save */}
-        <div className="qm-split-meta-col">
-          <Card>
-            <h3 className="qm-split-card-title">Ortak Soru Bilgileri</h3>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={boxes.length === 0}
+            onClick={() => setSubStep('meta')}
+            data-testid="split-next-meta"
+          >
+            Devam ({boxes.length})
+          </Button>
+        </div>
+      )}
+
+      {/* Sub-step 2: Bilgi & Kaydet */}
+      {subStep === 'meta' && (
+        <div key="split-meta" className="qm-split-step qm-step-enter">
+          <Card className="qm-scanner-card">
             <MetaForm value={meta} onChange={setMeta} batch />
           </Card>
 
           {boxes.length > 0 && (
-            <Card>
-              <h3 className="qm-split-card-title">Seçilen Sorular ({boxes.length})</h3>
-              <div className="qm-split-box-list">
-                {boxes.map((box, idx) => (
-                  <div
-                    key={box.id}
-                    className={`qm-split-box-row ${box.id === selectedId ? 'selected' : ''}`}
-                    onClick={() => setSelectedId(box.id)}
-                  >
-                    <span className="qm-split-row-idx tabular">#{idx + 1}</span>
-                    <label className="qm-split-row-qno">
-                      <span>No</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={200}
-                        className="qm-input tabular"
-                        value={box.questionNo}
+            <Card className="qm-scanner-card">
+              <button
+                type="button"
+                className="qm-split-collapse-btn"
+                aria-expanded={listOpen}
+                onClick={() => setListOpen((o) => !o)}
+              >
+                <span>Sorular ({boxes.length})</span>
+                <Icon name="chevron-down" size={16} className={listOpen ? 'qm-rot-180' : ''} />
+              </button>
+
+              {listOpen && (
+                <div className="qm-split-box-list qm-fade-in">
+                  {boxes.map((box, idx) => (
+                    <div
+                      key={box.id}
+                      className={`qm-split-box-row ${box.id === selectedId ? 'selected' : ''}`}
+                      onClick={() => setSelectedId(box.id)}
+                    >
+                      <span className="qm-split-row-idx tabular">#{idx + 1}</span>
+                      <label className="qm-split-row-qno">
+                        <span>No</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={200}
+                          className="qm-input tabular"
+                          value={box.questionNo}
+                          onChange={(e) => {
+                            const val = Math.max(1, parseInt(e.target.value, 10) || 1);
+                            setBoxes((prev) =>
+                              prev.map((b) => (b.id === box.id ? { ...b, questionNo: val } : b)),
+                            );
+                          }}
+                        />
+                      </label>
+                      <select
+                        className="qm-select qm-split-row-intent"
+                        aria-label={`Soru ${box.questionNo} niyet`}
+                        value={box.intent}
                         onChange={(e) => {
-                          const val = Math.max(1, parseInt(e.target.value, 10) || 1);
+                          const intent = e.target.value as Intent;
                           setBoxes((prev) =>
-                            prev.map((b) => (b.id === box.id ? { ...b, questionNo: val } : b)),
+                            prev.map((b) => (b.id === box.id ? { ...b, intent } : b)),
                           );
                         }}
-                      />
-                    </label>
-                    <select
-                      className="qm-select qm-split-row-intent"
-                      aria-label={`Soru ${box.questionNo} kayıt niyeti`}
-                      value={box.intent}
-                      onChange={(e) => {
-                        const intent = e.target.value as Intent;
-                        setBoxes((prev) =>
-                          prev.map((b) => (b.id === box.id ? { ...b, intent } : b)),
-                        );
-                      }}
-                    >
-                      {INTENT_LIST.map((it) => (
-                        <option key={it} value={it}>
-                          {INTENT_LABELS[it]}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="qm-icon-btn"
-                      aria-label={`Soru ${box.questionNo} kaldır`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeBox(box.id);
-                      }}
-                    >
-                      <Icon name="trash" size={16} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+                      >
+                        {INTENT_LIST.map((it) => (
+                          <option key={it} value={it}>
+                            {INTENT_LABELS[it]}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="qm-icon-btn"
+                        aria-label={`Soru ${box.questionNo} sil`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeBox(box.id);
+                        }}
+                      >
+                        <Icon name="trash" size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
 
@@ -545,10 +624,10 @@ export function SplitEditor({
             onClick={() => void handleSaveAll()}
             data-testid="split-save-all"
           >
-            {boxes.length} Soruyu Kart Olarak Kaydet
+            Kaydet ({boxes.length})
           </Button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

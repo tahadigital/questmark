@@ -293,7 +293,7 @@ export function Scratchpad({
             disabled={strokeCount === 0}
             onClick={() => void handleSaveAsSolution()}
           >
-            Çözüm görseli kaydet
+            Kaydet
           </Button>
           <button
             type="button"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlobUrl } from '../core/db/blobs';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { InfoTip } from './InfoTip';
 import { IconButton } from './IconButton';
 
 const AUDIO_MIME_CANDIDATES = [
@@ -533,7 +534,7 @@ export function VoiceNoteControl({
   onSaveAudio,
   onDeleteAudio,
   maxDurationSec = DEFAULT_MAX_SEC,
-  title = 'Feynman Sesli Çözüm Notu',
+  title = 'Sesli Not',
   hint = 'Çözümü en fazla 90 saniyede kendi cümlelerinle anlat — sesli tekrar kalıcılığı katlar.',
   compact = false,
   readOnly = false,
@@ -551,6 +552,7 @@ export function VoiceNoteControl({
         <div className="qm-voice-box-title-row">
           <Icon name="mic" size={16} />
           <span className="qm-voice-box-title">{title}</span>
+          {hint && <InfoTip text={hint} title={title} size={14} />}
         </div>
         {blobId && !readOnly && !replacing && (
           <Button size="sm" variant="ghost" icon="refresh" onClick={() => setReplacing(true)}>
@@ -563,8 +565,6 @@ export function VoiceNoteControl({
           </Button>
         )}
       </div>
-
-      {!blobId && !compact && hint && <p className="qm-voice-box-hint">{hint}</p>}
 
       {blobId && !replacing ? (
         <VoicePlayer

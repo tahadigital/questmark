@@ -80,8 +80,8 @@ export function computeSmartPresets(
   const presets: SmartPresetItem[] = [
     {
       id: 'due',
-      title: 'Bugünün Tekrarı',
-      subtitle: dueCount > 0 ? `${dueCount} vadesi gelmiş · ${newCount} yeni` : `${newCount} yeni kart hazır`,
+      title: 'Bugün',
+      subtitle: `${dueCount} tekrar · ${newCount} yeni`,
       count: todayTotal,
       icon: 'repeat',
       tone: 'primary',
@@ -89,8 +89,8 @@ export function computeSmartPresets(
     },
     {
       id: 'blindspot',
-      title: 'Kör Nokta Kontrolü',
-      subtitle: 'Gizli unutma kontrol soruları',
+      title: 'Kör Nokta',
+      subtitle: 'Gizli kontrol',
       count: bsCount,
       icon: 'eye',
       tone: 'violet',
@@ -98,8 +98,8 @@ export function computeSmartPresets(
     },
     {
       id: 'last48',
-      title: 'Son 48 Saat Seçkisi',
-      subtitle: 'Kalıp, kısmen ve ezber kartları',
+      title: 'Son 48 Saat',
+      subtitle: 'Kalıp ve kısmen',
       count: last48Count,
       icon: 'flame',
       tone: 'warning',
@@ -107,8 +107,8 @@ export function computeSmartPresets(
     },
     {
       id: 'leech',
-      title: 'Kronik Hatalar',
-      subtitle: '3+ kez takılınan sorular',
+      title: 'Kronik Hata',
+      subtitle: '3+ takılma',
       count: leechCount,
       icon: 'alert',
       tone: 'danger',
@@ -116,8 +116,8 @@ export function computeSmartPresets(
     },
     {
       id: 'deneme',
-      title: latestDeneme ? `Son Deneme: ${latestDeneme.name}` : 'Son Deneme Hataları',
-      subtitle: latestDeneme ? `${latestDeneme.exam} deneme yanlışları` : 'Henüz deneme yok',
+      title: latestDeneme ? latestDeneme.name : 'Son Deneme',
+      subtitle: latestDeneme ? latestDeneme.exam : 'Deneme yok',
       count: latestDenemeCount,
       icon: 'file-text',
       tone: 'info',
@@ -135,7 +135,7 @@ export function computeSmartPresets(
     {
       id: 'bookmarked',
       title: 'Kitap Seçkim',
-      subtitle: 'İşaretlediğin özel sorular',
+      subtitle: 'İşaretli sorular',
       count: bookmarkedCount,
       icon: 'bookmark',
       tone: 'success',

@@ -83,15 +83,13 @@ async function assertNoHorizontalOverflow(page: Page, label: string): Promise<vo
  */
 async function completeMaarifOnboardingDirect(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByText("Questmark'a Hoş Geldin")).toBeVisible();
+  await expect(page.getByTestId('onboarding-year-2028')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('onboarding-year-2028').click();
-  await expect(page.getByTestId('onboarding-curriculum-detected')).toContainText(
-    'Türkiye Yüzyılı Maarif Modeli',
-  );
+  await expect(page.getByTestId('onboarding-curriculum-detected')).toContainText('Maarif Modeli');
   await page.getByRole('button', { name: 'Devam' }).click();
   await page.getByRole('button', { name: 'Devam' }).click();
   await page.getByTestId('onboarding-finish-direct').click();
-  await expect(page.getByText("Questmark'a Hoş Geldin")).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByTestId('onboarding-finish-direct')).toBeHidden({ timeout: 15_000 });
 }
 
 /**
@@ -112,7 +110,6 @@ async function completeOpenTopicQuiz(page: Page): Promise<{ sawTrapNote: boolean
     await page.getByTestId('quiz-choice-0').click();
     const feedback = page.getByTestId('quiz-feedback');
     await expect(feedback).toBeVisible();
-    await expect(feedback).toContainText('Çözüm Özeti');
     if (await page.getByTestId('quiz-trap-note').isVisible()) {
       sawTrapNote = true;
     }
@@ -126,51 +123,46 @@ async function completeOpenTopicQuiz(page: Page): Promise<{ sawTrapNote: boolean
 }
 
 test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
-  test('V4-1: Smart Onboarding (YKS 2028 Auto-Maarif) + 6-Step Interactive App Tour', async ({
+  test('V4-1: Smart Onboarding (YKS 2028 Auto-Maarif) + 5-Step Interactive App Tour', async ({
     page,
   }) => {
     const guard = attachErrorGuard(page);
 
     await page.goto('/');
-    await expect(page.getByText("Questmark'a Hoş Geldin")).toBeVisible();
+    await expect(page.getByTestId('onboarding-year-2028')).toBeVisible({ timeout: 15_000 });
 
-    // Step 1: Select YKS 2028 -> assert Türkiye Yüzyılı Maarif Modeli (11. sınıf + TYT 2028)
+    // Step 1: Select YKS 2028 -> assert Maarif Modeli
     const year2028 = page.getByTestId('onboarding-year-2028');
     await year2028.click();
     await expect(year2028).toHaveAttribute('aria-checked', 'true');
 
     const detectedBox = page.getByTestId('onboarding-curriculum-detected');
     await expect(detectedBox).toBeVisible();
-    await expect(detectedBox).toContainText('Türkiye Yüzyılı Maarif Modeli');
-    await expect(detectedBox).toContainText('11. sınıf Maarif');
-    await expect(detectedBox).toContainText('YKS 2028 TYT');
+    await expect(detectedBox).toContainText('Maarif Modeli');
 
     // Step 2: Streak reminder opt-in switch present and defaults OFF
     await page.getByRole('button', { name: 'Devam' }).click();
-    await expect(page.getByText('2 / 3 · Kör Nokta')).toBeVisible();
-    const reminderSwitch = page.getByRole('switch', {
-      name: /Günlük seri & motivasyon hatırlatıcısı/i,
-    });
+    await expect(page.getByText('2 / 3')).toBeVisible();
+    const reminderSwitch = page.getByRole('switch', { name: /Seri Hatırlatıcı/i });
     await expect(reminderSwitch).toBeVisible();
     await expect(reminderSwitch).toHaveAttribute('aria-checked', 'false');
 
-    // Step 3: Start 6-step Interactive App Tour
+    // Step 3: Start 5-step Interactive App Tour (new v5 nav)
     await page.getByRole('button', { name: 'Devam' }).click();
-    await expect(page.getByText('3 / 3 · Yerel & Gizli')).toBeVisible();
+    await expect(page.getByText('3 / 3')).toBeVisible();
     await page.getByTestId('onboarding-start-tour').click();
 
-    await expect(page.getByText("Questmark'a Hoş Geldin")).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByTestId('onboarding-start-tour')).toBeHidden({ timeout: 15_000 });
 
     const tour = page.getByTestId('app-tour');
     await expect(tour).toBeVisible({ timeout: 10_000 });
 
     const expectedSteps = [
-      { progress: '1 / 6', title: 'Tekrar & Günlük Seri' },
-      { progress: '2 / 6', title: 'Konular & Testler' },
-      { progress: '3 / 6', title: 'Program & Kronometre' },
-      { progress: '4 / 6', title: 'Soru Kasası & Hızlı Ekle' },
-      { progress: '5 / 6', title: 'Instants & Mini Oyunlar' },
-      { progress: '6 / 6', title: 'Topluluk & Blog' },
+      { progress: '1 / 5', title: 'Tekrar' },
+      { progress: '2 / 5', title: 'Soru Kasası' },
+      { progress: '3 / 5', title: 'Hızlı Ekle' },
+      { progress: '4 / 5', title: 'Araçlar' },
+      { progress: '5 / 5', title: 'Hesap' },
     ];
 
     for (let i = 0; i < expectedSteps.length; i++) {
@@ -179,7 +171,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
       await assertNoHorizontalOverflow(page, `V4-1 tour step ${i + 1}`);
       const nextBtn = page.getByTestId('tour-next-btn');
       if (i === expectedSteps.length - 1) {
-        await expect(nextBtn).toContainText('Turu Bitir');
+        await expect(nextBtn).toContainText(/Bitir/i);
       } else {
         await expect(nextBtn).toContainText('İleri');
       }
@@ -188,8 +180,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
 
     await expect(tour).toBeHidden();
 
-    // Verify cohort pill reflects YKS 2028 Maarif & appTourDone persisted
-    await expect(page.getByTestId('home-cohort-pill')).toContainText('YKS 2028 · Maarif');
+    // Verify YKS 2028 & appTourDone persisted
     const snap = await readQuestmarkDb(page);
     const tourDoneRow = snap.kv.find((r) => r.key === 'appTourDone');
     expect(tourDoneRow?.value).toBe(true);
@@ -208,37 +199,47 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     await expect(page.getByTestId('curriculum-screen')).toBeVisible();
 
     // Assert YKS 2028 Maarif Modeli & default 11. Sınıf Maarif tab
-    await expect(page.getByTestId('curriculum-system-badge')).toContainText(
-      'YKS 2028 · Türkiye Yüzyılı Maarif Modeli',
-    );
+    await expect(page.getByTestId('curriculum-system-badge')).toContainText(/YKS 2028.*Maarif/i);
     await expect(page.getByTestId('stage-tab-11')).toHaveAttribute('aria-selected', 'true');
 
-    // Verify 11. Sınıf Maarif topics across Matematik, Fizik, Kimya, Biyoloji
+    // View A shows big Subject Picker tiles; drill into Matematik, Fizik, Kimya, Biyoloji
+    await page.getByTestId('subject-pill-ayt-mat').click();
     await expect(page.getByTestId('topic-row-maarif-11-mat-ustel-fonksiyonlar')).toBeVisible();
     await expect(page.getByTestId('topic-row-maarif-11-mat-logaritma')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Dersler', exact: true }).click();
+    await page.getByTestId('subject-pill-ayt-fiz').click();
     await expect(page.getByTestId('topic-row-ayt-fiz-11-newton-ivmeli')).toBeVisible();
-    await expect(page.getByText('Ünite 1: Kuvvet ve Hareket').first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Dersler', exact: true }).click();
+    await page.getByTestId('subject-pill-ayt-kim').click();
     await expect(page.getByTestId('topic-row-ayt-kim-11-modern-atom')).toBeVisible();
-    await expect(page.getByText('Tema 1: Modern Atom Teorisi').first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Dersler', exact: true }).click();
+    await page.getByTestId('subject-pill-ayt-bio').click();
     await expect(page.getByTestId('topic-row-ayt-bio-11-sinir-endokrin-duyu')).toBeVisible();
-    await expect(page.getByText('Tema 1: İnsan Fizyolojisi').first()).toBeVisible();
 
     // Verify TYT (YKS 2028) tab
+    await page.getByRole('button', { name: 'Dersler', exact: true }).click();
     await page.getByTestId('stage-tab-tyt').click();
     await expect(page.getByTestId('stage-tab-tyt')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('subject-pill-tyt-turkce').click();
     await expect(page.getByTestId('topic-row-tyt-turkce-paragraf')).toBeVisible();
 
-    // Return to 11. Sınıf Maarif and toggle Logaritma to Tamamlandı
+    // Return to 11. Sınıf Maarif -> Matematik and toggle Logaritma to Tamamlandı
+    await page.getByRole('button', { name: 'Dersler', exact: true }).click();
     await page.getByTestId('stage-tab-11').click();
     await expect(page.getByTestId('kpi-tamamlandi')).toHaveText('0');
+    await page.getByTestId('subject-pill-ayt-mat').click();
     await page.getByTestId('topic-status-maarif-11-mat-logaritma-tamamlandi').click();
     await expect(page.getByTestId('topic-status-maarif-11-mat-logaritma')).toHaveAttribute(
       'data-status',
       'tamamlandi',
     );
+    await page.getByRole('button', { name: 'Dersler', exact: true }).click();
     await expect(page.getByTestId('kpi-tamamlandi')).toHaveText('1');
 
-    // Switch to Eksiklerim tab -> completed topic must be filtered out while missing topics remain
+    // Switch to Eksikler tab -> completed topic must be filtered out while missing topics remain
     await page.getByTestId('stage-tab-missing').click();
     await expect(page.getByTestId('curriculum-missing-banner')).toBeVisible();
     await expect(page.getByTestId('topic-row-maarif-11-mat-logaritma')).toHaveCount(0);
@@ -246,6 +247,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
 
     // Open Basit Tekrar quiz on Üstel Fonksiyonlar -> complete all questions -> assert summary + BadgeUpgradeModal
     await page.getByTestId('stage-tab-11').click();
+    await page.getByTestId('subject-pill-ayt-mat').click();
     await page.getByTestId('quiz-easy-maarif-11-mat-ustel-fonksiyonlar').click();
     const easyRun = await completeOpenTopicQuiz(page);
     expect(easyRun.count).toBeGreaterThanOrEqual(3);
@@ -257,7 +259,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     await page.getByTestId('streak-upgrade-close-btn').click();
     await expect(badgeModal).toBeHidden();
 
-    // Close quiz summary modal cleanly
+    // Close quiz summary cleanly
     await page.getByRole('button', { name: 'Kapat', exact: true }).click();
     await expect(page.getByTestId('topic-quiz-modal')).toBeHidden();
     await expect(page.getByTestId('topic-easy-score-maarif-11-mat-ustel-fonksiyonlar')).toBeVisible();
@@ -301,8 +303,8 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     };
     await putKvRecord(page, 'streakState', seed9);
 
-    // Navigate to #/planner, create two quick daily blocks so we can trigger 9->10 and 29->30 natively
-    await page.goto('/#/planner');
+    // Navigate to #/planner?tab=schedule, create two quick daily blocks so we can trigger 9->10 and 29->30 natively
+    await page.goto('/#/planner?tab=schedule');
     await expect(page.getByTestId('planner-screen')).toBeVisible();
 
     await page.getByTestId('add-plan-block-btn').click();
@@ -374,7 +376,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
 
     const sheet = page.getByTestId('streak-badges-sheet');
     await expect(sheet).toBeVisible();
-    await expect(page.getByTestId('sheet-current-streak')).toContainText('30 gün seri');
+    await expect(page.getByTestId('sheet-current-streak')).toContainText('30 gün');
 
     // Assert all 6 milestones (10, 30, 50, 100, 150, 200) + unlock states
     for (const m of [10, 30, 50, 100, 150, 200]) {
@@ -384,9 +386,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     }
 
     // Assert Weekly Streak Shield status
-    await expect(page.getByTestId('streak-shield-status')).toContainText(
-      'Haftalık Seri Kalkanı: Aktif (1/1)',
-    );
+    await expect(page.getByTestId('streak-shield-status')).toContainText('Seri Kalkanı: Aktif');
 
     await assertNoHorizontalOverflow(page, 'V4-3 streak badges sheet');
     guard.assertClean('V4-3');
@@ -398,7 +398,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     const guard = attachErrorGuard(page);
 
     await completeMaarifOnboardingDirect(page);
-    await page.goto('/#/planner');
+    await page.goto('/#/planner?tab=schedule');
     await expect(page.getByTestId('planner-screen')).toBeVisible();
 
     // Create custom study block: Her Gün, AYT Matematik, 45 dk, "Logaritma Tekrar"
@@ -411,7 +411,7 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
 
     const complianceCard = page.getByTestId('today-compliance-card');
     await expect(complianceCard).toContainText('Logaritma Tekrar');
-    await expect(page.getByTestId('daily-compliance-pct')).toContainText('%0 uyum');
+    await expect(page.getByTestId('daily-compliance-pct')).toContainText('%0');
 
     // Check off block in Bugünün Programı -> assert BadgeUpgradeModal + 100% compliance
     await page.locator('[data-testid^="plan-check-"]').first().click();
@@ -422,19 +422,18 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     await page.getByTestId('streak-upgrade-close-btn').click();
     await expect(badgeModal).toBeHidden();
 
-    await expect(page.getByTestId('daily-compliance-pct')).toContainText('%100 uyum');
-    await expect(page.getByTestId('daily-compliance-pct')).toContainText('1/1 blok tamamlandı');
+    await expect(page.getByTestId('daily-compliance-pct')).toContainText('%100');
+    await expect(page.getByTestId('daily-compliance-pct')).toContainText('1/1 blok');
 
-    // Switch to Ders Kronometresi tab
-    await page.getByRole('radio', { name: 'Ders Kronometresi' }).click();
+    // Switch to Kronometre sub-view
+    await page.goto('/#/planner?tab=stopwatch');
     await expect(page.getByTestId('stopwatch-display')).toHaveText('00:00:00');
 
-    // Select AYT Matematik, start stopwatch, verify tick, pause
+    // Select AYT Matematik, start stopwatch (enters focus mode), verify tick, pause
     await page.getByTestId('stopwatch-subject-select').selectOption('ayt-mat');
     await page.getByTestId('stopwatch-label-input').fill('Logaritma soru çözümü');
     await page.getByTestId('stopwatch-start-btn').click();
     await expect(page.getByTestId('stopwatch-pause-btn')).toBeVisible();
-    await expect(page.getByTestId('stopwatch-live-badge')).toBeVisible();
 
     await page.waitForTimeout(1_300);
     await page.getByTestId('stopwatch-pause-btn').click();
@@ -462,62 +461,41 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
     guard.assertClean('V4-4');
   });
 
-  test('V4-5: Calm Dismissible Community/Blog Banner + Settings v4 Controls', async ({ page }) => {
+  test('V4-5: Settings v4 Controls (YKS Year / Maarif-Klasik, Streak Reminders, App Tour)', async ({
+    page,
+  }) => {
     const guard = attachErrorGuard(page);
 
     await completeMaarifOnboardingDirect(page);
-    await page.goto('/#/review');
 
-    // Verify community banner renders on #/review
-    const banner = page.getByTestId('community-banner');
-    await expect(banner).toBeVisible();
-
-    // Dismiss banner -> reload -> verify stays dismissed
-    await page.getByTestId('community-banner-dismiss').click();
-    await expect(banner).toBeHidden();
-
-    await page.reload();
-    await expect(page.getByTestId('home-streak-pill')).toBeVisible();
-    await page.waitForTimeout(300);
-    await expect(banner).toHaveCount(0);
-
-    // Open #/settings -> verify YKS Year / Maarif-Klasik switcher, Streak Reminders, Tour, Restore Banner
-    await page.goto('/#/settings');
-    await expect(page.getByRole('heading', { name: 'Ayarlar', exact: true })).toBeVisible();
+    // Open #/account/settings/general -> verify YKS Year / Maarif-Klasik switcher, Streak Reminders, Tour
+    await page.goto('/#/account/settings/general');
 
     const currCard = page.getByTestId('settings-curriculum-card');
     await expect(currCard).toBeVisible();
     await expect(page.getByTestId('settings-active-curriculum-badge')).toContainText('Maarif');
 
-    // Switch curriculum override to Klasik MEB and back to Otomatik Algıla
-    await currCard.getByRole('radio', { name: 'Klasik MEB' }).click();
+    // Switch curriculum override to Klasik and back to Otomatik
+    await currCard.getByRole('radio', { name: 'Klasik', exact: true }).click();
     await expect(page.getByTestId('settings-active-curriculum-badge')).toContainText('Klasik');
-    await currCard.getByRole('radio', { name: 'Otomatik Algıla' }).click();
+    await currCard.getByRole('radio', { name: 'Otomatik', exact: true }).click();
     await expect(page.getByTestId('settings-active-curriculum-badge')).toContainText('Maarif');
 
     // Verify Streak Reminder controls
     const reminderCard = page.getByTestId('settings-streak-reminders-card');
     await expect(reminderCard).toBeVisible();
     await expect(
-      reminderCard.getByRole('switch', { name: /Günlük seri & motivasyon hatırlatıcısı/i }),
+      reminderCard.getByRole('switch', { name: /Seri Hatırlatıcı/i }),
     ).toBeVisible();
     await expect(reminderCard.locator('#qm-settings-rem-time')).toBeVisible();
     await expect(reminderCard.getByRole('radio', { name: 'Sakin' })).toBeVisible();
     await expect(reminderCard.getByRole('radio', { name: 'Enerjik' })).toBeVisible();
     await expect(page.getByTestId('send-test-notification-btn')).toBeVisible();
 
-    // Verify "Uygulama Turunu Başlat" & "Topluluk Bannerını Göster"
-    await expect(page.getByTestId('settings-start-tour-btn')).toContainText(
-      'Uygulama Turunu Başlat',
-    );
-    const restoreBtn = page.getByTestId('settings-restore-banner-btn');
-    await expect(restoreBtn).toContainText('Topluluk Bannerını Göster');
-    await restoreBtn.click();
+    // Verify "Uygulama Turu" trigger
+    await expect(page.getByTestId('settings-start-tour-btn')).toContainText('Uygulama Turu');
 
-    await page.goto('/#/review');
-    await expect(page.getByTestId('community-banner')).toBeVisible();
-
-    await assertNoHorizontalOverflow(page, 'V4-5 settings & banner');
+    await assertNoHorizontalOverflow(page, 'V4-5 settings');
     guard.assertClean('V4-5');
   });
 
@@ -536,11 +514,9 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
       const guard = attachErrorGuard(page);
 
       await page.goto('/');
-      await expect(page.getByText("Questmark'a Hoş Geldin")).toBeVisible();
+      await expect(page.getByTestId('onboarding-year-2028')).toBeVisible({ timeout: 15_000 });
       await page.getByTestId('onboarding-year-2028').click();
-      await expect(page.getByTestId('onboarding-curriculum-detected')).toContainText(
-        'Türkiye Yüzyılı Maarif Modeli',
-      );
+      await expect(page.getByTestId('onboarding-curriculum-detected')).toContainText('Maarif Modeli');
       await page.waitForTimeout(200);
       await assertNoHorizontalOverflow(page, '11-onboarding-maarif');
       await page.screenshot({
@@ -548,13 +524,13 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
         fullPage: false,
       });
 
-      // Step through to Start Tour & capture Step 2 (Konular & Testler spotlight)
+      // Step through to Start Tour & capture Step 2
       await page.getByRole('button', { name: 'Devam' }).click();
       await page.getByRole('button', { name: 'Devam' }).click();
       await page.getByTestId('onboarding-start-tour').click();
       await expect(page.getByTestId('app-tour')).toBeVisible({ timeout: 10_000 });
       await page.getByTestId('tour-next-btn').click();
-      await expect(page.getByTestId('tour-step-progress')).toContainText('2 / 6');
+      await expect(page.getByTestId('tour-step-progress')).toContainText('2 / 5');
       await page.waitForTimeout(350);
       await assertNoHorizontalOverflow(page, '12-app-tour-step');
       await page.screenshot({
@@ -576,11 +552,11 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
 
       // Seed demo data via onboarding selecting YKS 2028 Maarif
       await page.goto('/');
-      await expect(page.getByText("Questmark'a Hoş Geldin")).toBeVisible();
+      await expect(page.getByTestId('onboarding-year-2028')).toBeVisible({ timeout: 15_000 });
       await page.getByTestId('onboarding-year-2028').click();
       await page.getByRole('button', { name: 'Devam' }).click();
       await page.getByRole('button', { name: 'Devam' }).click();
-      await page.getByRole('button', { name: 'Örnek verilerle dene', exact: true }).click();
+      await page.getByRole('button', { name: /Örnek Veri|Örnek verilerle dene/i }).click();
       await expect(page.getByTestId('preset-due')).toBeVisible({ timeout: 20_000 });
 
       // Seed realistic 12-day active streak so Home pill & Badges sheet look authentic
@@ -641,9 +617,10 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('streak-badges-sheet')).toBeHidden();
 
-      // 04: Curriculum Maarif Light (mark 2 realistic statuses, scroll to top for Hero KPI framing)
+      // 04: Curriculum Maarif Light (open Matematik, mark 2 realistic statuses)
       await page.goto('/#/curriculum');
       await expect(page.getByTestId('curriculum-screen')).toBeVisible();
+      await page.getByTestId('subject-pill-ayt-mat').click();
       await page.getByTestId('topic-status-maarif-11-mat-logaritma-tamamlandi').click();
       await page.getByTestId('topic-status-maarif-11-mat-ustel-fonksiyonlar-calisiliyor').click();
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -667,11 +644,11 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
         path: path.join(V4_SHOTS_DIR, '06-topic-quiz-hard.png'),
         fullPage: false,
       });
-      await page.getByRole('button', { name: 'Testi kapat' }).click();
+      await page.getByRole('button', { name: 'Kapat' }).click();
       await expect(page.getByTestId('topic-quiz-modal')).toBeHidden();
 
       // 09: Planner Schedule Light (load Maarif 11 starter template & check off first block)
-      await page.goto('/#/planner');
+      await page.goto('/#/planner?tab=schedule');
       await expect(page.getByTestId('planner-screen')).toBeVisible();
       await page.getByTestId('template-maarif-11-balanced').click();
       await expect(page.locator('[data-testid^="plan-check-"]').first()).toBeVisible({
@@ -687,8 +664,8 @@ test.describe('Questmark v4.0.0 — Full Feature & Visual Audit Suite', () => {
         fullPage: false,
       });
 
-      // Add two realistic study logs on Stopwatch tab before switching to Dark theme
-      await page.getByRole('radio', { name: 'Ders Kronometresi' }).click();
+      // Add two realistic study logs on Stopwatch sub-view before switching to Dark theme
+      await page.goto('/#/planner?tab=stopwatch');
       await page.getByTestId('manual-study-toggle').click();
       await page.getByTestId('manual-subject-select').selectOption('ayt-mat');
       await page.getByTestId('manual-minutes-input').fill('55');

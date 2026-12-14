@@ -75,8 +75,13 @@ export function useSwipe({
     };
   }, []);
 
+  const domMotion =
+    typeof document !== 'undefined' ? document.documentElement.dataset.motion : undefined;
+  const motionOff = domMotion === 'off';
   const prefersReduced =
+    motionOff ||
     reduceMotion ||
+    domMotion === 'reduced' ||
     (typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);

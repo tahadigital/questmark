@@ -144,41 +144,48 @@ const V2_VIEWPORTS: ViewportSpec[] = [
   { id: 'desktop', width: 1440, height: 900, hasTouch: false, isMobile: false },
 ];
 
-async function assertV2LayoutHealth(page: Page, vp: ViewportSpec, label: string): Promise<void> {
+async function assertV2LayoutHealth(
+  page: Page,
+  vp: ViewportSpec,
+  label: string,
+  fullscreen = false,
+): Promise<void> {
   const metrics = await page.evaluate(
-    ({ isMobile }) => {
+    ({ isMobile, isFullscreen }) => {
       const docOverflow = document.documentElement.scrollWidth - window.innerWidth;
       const bodyOverflow = document.body.scrollWidth - window.innerWidth;
       let navIssue: string | null = null;
-      let brandMarkOk = false;
+      let brandMarkOk = isFullscreen;
 
-      if (isMobile) {
-        const nav = document.querySelector('.qm-bottom-nav');
-        const topbar = document.querySelector('.qm-mobile-topbar');
-        if (!nav) navIssue = 'missing .qm-bottom-nav';
-        if (!topbar) navIssue = navIssue ?? 'missing .qm-mobile-topbar';
-        else {
-          const svg = topbar.querySelector('svg.qm-brand-mark');
-          if (svg) {
-            const r = svg.getBoundingClientRect();
-            brandMarkOk = r.width >= 20 && r.height >= 20;
+      if (!isFullscreen) {
+        if (isMobile) {
+          const nav = document.querySelector('.qm-bottom-nav');
+          const topbar = document.querySelector('.qm-mobile-topbar');
+          if (!nav) navIssue = 'missing .qm-bottom-nav';
+          if (!topbar) navIssue = navIssue ?? 'missing .qm-mobile-topbar';
+          else {
+            const svg = topbar.querySelector('svg.qm-brand-mark');
+            if (svg) {
+              const r = svg.getBoundingClientRect();
+              brandMarkOk = r.width >= 20 && r.height >= 20;
+            }
           }
-        }
-      } else {
-        const rail = document.querySelector('.qm-rail');
-        const pageEl = document.querySelector('.qm-page');
-        if (!rail) navIssue = 'missing .qm-rail';
-        else {
-          const svg = rail.querySelector('svg.qm-brand-mark');
-          if (svg) {
-            const r = svg.getBoundingClientRect();
-            brandMarkOk = r.width >= 24 && r.height >= 24;
-          }
-          if (pageEl) {
-            const rr = rail.getBoundingClientRect();
-            const pr = pageEl.getBoundingClientRect();
-            if (pr.left < rr.right - 2) {
-              navIssue = `desktop rail (${rr.right}) overlaps .qm-page (${pr.left})`;
+        } else {
+          const rail = document.querySelector('.qm-rail');
+          const pageEl = document.querySelector('.qm-page');
+          if (!rail) navIssue = 'missing .qm-rail';
+          else {
+            const svg = rail.querySelector('svg.qm-brand-mark');
+            if (svg) {
+              const r = svg.getBoundingClientRect();
+              brandMarkOk = r.width >= 24 && r.height >= 24;
+            }
+            if (pageEl) {
+              const rr = rail.getBoundingClientRect();
+              const pr = pageEl.getBoundingClientRect();
+              if (pr.left < rr.right - 2) {
+                navIssue = `desktop rail (${rr.right}) overlaps .qm-page (${pr.left})`;
+              }
             }
           }
         }
@@ -186,7 +193,7 @@ async function assertV2LayoutHealth(page: Page, vp: ViewportSpec, label: string)
 
       return { docOverflow, bodyOverflow, navIssue, brandMarkOk };
     },
-    { isMobile: vp.isMobile },
+    { isMobile: vp.isMobile, isFullscreen: fullscreen },
   );
 
   expect(
@@ -212,7 +219,6 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     await expect(page.getByTestId('mini-exam-entry-card')).toBeVisible();
     await page.getByTestId('open-mini-exam-btn').click();
     await expect(page.getByTestId('mini-exam-setup')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'ÖSYM Mini Deneme Simülasyonu' })).toBeVisible();
 
     // Seed includes 2 completed mini exams in history
     await expect(page.getByTestId('mini-exam-history-item')).toHaveCount(2);
@@ -226,10 +232,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
       .getByRole('radiogroup', { name: 'Mini deneme sınav türü' })
       .getByRole('radio', { name: 'Karma' })
       .click();
-    await page
-      .getByRole('radiogroup', { name: 'Soru sayısı' })
-      .getByRole('button', { name: '5 Soru', exact: true })
-      .click();
+    await page.getByTestId('mini-exam-count-5').click();
     await expect(page.getByTestId('mini-exam-match-summary')).toContainText('5 soru');
 
     // Start exam
@@ -270,9 +273,9 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
 
     // Finish exam -> unanswered confirmation dialog appears because Q3 is blank
     await page.getByTestId('mini-exam-finish-bottom-btn').click();
-    await expect(page.getByText('Sınavı bitirmek istiyor musun?')).toBeVisible();
-    await expect(page.getByText(/4 soruyu işaretledin, 1 soru boş kaldı/)).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Sınavı Bitir' }).click();
+    await expect(page.getByText('Sınavı bitir?')).toBeVisible();
+    await expect(page.getByText(/4 dolu, 1 boş/)).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Bitir', exact: true }).click();
 
     // v4: First qualifying activity of the day pops BadgeUpgradeModal — close it cleanly
     const streakCloseBtn = page.getByTestId('streak-upgrade-close-btn');
@@ -282,7 +285,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
 
     // Scorecard renders with ÖSYM Net (D − Y/4)
     await expect(page.getByTestId('mini-exam-results')).toBeVisible();
-    await expect(page.getByText('ÖSYM NET (D − Y/4)')).toBeVisible();
+    await expect(page.getByText('NET', { exact: true })).toBeVisible();
 
     const correctNum = Number(
       await page.getByTestId('mini-exam-correct').locator('.qm-miniexam-kpi-num').textContent(),
@@ -319,7 +322,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     await expect(page.getByTestId('mini-exam-setup')).toBeVisible();
     await expect(page.getByTestId('mini-exam-history-item')).toHaveCount(3);
     await expect(page.getByTestId('mini-exam-history-item').first()).toContainText(
-      `${expectedNet.toFixed(2)} net`,
+      expectedNet.toFixed(2),
     );
 
     await page.reload();
@@ -368,8 +371,9 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
       );
       expect(questionWithAudio).toBeDefined();
 
-      // 2. Navigate to that question's QuestionDetail and confirm VoicePlayer persists
+      // 2. Navigate to that question's QuestionDetail and confirm VoicePlayer persists (inside "Not" toggle)
       await page.goto(`/#/vault/q/${questionWithAudio!.id}`);
+      await page.getByTestId('qdetail-toggle-note').click();
       await expect(page.getByTestId('voice-player')).toBeVisible();
       await expect(page.getByTestId('voice-play-toggle')).toBeEnabled();
 
@@ -389,6 +393,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
       await expect(page.getByTestId('voice-player')).toBeVisible();
 
       await page.reload();
+      await page.getByTestId('qdetail-toggle-note').click();
       await expect(page.getByTestId('voice-player')).toBeVisible();
 
       errors.assertClean('V2-2A Feynman Voice Recording');
@@ -414,6 +419,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
       });
       await completeOnboardingWithSeed(page1);
       await page1.goto('/#/vault/q/seed-q-01');
+      await page1.getByTestId('qdetail-toggle-note').click();
       await expect(page1.getByTestId('voice-unsupported')).toBeVisible();
       await expect(page1.getByTestId('voice-unsupported')).toContainText(
         'Bu tarayıcı veya ortam ses kaydını desteklemiyor.',
@@ -443,6 +449,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
       });
       await completeOnboardingWithSeed(page2);
       await page2.goto('/#/vault/q/seed-q-01');
+      await page2.getByTestId('qdetail-toggle-note').click();
       await page2.getByTestId('voice-record-btn').click();
       await expect(page2.getByTestId('voice-error')).toBeVisible();
       await expect(page2.getByTestId('voice-error')).toContainText(
@@ -463,7 +470,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
 
     await page.goto('/#/vault/rules');
     await expect(page.getByTestId('golden-rules-view')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Altın Kurallar & Formül Defteri' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Altın Kurallar', exact: true })).toBeVisible();
 
     const allCards = page.getByTestId('golden-rule-card');
     await expect(async () => {
@@ -535,27 +542,30 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     const errors = attachErrorGuard(page);
     await completeOnboardingWithSeed(page);
 
-    // Update YKS Net targets & daily study budget in Settings
-    await page.goto('/#/settings');
-    await expect(page.getByRole('heading', { name: 'YKS Net Hedefleri & Çalışma Planı' })).toBeVisible();
-    await page.getByLabel('Hedef TYT Neti').fill('92.5');
-    await page.getByLabel('Hedef AYT Neti').fill('64');
-    await page.getByLabel('Günlük Çalışma Süresi (dk)').fill('120');
+    // Update YKS Net targets & daily study budget in Settings -> Çalışma
+    await page.goto('/#/account/settings/study');
+    await expect(page.getByTestId('settings-net-targets-card')).toBeVisible();
+    await page.getByLabel('TYT Neti').fill('92.5');
+    await page.getByLabel('AYT Neti').fill('64');
+    await page.getByLabel('Günlük Süre (dk)').fill('120');
     await page.waitForTimeout(250);
 
-    // Navigate to Curriculum Map
+    // Navigate to Curriculum Map (big-tile menu -> Net Hedefi, Ders Haritası, 7 Gün Plan)
     await page.goto('/#/vault/map');
     await expect(page.getByTestId('curriculum-map-view')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Müfredat Hakimiyet Haritası', exact: true }),
+      page.getByRole('heading', { name: 'Müfredat Haritası', exact: true }),
     ).toBeVisible();
 
-    // Verify Settings net targets & daily study minutes reflected
+    // 1. Net Hedefi sub-view -> verify Settings net targets & daily study minutes reflected
+    await page.getByTestId('cmap-tile-targets').click();
     await expect(page.getByTestId('target-box-tyt')).toContainText('92.5 net');
     await expect(page.getByTestId('target-box-ayt')).toContainText('64 net');
     await expect(page.getByTestId('target-gap-card')).toContainText('120 dk');
 
-    // Verify ALL 23 ÖSYM subjects represented in Tümü & summed across TYT/AYT/YDT exam tabs
+    // 2. Ders Haritası sub-view -> verify ALL 23 ÖSYM subjects across TYT/AYT/YDT/Tümü
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
+    await page.getByTestId('cmap-tile-heatmap').click();
     const subjectCards = page.getByTestId('curriculum-subject-card');
     await expect(subjectCards).toHaveCount(23);
 
@@ -578,7 +588,9 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     await examFilterGroup.getByRole('button', { name: /^Tümü\s*\(/ }).click();
     await expect(subjectCards).toHaveCount(23);
 
-    // Verify 7-day study schedule renders with 7 days & clickable deep-link
+    // 3. 7 Gün Plan sub-view -> verify 7 days & clickable deep-link
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
+    await page.getByTestId('cmap-tile-plan').click();
     await expect(page.getByTestId('weekly-study-plan')).toBeVisible();
     const planDays = page.getByTestId('study-plan-day');
     await expect(planDays).toHaveCount(7);
@@ -601,14 +613,14 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
 
     // Part A: Kitap Atölyesi v2 with Optic Form + Golden Rules Appendix
     await page.goto('/#/books');
-    await expect(page.getByRole('heading', { name: 'Kitap Atölyesi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kitaplar', exact: true })).toBeVisible();
     await page.locator('.qm-recipe-card', { hasText: 'Kitap Seçkim' }).click();
 
-    // Step 2: Kapak & Düzen
-    await page.getByRole('tab', { name: /Kapak & Düzen/i }).click();
+    // Step 2: Tasarla
+    await page.getByTestId('book-step-design').click();
     await page.getByLabel('Kitap Başlığı').fill('v2 Optik & Altın Kurallar — ğüşıİöç ĞÜŞIÖÇ');
 
-    // Enable "ÖSYM Optik Cevap Formu Ekle" & "Altın Kurallar Eki Ekle"
+    // Enable "Optik Form" & "Altın Kurallar Eki"
     const opticSwitch = page.getByTestId('toggle-optic-form').getByRole('switch');
     if ((await opticSwitch.getAttribute('aria-checked')) !== 'true') {
       await opticSwitch.click();
@@ -621,14 +633,14 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     }
     await expect(rulesAppendixSwitch).toHaveAttribute('aria-checked', 'true');
 
-    // Step 3: Önizle & Oluştur -> download PDF
-    await page.getByRole('tab', { name: /Önizle & Oluştur/i }).click();
+    // Step 3: Üret -> download PDF
+    await page.getByTestId('book-step-preview').click();
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-v2-book-e2e-'));
     try {
       const [bookDownload] = await Promise.all([
         page.waitForEvent('download', { timeout: 45_000 }),
-        page.getByRole('button', { name: 'PDF Oluştur & Kaydet' }).click(),
+        page.getByRole('button', { name: 'PDF Oluştur', exact: true }).click(),
       ]);
 
       const bookPdfPath = path.join(tmpDir, bookDownload.suggestedFilename() || 'v2-book.pdf');
@@ -646,8 +658,9 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
       expect(text).toContain('ĞÜŞIÖÇ');
       expect(text).toContain('EKOK');
 
-      // Part B: Paylaşılabilir Soru Kartı PNG (1080×1350) from QuestionDetail
+      // Part B: Paylaşılabilir Soru Kartı PNG (1080×1350) from QuestionDetail overflow sheet
       await page.goto('/#/vault/q/seed-q-01');
+      await page.getByTestId('question-more-btn').click();
       await expect(page.getByTestId('share-question-card-btn')).toBeVisible();
 
       // Disable OS Web Share sheet in headless macOS Chrome so platform.shareFile uses the browser download fallback
@@ -688,9 +701,9 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
 
     // Start away from capture/scanner
     await page.goto('/#/vault');
-    await expect(page.getByRole('heading', { name: 'Soru Kasası' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kasa', exact: true })).toBeVisible();
 
-    // 1. Dispatch base64 PNG via qm-incoming-share -> routes to #/capture with image preloaded
+    // 1. Dispatch base64 PNG via qm-incoming-share -> routes to #/capture with image preloaded in Kırp step
     const sampleImgBytes = fs.readFileSync(`${FIXTURES_DIR}/sample-question.png`);
     const sampleImgB64 = uint8ToBase64(sampleImgBytes);
 
@@ -705,8 +718,8 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     }, sampleImgB64);
 
     await expect(page).toHaveURL(/#\/capture/);
-    await expect(page.getByRole('heading', { name: 'Hızlı Soru Ekle' })).toBeVisible();
-    await expect(page.getByAltText('Soru görseli önizlemesi')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('capture-step-2')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.qm-crop-canvas')).toBeVisible({ timeout: 15_000 });
 
     // 2. Dispatch genuine base64 PDF via qm-incoming-share -> routes to #/scanner?mode=pdf with PDF loaded
     const pdfDoc = await PDFDocument.create();
@@ -736,7 +749,7 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
     await expect(pdfImport).toBeVisible();
     await expect(pdfImport).toContainText('tyt-deneme-paylasim.pdf', { timeout: 20_000 });
     await expect(pdfImport).toContainText('1 sayfa');
-    await expect(pdfImport.getByAltText('PDF Sayfa 1')).toBeVisible({ timeout: 20_000 });
+    await expect(pdfImport.getByAltText('Sayfa 1')).toBeVisible({ timeout: 20_000 });
 
     errors.assertClean('V2-6 Incoming Share Bridge');
   });
@@ -766,10 +779,8 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
           const prefix = `${SCREENSHOTS_DIR}/v2-${vp.id}-${theme}`;
 
           // 1. Settings About + BrandMark
-          await page.goto('/#/settings');
-          const aboutHeading = page.getByText(/Gizlilik Özeti — .*100 Yerel ve Çevrimdışı/);
-          await aboutHeading.scrollIntoViewIfNeeded();
-          await expect(aboutHeading).toBeVisible();
+          await page.goto('/#/account/settings/about');
+          await expect(page.getByText('%100 Yerel')).toBeVisible();
           await expect(page.getByText('v4.0.0')).toBeVisible();
           await expect(page.getByText('v4.0', { exact: true }).first()).toBeVisible();
           await expect(page.getByTestId('about-developer-card')).toContainText('Taha Yasin Altaş');
@@ -780,11 +791,11 @@ test.describe('Questmark v2.0 Full E2E Suite', () => {
           await assertV2LayoutHealth(page, vp, `${theme} settings-about`);
           await page.screenshot({ path: `${prefix}-settings-about.png`, fullPage: false });
 
-          // 2. Mini Deneme
+          // 2. Mini Deneme (Focus mode)
           await page.goto('/#/review/exam');
           await expect(page.getByTestId('mini-exam-setup')).toBeVisible();
           await page.waitForTimeout(150);
-          await assertV2LayoutHealth(page, vp, `${theme} mini-exam`);
+          await assertV2LayoutHealth(page, vp, `${theme} mini-exam`, true);
           await page.screenshot({ path: `${prefix}-mini-exam.png`, fullPage: false });
 
           // 3. Altın Kurallar

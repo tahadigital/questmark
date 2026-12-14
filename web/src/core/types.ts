@@ -455,6 +455,22 @@ export interface AiSettings {
   includeKeysInBackup: boolean; // default false
 }
 
+export interface ProfileSettings {
+  name: string;
+  avatar: string; // emoji or 1–2 letters
+}
+
+export type AccentColor = 'teal' | 'indigo' | 'amber' | 'violet' | 'rose';
+export type MotionLevel = 'full' | 'reduced' | 'off';
+export type TextSize = 'm' | 'l';
+
+export interface PersonalizationSettings {
+  accent: AccentColor;
+  motion: MotionLevel;
+  colorfulBackgrounds: boolean;
+  textSize: TextSize;
+}
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark';
   examDate: string; // 'YYYY-MM-DD' YKS (TYT) date. Default placeholder '2027-06-19'; user-confirmed in onboarding
@@ -483,6 +499,9 @@ export interface Settings {
   gradeLevel?: GradeLevel;
   curriculumOverride?: CurriculumOverride;
   streakReminders?: StreakReminderSettings;
+  // v5.0 Profile & Personalization
+  profile: ProfileSettings;
+  personalization: PersonalizationSettings;
 }
 
 // ===== Books (§9.1 + §14 A14 + v2.0) =====

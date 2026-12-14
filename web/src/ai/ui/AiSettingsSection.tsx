@@ -4,7 +4,7 @@ import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
 import { updateSettings, useSettings } from '../../core/settings';
 import type { AiProviderId } from '../../core/types';
-import { Badge, Button, Card, Chip, Icon, Switch, TextField } from '../../ui';
+import { Badge, Button, Card, Chip, Icon, InfoTip, Switch, TextField } from '../../ui';
 import { LM_STUDIO_DEFAULT_BASE, OLLAMA_DEFAULT_BASE } from '../providers/custom';
 import { AI_PROVIDER_LIST, getProvider } from '../service';
 import './ai.css';
@@ -65,10 +65,10 @@ export function AiSettingsSection(): JSX.Element {
           apiKey: text.trim(),
           enabled: true,
         });
-        toast('API anahtarı yapıştırıldı', 'success');
+        toast('Anahtar yapıştırıldı', 'success');
       }
     } catch {
-      toast('Panodan yapıştırılamadı — elle yapıştırabilirsiniz', 'info');
+      toast('Panodan yapıştırılamadı', 'info');
     }
   };
 
@@ -83,7 +83,7 @@ export function AiSettingsSection(): JSX.Element {
       });
       setFetchedModels(models);
       if (models.length === 0) {
-        toast('Model listesi boş döndü', 'info');
+        toast('Model listesi boş', 'info');
       } else {
         toast(`${models.length} model getirildi`, 'success');
       }
@@ -115,22 +115,29 @@ export function AiSettingsSection(): JSX.Element {
 
   const handleClearCache = async () => {
     await AiCache.clearAll();
-    toast('AI ipucu önbelleği temizlendi', 'success');
+    toast('Önbellek temizlendi', 'success');
   };
 
   const modelSuggestions = Array.from(
     new Set([...activeProvider.suggestedModels, ...fetchedModels]),
   ).slice(0, 14);
 
+  const customUrlInfo =
+    platform.kind === 'web'
+      ? 'Yerel Ollama için OLLAMA_ORIGINS=* ile başlatın; macOS/Android uygulamasında CORS kısıtı yoktur.'
+      : 'Yerel Ollama veya LM Studio uç noktasına doğrudan bağlanır.';
+
   return (
     <Card>
       <div className="qm-ai-settings">
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>AI Çözüm Rehberi</h2>
-            <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-              Kademeli Sokratik ipucu · Yanıtlar cihazda önbelleklenir.
-            </p>
+        <div className="qm-set-card-head">
+          <div className="qm-set-card-title">
+            <h2>AI Rehber</h2>
+            <InfoTip
+              title="AI Çözüm Rehberi"
+              text="Kademeli Sokratik ipuçları sunar ve yanıtları cihazda önbellekler. API anahtarların yalnızca cihazında saklanır; çevrimdışı rehber tüm 23 YKS dersinde ücretsiz çalışır."
+              size={15}
+            />
           </div>
           <Badge tone={activeId === 'offline' ? 'neutral' : 'primary'}>
             {activeProvider.label}
@@ -138,7 +145,11 @@ export function AiSettingsSection(): JSX.Element {
         </div>
 
         {/* Provider Radio Cards */}
-        <div className="qm-ai-provider-grid" role="radiogroup" aria-label="AI Sağlayıcı Seçimi">
+        <div
+          className="qm-ai-provider-grid qm-stagger"
+          role="radiogroup"
+          aria-label="AI Sağlayıcı"
+        >
           {AI_PROVIDER_LIST.map((prov) => {
             const selected = prov.id === activeId;
             return (
@@ -147,14 +158,14 @@ export function AiSettingsSection(): JSX.Element {
                 type="button"
                 role="radio"
                 aria-checked={selected}
-                className={`qm-ai-provider-card ${selected ? 'active' : ''}`}
+                title={prov.shortDesc}
+                className={`qm-ai-provider-card qm-press ${selected ? 'active' : ''}`}
                 onClick={() => void setActiveProvider(prov.id)}
               >
                 <div className="qm-ai-provider-top">
                   <span>{prov.label}</span>
                   {selected && <Icon name="check" size={16} />}
                 </div>
-                <span className="qm-ai-provider-desc">{prov.shortDesc}</span>
               </button>
             );
           })}
@@ -162,12 +173,15 @@ export function AiSettingsSection(): JSX.Element {
 
         {/* Selected Online/Custom Provider Configuration */}
         {isOnline && entry && (
-          <div className="qm-ai-config-box">
-            {/* Base URL for custom / openrouter */}
+          <div className="qm-ai-config-box qm-fade-in">
             {(activeId === 'custom' || activeId === 'openrouter') && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                <div className="qm-set-row-label">
+                  <span className="qm-field-label">Temel URL</span>
+                  {activeId === 'custom' && <InfoTip text={customUrlInfo} size={14} />}
+                </div>
                 <TextField
-                  label="Temel URL (Base URL)"
+                  aria-label="Temel URL"
                   value={entry.baseUrl ?? activeProvider.defaultBaseUrl ?? ''}
                   onChange={(e) =>
                     void patchProviderEntry(activeId as OnlineProviderId, {
@@ -175,13 +189,6 @@ export function AiSettingsSection(): JSX.Element {
                     })
                   }
                   placeholder={activeProvider.defaultBaseUrl}
-                  hint={
-                    activeId === 'custom'
-                      ? platform.kind === 'web'
-                        ? 'Yerel Ollama için OLLAMA_ORIGINS=* ile başlatın; macOS/Android uygulamasında CORS kısıtı yoktur.'
-                        : 'Yerel Ollama veya LM Studio uç noktasına doğrudan (CORS olmadan) bağlanır.'
-                      : undefined
-                  }
                 />
                 {activeId === 'custom' && (
                   <div className="qm-chip-group">
@@ -194,7 +201,7 @@ export function AiSettingsSection(): JSX.Element {
                         })
                       }
                     >
-                      Ollama ({OLLAMA_DEFAULT_BASE})
+                      Ollama
                     </Chip>
                     <Chip
                       selected={(entry.baseUrl ?? '') === LM_STUDIO_DEFAULT_BASE}
@@ -204,7 +211,7 @@ export function AiSettingsSection(): JSX.Element {
                         })
                       }
                     >
-                      LM Studio (127.0.0.1:1234)
+                      LM Studio
                     </Chip>
                   </div>
                 )}
@@ -214,11 +221,11 @@ export function AiSettingsSection(): JSX.Element {
             {/* API Key */}
             <div className="qm-ai-input-row">
               <TextField
-                label={activeProvider.needsKey ? 'API Anahtarı' : 'API Anahtarı (isteğe bağlı)'}
+                label="API Anahtarı"
                 type={showKey ? 'text' : 'password'}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={activeProvider.needsKey ? 'Anahtarınızı yapıştırın…' : 'Yerel Ollama için boş bırakılabilir'}
+                placeholder={activeProvider.needsKey ? 'Anahtar…' : 'İsteğe bağlı'}
                 value={entry.apiKey}
                 onChange={(e) =>
                   void patchProviderEntry(activeId as OnlineProviderId, {
@@ -231,7 +238,7 @@ export function AiSettingsSection(): JSX.Element {
                 variant="secondary"
                 size="md"
                 icon={showKey ? 'eye-off' : 'eye'}
-                aria-label={showKey ? 'Anahtarı gizle' : 'Anahtarı göster'}
+                aria-label={showKey ? 'Gizle' : 'Göster'}
                 onClick={() => setShowKey((s) => !s)}
               />
               <Button
@@ -248,7 +255,7 @@ export function AiSettingsSection(): JSX.Element {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
               <div className="qm-ai-input-row">
                 <TextField
-                  label="Model Adı"
+                  label="Model"
                   value={entry.model}
                   placeholder={activeProvider.defaultModel}
                   onChange={(e) =>
@@ -265,7 +272,7 @@ export function AiSettingsSection(): JSX.Element {
                     loading={fetchingModels}
                     onClick={() => void handleFetchModels()}
                   >
-                    Modelleri Getir
+                    Modeller
                   </Button>
                 )}
               </div>
@@ -296,10 +303,10 @@ export function AiSettingsSection(): JSX.Element {
                 loading={testing}
                 onClick={() => void handleTestConnection()}
               >
-                Bağlantıyı Test Et
+                Test Et
               </Button>
               <Button variant="ghost" size="sm" icon="trash" onClick={() => void handleClearCache()}>
-                AI Önbelleğini Temizle
+                Önbelleği Sil
               </Button>
             </div>
 
@@ -318,29 +325,42 @@ export function AiSettingsSection(): JSX.Element {
 
         {/* Global AI Preferences */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <Switch
-            label="Soru görselini AI'a gönder"
-            description="Görsel gönderimi açıkken fotoğraf 1280 px'e küçültülüp analiz edilir."
-            checked={ai.sendImages}
-            disabled={!isOnline}
-            onChange={(checked) =>
-              void updateSettings({
-                ai: { ...ai, sendImages: checked },
-              })
-            }
-          />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <Switch
+                label="Görsel Gönder"
+                checked={ai.sendImages}
+                disabled={!isOnline}
+                onChange={(checked) =>
+                  void updateSettings({
+                    ai: { ...ai, sendImages: checked },
+                  })
+                }
+              />
+            </div>
+            <InfoTip
+              text="Açıkken soru fotoğrafı 1280 px'e küçültülerek seçili AI sağlayıcısına analiz için gönderilir."
+              size={14}
+            />
+          </div>
 
           <div className="qm-field">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label htmlFor="qm-ai-temp" className="qm-field-label">
-                Yanıt Sıcaklığı (Temperature)
-              </label>
+              <span className="qm-set-row-label">
+                <label htmlFor="qm-ai-temp" className="qm-field-label">
+                  Sıcaklık
+                </label>
+                <InfoTip
+                  text="0.0 daha kesin ve tutarlı, 1.0 daha esnek ve yaratıcı yanıtlar üretir."
+                  size={14}
+                />
+              </span>
               <span className="tabular" style={{ fontSize: 'var(--fs-xs)', fontWeight: 700 }}>
                 {ai.temperature.toFixed(1)}
               </span>
             </div>
             <div className="qm-ai-slider-row">
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Kesin (0.0)</span>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Kesin</span>
               <input
                 id="qm-ai-temp"
                 type="range"
@@ -355,29 +375,27 @@ export function AiSettingsSection(): JSX.Element {
                   })
                 }
               />
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Esnek (1.0)</span>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Esnek</span>
             </div>
           </div>
 
-          <Switch
-            label="API anahtarlarını .qmark yedeğine dahil et"
-            description="Güvenlik için kapalı kalması önerilir. Açarsanız yedek dosyasını başkalarıyla paylaşmayın."
-            checked={ai.includeKeysInBackup}
-            onChange={(checked) =>
-              void updateSettings({
-                ai: { ...ai, includeKeysInBackup: checked },
-              })
-            }
-          />
-        </div>
-
-        {/* Privacy Notice */}
-        <div className="qm-ai-privacy">
-          <Icon name="shield" size={18} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 1 }} />
-          <span>
-            <strong>Gizlilik:</strong> API anahtarların yalnızca cihazında saklanır ve iznin olmadan
-            yedeklere eklenmez. Çevrimdışı rehber tüm 23 YKS dersinde ücretsiz çalışır.
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <Switch
+                label="Anahtarları Yedekle"
+                checked={ai.includeKeysInBackup}
+                onChange={(checked) =>
+                  void updateSettings({
+                    ai: { ...ai, includeKeysInBackup: checked },
+                  })
+                }
+              />
+            </div>
+            <InfoTip
+              text="Güvenlik için kapalı kalması önerilir. Açıkken API anahtarları .qmark yedeğine yazılır."
+              size={14}
+            />
+          </div>
         </div>
       </div>
     </Card>

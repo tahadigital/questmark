@@ -16,11 +16,13 @@ html {
   font-family: var(--font-ui);
   font-size: var(--fs-m);
   line-height: 1.5;
-  color: var(--text);
-  background-color: var(--bg);
+  color: var(--section-ink, var(--text));
+  background-color: var(--section-bg, var(--bg));
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   color-scheme: light;
+  transition: background-color calc(var(--dur-3) * var(--motion)) var(--ease);
 }
 
 html[data-theme="dark"] {
@@ -29,13 +31,14 @@ html[data-theme="dark"] {
 
 body {
   position: relative;
-  background-color: var(--bg);
-  color: var(--text);
-  overflow-x: hidden;
+  background-color: var(--section-bg, var(--bg));
+  color: var(--section-ink, var(--text));
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color calc(var(--dur-3) * var(--motion)) var(--ease);
 }
 
-/* Subtle editorial ambient emerald & amber mesh glow for tactile Liquid Glass refraction */
+/* Section-tinted ambient atmospheric glow */
 body::before {
   content: "";
   position: fixed;
@@ -43,10 +46,10 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(640px circle at 12% -6%, var(--ambient-emerald), transparent 62%),
-    radial-gradient(560px circle at 92% 14%, var(--ambient-amber), transparent 60%),
-    radial-gradient(520px circle at 78% 92%, var(--ambient-emerald), transparent 64%),
-    radial-gradient(460px circle at 10% 88%, var(--ambient-info), transparent 65%);
+    radial-gradient(680px circle at 14% -4%, var(--section-glow, var(--ambient-emerald)), transparent 64%),
+    radial-gradient(560px circle at 92% 16%, var(--section-glow, var(--ambient-amber)), transparent 62%),
+    radial-gradient(540px circle at 76% 96%, var(--section-glow, var(--ambient-info)), transparent 66%);
+  transition: background calc(var(--dur-3) * var(--motion)) var(--ease);
 }
 
 /* Liquid Glass utility classes */
@@ -148,8 +151,16 @@ a:hover {
   z-index: 1;
   display: flex;
   min-height: 100%;
-  background: transparent;
-  color: var(--text);
+  background-color: var(--section-bg, var(--bg));
+  color: var(--section-ink, var(--text));
+  transition: background-color calc(var(--dur-3) * var(--motion)) var(--ease);
+}
+
+/* Hide shell chrome whenever an in-page focus layer is active */
+.qm-shell:has(.qm-focus-layer) .qm-rail,
+.qm-shell:has(.qm-focus-layer) .qm-bottom-nav,
+.qm-shell:has(.qm-focus-layer) .qm-mobile-topbar {
+  display: none;
 }
 
 .qm-rail {
@@ -159,17 +170,20 @@ a:hover {
 .qm-main {
   flex: 1;
   min-width: 0;
+  overflow-x: clip;
   padding-top: var(--safe-top);
   padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--space-6));
 }
 
 .qm-main.qm-main-fullscreen {
-  padding-bottom: var(--safe-bottom);
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 100dvh;
 }
 
 .qm-page {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: var(--space-4);
 }
@@ -185,9 +199,10 @@ a:hover {
 .qm-page-title {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+  color: var(--section-ink, var(--text));
 }
 
 .qm-page-subtitle {
@@ -196,7 +211,7 @@ a:hover {
   color: var(--text-2);
 }
 
-/* Mobile Floating Liquid Glass Bottom Dock */
+/* Mobile Floating Bottom Dock */
 .qm-bottom-nav {
   position: fixed;
   left: 10px;
@@ -208,7 +223,7 @@ a:hover {
   background: var(--glass-bg-strong);
   backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur-heavy)) saturate(var(--glass-saturate));
-  border: 1px solid var(--glass-border);
+  border: 1.5px solid var(--section-border, var(--glass-border));
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
@@ -225,45 +240,41 @@ a:hover {
   min-height: var(--tap);
   border: none;
   background: transparent;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: var(--radius-m);
   padding: 4px;
-  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
-    transform var(--dur-1) var(--ease);
 }
 
 .qm-nav-item:hover {
-  color: var(--text);
+  color: var(--section-ink, var(--text));
 }
 
 .qm-nav-item.active {
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary-soft) 72%, transparent);
+  color: var(--section-accent, var(--primary));
+  background: var(--section-soft, var(--primary-soft));
 }
 
 .qm-nav-fab {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   margin: 0 auto;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 20px;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
   background: linear-gradient(
     155deg,
-    color-mix(in srgb, var(--primary) 86%, #ffffff 18%),
-    var(--primary)
+    color-mix(in srgb, var(--section-accent, var(--primary)) 84%, #ffffff 16%),
+    var(--section-accent, var(--primary))
   );
-  color: var(--primary-ink);
+  color: var(--section-accent-ink, var(--primary-ink));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    0 8px 22px color-mix(in srgb, var(--primary) 36%, transparent);
-  transform: translateY(-8px);
-  transition: transform var(--dur-1) var(--ease-spring), filter var(--dur-1) var(--ease),
-    box-shadow var(--dur-1) var(--ease);
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 8px 22px color-mix(in srgb, var(--section-accent, var(--primary)) 40%, transparent);
+  transform: translateY(-9px);
 }
 
 .qm-nav-fab:hover {
@@ -271,10 +282,10 @@ a:hover {
 }
 
 .qm-nav-fab:active {
-  transform: translateY(-5px) scale(0.95);
+  transform: translateY(-6px) scale(0.94);
 }
 
-/* Mobile Compact Liquid Glass Brand Topbar (< 900px) */
+/* Mobile Compact Brand Topbar (< 900px) */
 .qm-mobile-topbar {
   position: sticky;
   top: 0;
@@ -282,12 +293,11 @@ a:hover {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
-  padding: 8px 10px 7px;
+  padding: 8px 14px;
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border-bottom: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--section-border, var(--glass-border));
   box-shadow: var(--glass-highlight);
 }
 
@@ -305,113 +315,96 @@ a:hover {
   border: none;
   background: transparent;
   padding: 2px 0;
-  color: var(--text);
+  color: var(--section-ink, var(--text));
   flex-shrink: 0;
-}
-
-.qm-mobile-topbar-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.qm-mobile-cohort-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--glass-border));
-  background: color-mix(in srgb, var(--primary-soft) 68%, var(--surface));
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .qm-tour-help-btn {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg-subtle);
-  color: var(--text-2);
+  border: 1.5px solid var(--section-border, var(--glass-border));
+  background: var(--section-surface, var(--surface));
+  color: var(--section-ink, var(--text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
 }
 
 .qm-tour-help-btn:hover {
-  background: var(--primary-soft);
-  border-color: color-mix(in srgb, var(--primary) 42%, transparent);
-  color: var(--primary);
+  background: var(--section-soft, var(--primary-soft));
+  border-color: var(--section-accent, var(--primary));
+  color: var(--section-accent, var(--primary));
 }
 
-.qm-mobile-quick-links {
+/* Add Sheet — 3 Big Choices (Fotoğraf, Tara, PDF) */
+.qm-add-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+@media (max-width: 360px) {
+  .qm-add-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+.qm-add-choice {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  justify-content: center;
+  gap: 12px;
+  min-height: 128px;
+  padding: 18px 10px;
+  border-radius: 22px;
+  border: 1.5px solid var(--tile-border);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-bg) 82%, #ffffff 18%),
+    var(--tile-bg)
+  );
+  color: var(--tile-ink);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--tile-accent) 16%, transparent);
 }
 
-.qm-mobile-quick-links::-webkit-scrollbar {
-  display: none;
+[data-theme="dark"] .qm-add-choice {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-bg) 92%, #ffffff 6%),
+    var(--tile-bg)
+  );
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
 }
 
-.qm-mobile-quick-pill {
+.qm-add-choice:hover {
+  border-color: var(--tile-accent);
+  transform: translateY(-2px);
+}
+
+.qm-add-choice-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: var(--tile-icon-bg);
+  color: var(--tile-icon-ink);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg-subtle);
-  color: var(--text-2);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  box-shadow: var(--glass-highlight);
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  justify-content: center;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--tile-accent) 34%, transparent);
 }
 
-.qm-mobile-quick-pill.active,
-.qm-mobile-quick-pill:hover {
-  background: var(--primary-soft);
-  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
-  color: var(--primary);
+.qm-add-choice-label {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--tile-ink);
 }
 
-.qm-mobile-quick-pill:active {
-  transform: scale(0.96);
-}
-
-@media (max-width: 390px) {
-  .qm-mobile-topbar {
-    padding: 7px 8px 6px;
-  }
-
-  .qm-mobile-quick-links {
-    gap: 4px;
-  }
-
-  .qm-mobile-quick-pill {
-    padding: 3px 7px;
-    font-size: 10.5px;
-  }
-}
-
-/* Desktop Left Liquid Glass Rail >= 900px */
+/* Desktop Left Rail >= 900px */
 @media (min-width: 900px) {
   .qm-bottom-nav,
   .qm-mobile-topbar {
@@ -424,21 +417,21 @@ a:hover {
     left: 0;
     bottom: 0;
     width: var(--rail-w);
-    background: var(--glass-bg);
+    background: var(--glass-bg-strong);
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border-right: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight), 4px 0 24px rgb(30 34 39 / 0.04);
+    border-right: 1.5px solid var(--section-border, var(--glass-border));
+    box-shadow: var(--glass-highlight), 4px 0 24px rgb(17 22 28 / 0.05);
     display: flex;
     flex-direction: column;
     padding: var(--space-4) var(--space-3);
-    gap: 6px;
+    gap: 8px;
     overflow-y: auto;
     z-index: 40;
   }
 
   [data-theme="dark"] .qm-rail {
-    box-shadow: var(--glass-highlight), 6px 0 32px rgb(0 0 0 / 0.36);
+    box-shadow: var(--glass-highlight), 6px 0 32px rgb(0 0 0 / 0.4);
   }
 
   .qm-main {
@@ -455,22 +448,17 @@ a:hover {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-2) var(--space-2);
+    padding: var(--space-1) var(--space-2) var(--space-3);
     border: none;
     background: transparent;
     text-align: left;
-    color: var(--text);
+    color: var(--section-ink, var(--text));
   }
 
-  .qm-rail-section-label {
-    margin-top: var(--space-2);
-    padding: var(--space-2) var(--space-3) 2px;
-    border-top: 1px solid var(--glass-border);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-3);
+  .qm-rail-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   .qm-rail-link {
@@ -478,42 +466,34 @@ a:hover {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    min-height: 42px;
+    min-height: 46px;
     padding: 0 var(--space-3);
     border-radius: var(--radius-m);
-    border: 1px solid transparent;
+    border: 1.5px solid transparent;
     background: transparent;
     color: var(--text-2);
     font-size: var(--fs-s);
-    font-weight: 600;
+    font-weight: 700;
     text-align: left;
-    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
-      border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
-  }
-
-  .qm-rail-sublink {
-    min-height: 36px;
-    padding: 0 10px;
-    font-size: 13px;
   }
 
   .qm-rail-link:hover {
-    background: var(--glass-bg-subtle);
-    border-color: var(--glass-border);
-    color: var(--text);
+    background: var(--section-surface, var(--surface));
+    border-color: var(--section-border, var(--border));
+    color: var(--section-ink, var(--text));
   }
 
   .qm-rail-link.active {
-    background: color-mix(in srgb, var(--primary-soft) 84%, var(--surface));
-    border-color: color-mix(in srgb, var(--primary) 30%, transparent);
-    color: var(--primary);
+    background: var(--section-soft, var(--primary-soft));
+    border-color: color-mix(in srgb, var(--section-accent, var(--primary)) 45%, transparent);
+    color: var(--section-accent, var(--primary));
     box-shadow: var(--glass-highlight);
   }
 
   .qm-rail-link-left {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 11px;
     min-width: 0;
   }
 
@@ -529,12 +509,12 @@ a:hover {
 
   .qm-kbd {
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-3);
-    background: var(--glass-bg-subtle);
-    border: 1px solid var(--glass-border);
-    border-radius: 5px;
-    padding: 1px 5px;
+    background: var(--section-surface, var(--surface));
+    border: 1px solid var(--section-border, var(--border));
+    border-radius: 6px;
+    padding: 1px 6px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     white-space: nowrap;
     flex-shrink: 0;
@@ -543,12 +523,9 @@ a:hover {
   .qm-rail-footer {
     margin-top: auto;
     padding-top: var(--space-3);
-    border-top: 1px solid var(--glass-border);
+    border-top: 1px solid var(--section-border, var(--glass-border));
     font-size: var(--fs-xs);
-    color: var(--text-3);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    color: var(--text-2);
   }
 
   .qm-rail-footer-row {
@@ -558,11 +535,10 @@ a:hover {
     gap: var(--space-2);
   }
 
-  .qm-rail-footer-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
+  .qm-rail-countdown {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--section-ink, var(--text));
   }
 }
 
@@ -965,27 +941,7 @@ a:hover {
   .qm-mobile-topbar {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background: var(--surface) !important;
-    border-color: var(--border) !important;
+    background: var(--section-surface, var(--surface)) !important;
+    border-color: var(--section-border, var(--border)) !important;
   }
-}
-
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-[data-reduce-motion="true"] *,
-[data-reduce-motion="true"] *::before,
-[data-reduce-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
 }

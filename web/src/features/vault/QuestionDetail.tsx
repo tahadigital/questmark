@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { SocraticPanel, type SocraticResult } from '../../ai/ui/SocraticPanel';
-import { goBack, navigate } from '../../app/router';
+import { navigate } from '../../app/router';
 import {
   deleteBlobIfUnreferenced,
   getBlob,
@@ -40,9 +40,12 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  InfoTip,
   Modal,
+  PageHeader,
   SegmentedControl,
   Select,
+  Sheet,
   TextArea,
   TextField,
   VoiceNoteControl,
@@ -50,11 +53,13 @@ import {
 import { isBlindSpotEligible, isLeechQuestion } from './analytics';
 import { renderShareableQuestionCard, shareCardFilename } from './shareCard';
 
+type DetailSection = 'answer' | 'rule' | 'note' | 'stats' | 'history';
+
 const SRS_STATE_LABELS: Record<0 | 1 | 2 | 3, string> = {
   0: 'Yeni',
   1: 'Öğreniliyor',
   2: 'Tekrar',
-  3: 'Yeniden Öğrenme',
+  3: 'Yeniden',
 };
 
 function BlobThumbButton({
@@ -72,7 +77,7 @@ function BlobThumbButton({
   return (
     <button
       type="button"
-      className={`qm-qdetail-thumb-btn ${active ? 'active' : ''}`}
+      className={`qm-qdetail-thumb-btn qm-press ${active ? 'active' : ''}`}
       onClick={onClick}
       aria-label={label}
     >
@@ -98,12 +103,12 @@ function SolutionGalleryItem({
   return (
     <div className="qm-qdetail-viewer">
       <div className="qm-qdetail-viewer-tools">
-        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700 }}>Çözüm Görseli {index + 1}</span>
+        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700 }}>Çözüm {index + 1}</span>
         <div style={{ display: 'flex', gap: 4 }}>
           <Button variant="ghost" size="sm" icon="zoom-in" onClick={() => setZoomed((z) => !z)}>
             {zoomed ? 'Normal' : 'Yakınlaştır'}
           </Button>
-          <IconButton icon="trash" label="Çözüm görselini kaldır" size={16} onClick={onRemove} />
+          <IconButton icon="trash" label="Kaldır" size={16} onClick={onRemove} />
         </div>
       </div>
       <div
@@ -113,11 +118,11 @@ function SolutionGalleryItem({
         {url ? (
           <img
             src={url}
-            alt={`Çözüm görseli ${index + 1}`}
+            alt={`Çözüm ${index + 1}`}
             style={{ transform: zoomed ? 'scale(1.85)' : 'scale(1)' }}
           />
         ) : (
-          <div style={{ padding: 24, color: 'var(--text-3)' }}>Görsel yükleniyor...</div>
+          <div style={{ padding: 24, color: 'var(--text-3)' }}>Yükleniyor...</div>
         )}
       </div>
     </div>
@@ -140,6 +145,9 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [dimPaper, setDimPaper] = useState(false);
+  const [openSection, setOpenSection] = useState<DetailSection | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
   const [noteDraft, setNoteDraft] = useState('');
   const [noteDirty, setNoteDirty] = useState(false);
   const [goldenRuleDraft, setGoldenRuleDraft] = useState('');
@@ -167,6 +175,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
   useEffect(() => {
     setActiveImgIdx(0);
     setZoomLevel(1);
+    setOpenSection(null);
     setNoteDirty(false);
     setGoldenRuleDirty(false);
   }, [questionId]);
@@ -186,6 +195,10 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
   const activeBlobId = question?.imageIds[activeImgIdx] ?? question?.imageIds[0] ?? null;
   const activeImgUrl = useBlobUrl(activeBlobId);
 
+  const toggleSection = (sec: DetailSection) => {
+    setOpenSection((prev) => (prev === sec ? null : sec));
+  };
+
   const openEditModal = () => {
     if (!question) return;
     setEditExam(question.exam);
@@ -197,6 +210,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     setEditSource(question.source ?? '');
     setEditUserAnswer(question.userAnswer);
     setEditDifficulty(question.difficulty);
+    setMenuOpen(false);
     setEditOpen(true);
   };
 
@@ -215,7 +229,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
       difficulty: editDifficulty,
     });
     setEditOpen(false);
-    toast('Soru bilgileri güncellendi', 'success');
+    toast('Güncellendi', 'success');
   };
 
   const handleSaveNote = async () => {
@@ -242,7 +256,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     if (prevId && prevId !== stored.id) {
       await deleteBlobIfUnreferenced(prevId);
     }
-    toast('Sesli çözüm notu kaydedildi', 'success');
+    toast('Ses kaydedildi', 'success');
   };
 
   const handleDeleteAudio = async () => {
@@ -252,7 +266,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     if (prevId) {
       await deleteBlobIfUnreferenced(prevId);
     }
-    toast('Sesli çözüm notu silindi', 'info');
+    toast('Ses silindi', 'info');
   };
 
   const handleShareQuestionCard = async () => {
@@ -284,9 +298,10 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
       });
       const filename = shareCardFilename(question);
       await platform.shareFile(filename, pngBlob, 'image/png');
+      setMenuOpen(false);
     } catch (err) {
       toast(
-        `Soru kartı paylaşılamadı: ${err instanceof Error ? err.message : String(err)}`,
+        `Paylaşılamadı: ${err instanceof Error ? err.message : String(err)}`,
         'error',
       );
     } finally {
@@ -297,20 +312,23 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
   const handleSetCorrectAnswer = async (choice: Choice | null) => {
     if (!question) return;
     await Questions.update(question.id, { correctAnswer: choice });
-    toast(choice ? `Doğru cevap ${choice} olarak kaydedildi` : 'Doğru cevap temizlendi', 'info');
+    toast(choice ? `Doğru: ${choice}` : 'Temizlendi', 'info');
   };
 
   const handleToggleBookmark = async () => {
     if (!question) return;
     const next = question.bookmarked === 1 ? 0 : 1;
     await Questions.update(question.id, { bookmarked: next });
-    toast(next === 1 ? 'Kitap seçkisine eklendi' : 'Kitap seçkisinden çıkarıldı', 'success');
+    toast(next === 1 ? 'Seçkiye eklendi' : 'Seçkiden çıkarıldı', 'success');
+    setMenuOpen(false);
   };
 
   const handleToggleFavorite = async () => {
     if (!question) return;
     const next = question.favorite === 1 ? 0 : 1;
     await Questions.update(question.id, { favorite: next });
+    toast(next === 1 ? 'Favorilere eklendi' : 'Favoriden çıkarıldı', 'info');
+    setMenuOpen(false);
   };
 
   const handleAddTag = async () => {
@@ -347,7 +365,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     await Questions.update(question.id, {
       solutionImageIds: [...question.solutionImageIds, ...newIds],
     });
-    toast(`${newIds.length} çözüm görseli eklendi`, 'success');
+    toast(`${newIds.length} çözüm eklendi`, 'success');
   };
 
   const handleRemoveSolutionPhoto = async (blobId: string) => {
@@ -355,7 +373,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     await Questions.update(question.id, {
       solutionImageIds: question.solutionImageIds.filter((id) => id !== blobId),
     });
-    toast('Çözüm görseli kaldırıldı', 'info');
+    toast('Çözüm kaldırıldı', 'info');
   };
 
   const handleManualErrorLog = async () => {
@@ -370,7 +388,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     await Questions.update(question.id, { errorTypes: nextTypes });
     setErrDraftNote('');
     setLogErrOpen(false);
-    toast('Hata kaydı eklendi', 'success');
+    toast('Hata eklendi', 'success');
   };
 
   const handleSocraticResult = async (res: SocraticResult) => {
@@ -389,7 +407,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
       await Questions.update(question.id, { errorTypes: nextTypes, aiNote: nextAiNote });
     }
     setSocraticOpen(false);
-    toast('Rehber notu kaydedildi', 'success');
+    toast('Rehber kaydedildi', 'success');
   };
 
   const handleReviewQuestion = () => {
@@ -431,9 +449,9 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
 
   if (question === undefined) {
     return (
-      <div className={embedded ? '' : 'qm-page'}>
-        <Card>
-          <p className="qm-vault-muted">Soru yükleniyor...</p>
+      <div className={embedded ? '' : 'qm-page qm-vault-page'}>
+        <Card className="qm-section-card">
+          <p className="qm-vault-muted">Yükleniyor...</p>
         </Card>
       </div>
     );
@@ -441,12 +459,11 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
 
   if (!question || question.deletedAt !== null) {
     return (
-      <div className={embedded ? '' : 'qm-page'}>
-        <Card>
+      <div className={embedded ? '' : 'qm-page qm-vault-page'}>
+        <Card className="qm-section-card">
           <EmptyState
             icon="alert"
             title="Soru bulunamadı"
-            description="Bu soru silinmiş veya mevcut değil."
             action={
               <Button variant="secondary" onClick={() => (onClose ? onClose() : navigate('#/vault'))}>
                 Kasaya Dön
@@ -466,110 +483,51 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
   const editSubjects = subjectsByExam(editExam);
   const editTopics = topicsOf(editSubjectId);
 
+  const sectionToggles: { id: DetailSection; label: string; hasDot?: boolean }[] = [
+    { id: 'answer', label: 'Cevap', hasDot: Boolean(question.correctAnswer || question.solutionImageIds.length) },
+    { id: 'rule', label: 'Kural', hasDot: Boolean(question.goldenRule?.trim()) },
+    { id: 'note', label: 'Not', hasDot: Boolean(question.note.trim() || question.audioNoteId || question.tags.length) },
+    { id: 'stats', label: 'Durum' },
+    { id: 'history', label: 'Geçmiş', hasDot: errorEntries.length > 0 || reviewLogs.length > 0 },
+  ];
+
   const content = (
     <div className="qm-qdetail">
       {/* Header */}
-      <div className="qm-qdetail-head">
-        <div>
-          {!embedded && (
+      {embedded ? (
+        <div className="qm-qdetail-head">
+          <h2 className="qm-qdetail-embedded-title">{topic?.name ?? subj?.name ?? 'Soru'}</h2>
+          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+            <IconButton
+              icon="external-link"
+              label="Tam sayfa"
+              onClick={() => navigate(`#/vault/q/${question.id}`)}
+            />
+            {onClose && <IconButton icon="x" label="Kapat" onClick={onClose} />}
+          </div>
+        </div>
+      ) : (
+        <PageHeader
+          title={topic?.name ?? subj?.name ?? 'Soru'}
+          back="#/vault"
+          info="Görseli incele, tek tıkla tekrar et veya alttaki sekmelerden cevap, kural ve notlarını yönet."
+          actions={
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
-              icon="arrow-left"
-              onClick={() => goBack('#/vault')}
-              style={{ marginBottom: 6, marginLeft: -8 }}
+              aria-label="Diğer işlemler"
+              onClick={() => setMenuOpen(true)}
+              className="qm-overflow-btn qm-press"
+              data-testid="question-more-btn"
             >
-              Kasaya Dön
+              ⋯
             </Button>
-          )}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-            <Badge tone="primary">
-              {question.exam} · {subj?.name ?? question.subjectId}
-            </Badge>
-            <Badge tone={INTENT_TONES[question.intent]}>{INTENT_LABELS[question.intent]}</Badge>
-            {leech && <Badge tone="danger">Kronik Hata</Badge>}
-            {blindSpot && <Badge tone="violet">Kör Nokta</Badge>}
-          </div>
-          <h2 style={{ margin: '6px 0 2px', fontSize: 'var(--fs-l)', lineHeight: 1.3 }}>
-            {topic?.name ?? 'Konu belirtilmedi'}
-          </h2>
-          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
-            {[
-              deneme ? `${deneme.name}${question.questionNo != null ? ` · Soru ${question.questionNo}` : ''}` : question.source,
-              `Eklendi: ${formatTrDate(question.createdAt, 'short')}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-        </div>
+          }
+        />
+      )}
 
-        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-          <IconButton
-            icon="star"
-            label={question.favorite === 1 ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-            onClick={handleToggleFavorite}
-            style={{ color: question.favorite === 1 ? 'var(--accent)' : undefined }}
-          />
-          {embedded && (
-            <>
-              <IconButton
-                icon="external-link"
-                label="Tam sayfada aç"
-                onClick={() => navigate(`#/vault/q/${question.id}`)}
-              />
-              {onClose && <IconButton icon="x" label="Paneli kapat" onClick={onClose} />}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Quick actions */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        <Button variant="primary" size="sm" icon="play" onClick={handleReviewQuestion}>
-          Tekrar Et
-        </Button>
-        <Button
-          variant={question.bookmarked === 1 ? 'primary' : 'secondary'}
-          size="sm"
-          icon="bookmark"
-          onClick={handleToggleBookmark}
-        >
-          {question.bookmarked === 1 ? 'Kitap Seçkisinde' : 'Kitap Seçkisine Ekle'}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="sparkles"
-          onClick={() => setSocraticOpen(true)}
-        >
-          AI Rehber
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="share"
-          loading={sharingCard}
-          onClick={() => void handleShareQuestionCard()}
-          data-testid="share-question-card-btn"
-        >
-          Soru Kartı PNG Paylaş
-        </Button>
-        <Button variant="secondary" size="sm" icon="edit" onClick={openEditModal}>
-          Düzenle
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="trash"
-          onClick={() => setDeleteOpen(true)}
-          style={{ color: 'var(--danger)' }}
-        >
-          Sil
-        </Button>
-      </div>
-
-      {/* Zoomable Question Image Viewer */}
-      <div className="qm-qdetail-viewer">
+      {/* 1. IMAGE FIRST */}
+      <div className="qm-qdetail-viewer qm-fade-in">
         <div className="qm-qdetail-viewer-tools">
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <Button
@@ -581,34 +539,20 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
               {zoomLevel === 1 ? 'Yakınlaştır' : `${Math.round(zoomLevel * 100)}%`}
             </Button>
             {zoomLevel > 1 && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setZoomLevel((z) => Math.min(3, Math.round((z + 0.5) * 10) / 10))}
-                >
-                  +
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setZoomLevel(1)}>
-                  Sıfırla
-                </Button>
-              </>
+              <Button variant="ghost" size="sm" onClick={() => setZoomLevel(1)}>
+                Sıfırla
+              </Button>
             )}
           </div>
-          <Chip
-            selected={dimPaper}
-            tone="neutral"
-            onClick={() => setDimPaper((d) => !d)}
-          >
+          <Chip selected={dimPaper} tone="neutral" onClick={() => setDimPaper((d) => !d)}>
             <Icon name="moon" size={14} />
-            Sayfayı karart
+            Karart
           </Chip>
         </div>
 
         <div
           className={`qm-qdetail-stage ${zoomLevel > 1 ? 'zoomed' : ''} ${dimPaper ? 'dim-paper' : ''}`}
           onClick={() => setZoomLevel((z) => (z > 1 ? 1 : 2))}
-          title="Yakınlaştırmak için tıkla"
         >
           {activeImgUrl ? (
             <img
@@ -617,7 +561,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
               style={{ transform: `scale(${zoomLevel})` }}
             />
           ) : (
-            <div style={{ padding: 36, color: 'var(--text-3)' }}>Görsel bulunamadı</div>
+            <div style={{ padding: 36, color: 'var(--text-3)' }}>Görsel yok</div>
           )}
         </div>
 
@@ -639,348 +583,455 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
         )}
       </div>
 
-      {/* Correct Answer A-E + Solution Gallery */}
-      <Card>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <div className="qm-section-head">
-            <div>
-              <h3 className="qm-section-title">Doğru Cevap & Çözüm</h3>
-              {question.userAnswer && (
-                <p className="qm-section-sub">İşaretlediğin şık: {question.userAnswer}</p>
-              )}
-            </div>
-            <Button variant="secondary" size="sm" icon="camera" onClick={handleAddSolutionPhoto}>
-              Çözüm Foto Ekle
-            </Button>
-          </div>
+      {/* 2. KEY FACTS AS CHIPS */}
+      <div className="qm-qdetail-facts qm-stagger">
+        <Badge tone="primary">
+          {question.exam} · {subj?.short ?? question.subjectId}
+        </Badge>
+        <Badge tone={INTENT_TONES[question.intent]}>{INTENT_LABELS[question.intent]}</Badge>
+        {question.correctAnswer && (
+          <Badge tone="success">Cevap {question.correctAnswer}</Badge>
+        )}
+        <Badge tone={question.srs.due <= now ? 'warning' : 'neutral'}>
+          {formatRelativeDays(question.srs.due, now)}
+        </Badge>
+        {deneme && (
+          <Badge tone="neutral">
+            {deneme.name}
+            {question.questionNo != null ? ` S.${question.questionNo}` : ''}
+          </Badge>
+        )}
+        {!deneme && question.source && <Badge tone="neutral">{question.source}</Badge>}
+        {leech && <Badge tone="danger">Kronik</Badge>}
+        {blindSpot && <Badge tone="violet">Kör Nokta</Badge>}
+        {question.favorite === 1 && (
+          <Badge tone="warning">
+            <Icon name="star" size={11} />
+            Favori
+          </Badge>
+        )}
+        {question.bookmarked === 1 && (
+          <Badge tone="info">
+            <Icon name="bookmark" size={11} />
+            Seçki
+          </Badge>
+        )}
+      </div>
 
-          <div className="qm-choice-strip">
-            {CHOICE_LIST.map((ch) => (
-              <button
-                key={ch}
-                type="button"
-                className={`qm-choice-btn ${question.correctAnswer === ch ? 'active' : ''}`}
-                onClick={() => handleSetCorrectAnswer(question.correctAnswer === ch ? null : ch)}
-              >
-                {ch}
-              </button>
-            ))}
-            {question.correctAnswer && (
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--success)', fontWeight: 700, marginLeft: 4 }}>
-                Doğru: {question.correctAnswer}
-              </span>
+      {/* 3. PRIMARY ACTION + OVERFLOW (fewer simultaneous buttons) */}
+      <div className="qm-qdetail-primary-bar">
+        <Button
+          variant="primary"
+          size="md"
+          icon="play"
+          onClick={handleReviewQuestion}
+          className="qm-press"
+          style={{ flex: 1 }}
+        >
+          Tekrar Et
+        </Button>
+        {embedded && (
+          <Button
+            variant="secondary"
+            size="md"
+            aria-label="Diğer işlemler"
+            onClick={() => setMenuOpen(true)}
+            className="qm-overflow-btn qm-press"
+            data-testid="question-more-btn"
+          >
+            ⋯
+          </Button>
+        )}
+      </div>
+
+      {/* 4. SECONDARY SECTIONS BEHIND 1-WORD TOGGLES */}
+      <div className="qm-detail-toggles" role="tablist" aria-label="Soru bölümleri">
+        {sectionToggles.map((sec) => {
+          const active = openSection === sec.id;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`qm-detail-toggle-btn qm-press ${active ? 'active' : ''}`}
+              onClick={() => toggleSection(sec.id)}
+              data-testid={`qdetail-toggle-${sec.id}`}
+            >
+              <span>{sec.label}</span>
+              {sec.hasDot && <span className="qm-detail-toggle-dot" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Expanded Section: Cevap */}
+      {openSection === 'answer' && (
+        <Card className="qm-section-card qm-fade-in">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <div className="qm-section-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <h3 className="qm-section-title">Doğru Cevap</h3>
+                {question.userAnswer && <Badge tone="neutral">İşaret: {question.userAnswer}</Badge>}
+              </div>
+              <Button variant="secondary" size="sm" icon="camera" onClick={handleAddSolutionPhoto}>
+                Çözüm Ekle
+              </Button>
+            </div>
+
+            <div className="qm-choice-strip">
+              {CHOICE_LIST.map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  className={`qm-choice-btn qm-press ${question.correctAnswer === ch ? 'active' : ''}`}
+                  onClick={() => handleSetCorrectAnswer(question.correctAnswer === ch ? null : ch)}
+                >
+                  {ch}
+                </button>
+              ))}
+            </div>
+
+            {question.solutionImageIds.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {question.solutionImageIds.map((sid, idx) => (
+                  <SolutionGalleryItem
+                    key={sid}
+                    blobId={sid}
+                    index={idx}
+                    dimPaper={dimPaper}
+                    onRemove={() => handleRemoveSolutionPhoto(sid)}
+                  />
+                ))}
+              </div>
             )}
           </div>
+        </Card>
+      )}
 
-          {question.solutionImageIds.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {question.solutionImageIds.map((sid, idx) => (
-                <SolutionGalleryItem
-                  key={sid}
-                  blobId={sid}
-                  index={idx}
-                  dimPaper={dimPaper}
-                  onRemove={() => handleRemoveSolutionPhoto(sid)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {/* Altın Kural (Editable Golden Rule Card) */}
-      <Card className="qm-golden-rule-card">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-          <div className="qm-section-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Icon name="award" size={16} style={{ color: 'var(--accent)' }} />
-              <h3 className="qm-section-title">Altın Kural</h3>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate('#/vault/rules')}>
-              Defteri Aç
-            </Button>
-          </div>
-          <TextArea
-            aria-label="Altın Kural"
-            value={goldenRuleDraft}
-            onChange={(e) => {
-              setGoldenRuleDraft(e.target.value);
-              setGoldenRuleDirty(true);
-            }}
-            placeholder="Bu sorudan çıkardığın 1–2 cümlelik kritik kural, formül veya tuzak uyarısı..."
-            rows={2}
-            data-testid="question-golden-rule-input"
-          />
-          {goldenRuleDirty && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setGoldenRuleDraft(question.goldenRule ?? '');
-                  setGoldenRuleDirty(false);
-                }}
-              >
-                Vazgeç
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                icon="check"
-                onClick={() => void handleSaveGoldenRule()}
-                data-testid="question-golden-rule-save"
-              >
-                Altın Kuralı Kaydet
+      {/* Expanded Section: Kural */}
+      {openSection === 'rule' && (
+        <Card className="qm-golden-rule-card qm-fade-in">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            <div className="qm-section-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Icon name="award" size={16} style={{ color: 'var(--accent)' }} />
+                <h3 className="qm-section-title">Altın Kural</h3>
+                <InfoTip text="Bu sorudan çıkardığın kısa kural veya tuzak uyarısı Altın Kurallar defterine eklenir." />
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => navigate('#/vault/rules')}>
+                Defter
               </Button>
             </div>
-          )}
-        </div>
-      </Card>
-
-      {/* Feynman Voice Note Control */}
-      <Card>
-        <VoiceNoteControl
-          blobId={question.audioNoteId}
-          onSaveAudio={handleSaveAudio}
-          onDeleteAudio={handleDeleteAudio}
-        />
-      </Card>
-
-      {/* Notes & Tags */}
-      <Card>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <TextArea
-            label="Kişisel Notun"
-            value={noteDraft}
-            onChange={(e) => {
-              setNoteDraft(e.target.value);
-              setNoteDirty(true);
-            }}
-            placeholder="Kilit fikir, formül veya dikkat edilecek nokta..."
-          />
-          {noteDirty && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setNoteDraft(question.note);
-                  setNoteDirty(false);
-                }}
-              >
-                Vazgeç
-              </Button>
-              <Button variant="primary" size="sm" onClick={handleSaveNote}>
-                Notu Kaydet
-              </Button>
-            </div>
-          )}
-
-          {question.aiNote && (
-            <div
-              style={{
-                padding: 10,
-                borderRadius: 'var(--radius-s)',
-                background: 'var(--primary-soft)',
-                fontSize: 'var(--fs-xs)',
-                whiteSpace: 'pre-line',
+            <TextArea
+              aria-label="Altın Kural"
+              value={goldenRuleDraft}
+              onChange={(e) => {
+                setGoldenRuleDraft(e.target.value);
+                setGoldenRuleDirty(true);
               }}
-            >
-              <strong style={{ display: 'block', marginBottom: 4, color: 'var(--primary)' }}>
-                Sokratik Rehber Notları
-              </strong>
-              {question.aiNote}
-            </div>
-          )}
+              placeholder="Kritik kural veya formül..."
+              rows={2}
+              data-testid="question-golden-rule-input"
+            />
+            {goldenRuleDirty && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setGoldenRuleDraft(question.goldenRule ?? '');
+                    setGoldenRuleDirty(false);
+                  }}
+                >
+                  Vazgeç
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon="check"
+                  onClick={() => void handleSaveGoldenRule()}
+                  data-testid="question-golden-rule-save"
+                >
+                  Kaydet
+                </Button>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
 
-          {/* Tags */}
-          <div>
-            <div className="qm-field-label" style={{ marginBottom: 6 }}>
-              Etiketler
-            </div>
-            <div className="qm-chip-group" style={{ marginBottom: 8 }}>
-              {question.tags.map((tag) => (
-                <Chip key={tag} onRemove={() => handleRemoveTag(tag)}>
-                  #{tag}
-                </Chip>
-              ))}
-              {question.tags.length === 0 && (
-                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>Etiket yok</span>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <TextField
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void handleAddTag();
-                  }
+      {/* Expanded Section: Not */}
+      {openSection === 'note' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }} className="qm-fade-in">
+          <Card className="qm-section-card">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              <TextArea
+                label="Not"
+                value={noteDraft}
+                onChange={(e) => {
+                  setNoteDraft(e.target.value);
+                  setNoteDirty(true);
                 }}
-                placeholder="Etiket ekle (Enter)..."
-                aria-label="Yeni etiket"
+                placeholder="Kilit fikir veya formül..."
               />
-              <Button variant="secondary" size="sm" onClick={handleAddTag}>
-                Ekle
-              </Button>
-            </div>
-          </div>
-        </div>
-      </Card>
+              {noteDirty && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setNoteDraft(question.note);
+                      setNoteDirty(false);
+                    }}
+                  >
+                    Vazgeç
+                  </Button>
+                  <Button variant="primary" size="sm" onClick={handleSaveNote}>
+                    Kaydet
+                  </Button>
+                </div>
+              )}
 
-      {/* FSRS & Kör Nokta Status */}
-      <Card>
-        <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
-          <div>
-            <h3 className="qm-section-title">FSRS & Kör Nokta Durumu</h3>
-            <p className="qm-section-sub">
-              Son kavrama:{' '}
-              {question.mastery.lastUnderstanding
-                ? UNDERSTANDING_LABELS[question.mastery.lastUnderstanding]
-                : 'Henüz değerlendirilmedi'}
-            </p>
-          </div>
-          <Badge tone={question.srs.due <= now ? 'warning' : 'success'}>
-            {formatRelativeDays(question.srs.due, now)}
-          </Badge>
-        </div>
+              {question.aiNote && (
+                <div className="qm-ai-note-box">
+                  <strong>AI Rehber</strong>
+                  <div>{question.aiNote}</div>
+                </div>
+              )}
 
-        <div className="qm-fsrs-grid">
-          <div className="qm-fsrs-stat">
-            <span>Durum</span>
-            <strong>{SRS_STATE_LABELS[question.srs.state]}</strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Hatırlama (R%)</span>
-            <strong className="tabular">%{retrievabilityPct}</strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Kararlılık (S)</span>
-            <strong className="tabular">{question.srs.stability.toFixed(1)} gün</strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Tekrar / Takılma</span>
-            <strong className="tabular">
-              {question.srs.reps} / {question.stuckCount}
-            </strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Hata (Lapses)</span>
-            <strong className="tabular">{question.srs.lapses}</strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Tam Seri</span>
-            <strong className="tabular">{question.mastery.tamStreak}</strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Kör Nokta Kontrol</span>
-            <strong className="tabular">
-              {question.mastery.blindSpotCatches}/{question.mastery.blindSpotChecks} yakalandı
-            </strong>
-          </div>
-          <div className="qm-fsrs-stat">
-            <span>Kör Nokta Vadesi</span>
-            <strong>
-              {question.mastery.blindSpotDueAt
-                ? formatRelativeDays(question.mastery.blindSpotDueAt, now)
-                : '—'}
-            </strong>
-          </div>
-        </div>
-      </Card>
-
-      {/* Error History Timeline */}
-      <Card>
-        <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
-          <div>
-            <h3 className="qm-section-title">Hata Geçmişi</h3>
-            <p className="qm-section-sub">Bu soruda kaydedilen takılma nedenleri</p>
-          </div>
-          <Button variant="secondary" size="sm" icon="plus" onClick={() => setLogErrOpen(true)}>
-            Hata Ekle
-          </Button>
-        </div>
-
-        {errorEntries.length === 0 && question.errorTypes.length === 0 ? (
-          <p className="qm-vault-muted">Henüz hata kaydı yok.</p>
-        ) : (
-          <div className="qm-timeline">
-            {errorEntries.map((entry) => (
-              <div key={entry.id} className="qm-timeline-item">
-                <span
-                  className="qm-timeline-dot"
-                  style={{ backgroundColor: ERROR_TYPE_COLORS[entry.errorType] }}
-                />
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <strong>{ERROR_TYPE_LABELS[entry.errorType]}</strong>
-                    <span style={{ color: 'var(--text-3)' }}>{formatTrDate(entry.at, 'short')}</span>
+              <div>
+                <div className="qm-field-label" style={{ marginBottom: 6 }}>
+                  Etiketler
+                </div>
+                {question.tags.length > 0 && (
+                  <div className="qm-chip-group" style={{ marginBottom: 8 }}>
+                    {question.tags.map((tag) => (
+                      <Chip key={tag} onRemove={() => handleRemoveTag(tag)}>
+                        #{tag}
+                      </Chip>
+                    ))}
                   </div>
-                  {entry.note && <div style={{ color: 'var(--text-2)', marginTop: 2 }}>{entry.note}</div>}
+                )}
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <TextField
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleAddTag();
+                      }
+                    }}
+                    placeholder="Etiket..."
+                    aria-label="Yeni etiket"
+                  />
+                  <Button variant="secondary" size="sm" onClick={handleAddTag}>
+                    Ekle
+                  </Button>
                 </div>
               </div>
-            ))}
-            {errorEntries.length === 0 && question.errorTypes.length > 0 && (
-              <div className="qm-chip-group">
-                {question.errorTypes.map((et) => (
-                  <span
-                    key={et}
-                    className="qm-err-pill"
-                    style={{ borderColor: ERROR_TYPE_COLORS[et], color: ERROR_TYPE_COLORS[et] }}
-                  >
-                    {ERROR_TYPE_LABELS[et]}
-                  </span>
-                ))}
-              </div>
+            </div>
+          </Card>
+
+          <Card className="qm-section-card">
+            <VoiceNoteControl
+              blobId={question.audioNoteId}
+              onSaveAudio={handleSaveAudio}
+              onDeleteAudio={handleDeleteAudio}
+            />
+          </Card>
+        </div>
+      )}
+
+      {/* Expanded Section: Durum */}
+      {openSection === 'stats' && (
+        <Card className="qm-section-card qm-fade-in">
+          <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <h3 className="qm-section-title">FSRS Durumu</h3>
+              <InfoTip text="FSRS algoritması hatırlama olasılığını (R%) ve bir sonraki tekrar tarihini hesaplar." />
+            </div>
+            {question.mastery.lastUnderstanding && (
+              <Badge tone="primary">
+                {UNDERSTANDING_LABELS[question.mastery.lastUnderstanding]}
+              </Badge>
             )}
           </div>
-        )}
 
-        {reviewLogs.length > 0 && (
-          <div style={{ marginTop: 'var(--space-4)' }}>
-            <div className="qm-field-label" style={{ marginBottom: 8 }}>
-              Tekrar Geçmişi ({reviewLogs.length})
+          <div className="qm-fsrs-grid">
+            <div className="qm-fsrs-stat">
+              <span>Durum</span>
+              <strong>{SRS_STATE_LABELS[question.srs.state]}</strong>
             </div>
-            <div className="qm-timeline">
-              {[...reviewLogs]
-                .reverse()
-                .slice(0, 8)
-                .map((log) => (
-                  <div key={log.id} className="qm-timeline-item">
-                    <span
-                      className="qm-timeline-dot"
-                      style={{
-                        backgroundColor:
-                          log.outcome === 'solved'
-                            ? 'var(--success)'
-                            : log.outcome === 'stuck'
-                              ? 'var(--danger)'
-                              : 'var(--info)',
-                      }}
-                    />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                        <span>
-                          <strong>{OUTCOME_LABELS[log.outcome]}</strong>
-                          {log.understanding ? ` · ${UNDERSTANDING_LABELS[log.understanding]}` : ''}
-                          {log.isBlindSpot === 1 ? ' · Kör Nokta' : ''}
-                        </span>
-                        <span style={{ color: 'var(--text-3)' }}>{formatTrDate(log.at, 'short')}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            <div className="qm-fsrs-stat">
+              <span>Hatırlama</span>
+              <strong className="tabular">%{retrievabilityPct}</strong>
+            </div>
+            <div className="qm-fsrs-stat">
+              <span>Kararlılık</span>
+              <strong className="tabular">{question.srs.stability.toFixed(1)} g</strong>
+            </div>
+            <div className="qm-fsrs-stat">
+              <span>Tekrar / Takılma</span>
+              <strong className="tabular">
+                {question.srs.reps} / {question.stuckCount}
+              </strong>
+            </div>
+            <div className="qm-fsrs-stat">
+              <span>Hata</span>
+              <strong className="tabular">{question.srs.lapses}</strong>
+            </div>
+            <div className="qm-fsrs-stat">
+              <span>Tam Seri</span>
+              <strong className="tabular">{question.mastery.tamStreak}</strong>
             </div>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
+
+      {/* Expanded Section: Geçmiş */}
+      {openSection === 'history' && (
+        <Card className="qm-section-card qm-fade-in">
+          <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
+            <h3 className="qm-section-title">Hata Geçmişi</h3>
+            <Button variant="secondary" size="sm" icon="plus" onClick={() => setLogErrOpen(true)}>
+              Hata Ekle
+            </Button>
+          </div>
+
+          {errorEntries.length === 0 && question.errorTypes.length === 0 ? (
+            <p className="qm-vault-muted">Kayıt yok</p>
+          ) : (
+            <div className="qm-timeline">
+              {errorEntries.map((entry) => (
+                <div key={entry.id} className="qm-timeline-item">
+                  <span
+                    className="qm-timeline-dot"
+                    style={{ backgroundColor: ERROR_TYPE_COLORS[entry.errorType] }}
+                  />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <strong>{ERROR_TYPE_LABELS[entry.errorType]}</strong>
+                      <span style={{ color: 'var(--text-3)' }}>{formatTrDate(entry.at, 'short')}</span>
+                    </div>
+                    {entry.note && <div style={{ color: 'var(--text-2)', marginTop: 2 }}>{entry.note}</div>}
+                  </div>
+                </div>
+              ))}
+              {errorEntries.length === 0 && question.errorTypes.length > 0 && (
+                <div className="qm-chip-group">
+                  {question.errorTypes.map((et) => (
+                    <span
+                      key={et}
+                      className="qm-err-pill"
+                      style={{ borderColor: ERROR_TYPE_COLORS[et], color: ERROR_TYPE_COLORS[et] }}
+                    >
+                      {ERROR_TYPE_LABELS[et]}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {reviewLogs.length > 0 && (
+            <div style={{ marginTop: 'var(--space-4)' }}>
+              <div className="qm-field-label" style={{ marginBottom: 8 }}>
+                Tekrarlar ({reviewLogs.length})
+              </div>
+              <div className="qm-timeline">
+                {[...reviewLogs]
+                  .reverse()
+                  .slice(0, 8)
+                  .map((log) => (
+                    <div key={log.id} className="qm-timeline-item">
+                      <span
+                        className="qm-timeline-dot"
+                        style={{
+                          backgroundColor:
+                            log.outcome === 'solved'
+                              ? 'var(--success)'
+                              : log.outcome === 'stuck'
+                                ? 'var(--danger)'
+                                : 'var(--info)',
+                        }}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <span>
+                            <strong>{OUTCOME_LABELS[log.outcome]}</strong>
+                            {log.understanding ? ` · ${UNDERSTANDING_LABELS[log.understanding]}` : ''}
+                          </span>
+                          <span style={{ color: 'var(--text-3)' }}>{formatTrDate(log.at, 'short')}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Overflow Actions Sheet ("⋯") */}
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="İşlemler">
+        <div className="qm-sheet-actions-list">
+          <Button
+            variant="secondary"
+            icon="sparkles"
+            onClick={() => {
+              setMenuOpen(false);
+              setSocraticOpen(true);
+            }}
+          >
+            AI Rehber
+          </Button>
+          <Button
+            variant="secondary"
+            icon="bookmark"
+            onClick={handleToggleBookmark}
+          >
+            {question.bookmarked === 1 ? 'Seçkiden Çıkar' : 'Kitap Seçkisi'}
+          </Button>
+          <Button
+            variant="secondary"
+            icon="star"
+            onClick={handleToggleFavorite}
+          >
+            {question.favorite === 1 ? 'Favoriden Çıkar' : 'Favori'}
+          </Button>
+          <Button
+            variant="secondary"
+            icon="share"
+            loading={sharingCard}
+            onClick={() => void handleShareQuestionCard()}
+            data-testid="share-question-card-btn"
+          >
+            PNG Paylaş
+          </Button>
+          <Button variant="secondary" icon="edit" onClick={openEditModal}>
+            Düzenle
+          </Button>
+          <Button
+            variant="ghost"
+            icon="trash"
+            style={{ color: 'var(--danger)' }}
+            onClick={() => {
+              setMenuOpen(false);
+              setDeleteOpen(true);
+            }}
+          >
+            Sil
+          </Button>
+        </div>
+      </Sheet>
 
       {/* Edit Metadata Modal */}
       <Modal
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title="Soru Bilgilerini Düzenle"
+        title="Soruyu Düzenle"
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditOpen(false)}>
@@ -1021,7 +1072,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
             onChange={setEditTopicId}
           />
           <Select
-            label="Kayıt Niyeti"
+            label="Niyet"
             value={editIntent}
             options={INTENT_LIST.map((i) => ({ value: i, label: INTENT_LABELS[i] }))}
             onChange={(v) => setEditIntent(v as Intent)}
@@ -1029,7 +1080,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
           <Select
             label="Deneme"
             value={editDenemeId}
-            placeholder="Bağımsız soru"
+            placeholder="Bağımsız"
             options={denemeler.map((d) => ({ value: d.id, label: `${d.name} (${d.date})` }))}
             onChange={setEditDenemeId}
           />
@@ -1042,14 +1093,14 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
               onChange={(e) => setEditQuestionNo(e.target.value)}
             />
             <TextField
-              label="Kaynak / Yayınevi"
+              label="Kaynak"
               value={editSource}
               onChange={(e) => setEditSource(e.target.value)}
             />
           </div>
           <div>
             <div className="qm-field-label" style={{ marginBottom: 6 }}>
-              Senin Cevabın
+              Cevabın
             </div>
             <div className="qm-choice-strip">
               {CHOICE_LIST.map((ch) => (
@@ -1066,7 +1117,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
           </div>
           <div>
             <div className="qm-field-label" style={{ marginBottom: 6 }}>
-              Zorluk (1–5)
+              Zorluk
             </div>
             <div className="qm-choice-strip">
               {([1, 2, 3, 4, 5] as const).map((lvl) => (
@@ -1088,7 +1139,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
       <Modal
         open={logErrOpen}
         onClose={() => setLogErrOpen(false)}
-        title="Hata Tipi Kaydet"
+        title="Hata Ekle"
         footer={
           <>
             <Button variant="ghost" onClick={() => setLogErrOpen(false)}>
@@ -1114,10 +1165,10 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
             ))}
           </div>
           <TextArea
-            label="Kısa Açıklama (opsiyonel)"
+            label="Not"
             value={errDraftNote}
             onChange={(e) => setErrDraftNote(e.target.value)}
-            placeholder="Neden takıldığını tek cümleyle yaz..."
+            placeholder="Kısa neden..."
           />
         </div>
       </Modal>
@@ -1136,7 +1187,7 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
       <ConfirmDialog
         open={deleteOpen}
         title="Soruyu sil"
-        description="Bu soru kasadan kaldırılacak. Devam etmek istiyor musun?"
+        description="Bu soru kasadan kaldırılacak."
         confirmLabel="Sil"
         danger
         onConfirm={handleDeleteConfirm}
@@ -1145,5 +1196,5 @@ export function QuestionDetail({ questionId, embedded = false, onClose, onDelete
     </div>
   );
 
-  return embedded ? content : <div className="qm-page">{content}</div>;
+  return embedded ? content : <div className="qm-page qm-vault-page">{content}</div>;
 }

@@ -22,61 +22,36 @@ import {
   Button,
   Chip,
   Icon,
+  InfoTip,
   Modal,
   SegmentedControl,
   Switch,
   TextField,
-  type IconName,
 } from '../../ui';
 import { startAppTour } from '../tour';
 
 interface YearOption {
   year: YksYear;
   label: string;
-  gradeLabel: string;
-  curriculumLabel: string;
+  tag: string;
   defaultGrade: GradeLevel;
 }
 
 const YEAR_OPTIONS: readonly YearOption[] = [
-  {
-    year: 2027,
-    label: 'YKS 2027',
-    gradeLabel: '12. Sınıf / Mezun',
-    curriculumLabel: 'Klasik MEB Müfredatı',
-    defaultGrade: '12',
-  },
-  {
-    year: 2028,
-    label: 'YKS 2028',
-    gradeLabel: '11. Sınıf',
-    curriculumLabel: 'Türkiye Yüzyılı Maarif Modeli',
-    defaultGrade: '11',
-  },
-  {
-    year: 2029,
-    label: 'YKS 2029',
-    gradeLabel: '10. Sınıf',
-    curriculumLabel: 'Türkiye Yüzyılı Maarif Modeli',
-    defaultGrade: '10',
-  },
+  { year: 2027, label: 'YKS 2027', tag: 'Klasik', defaultGrade: '12' },
+  { year: 2028, label: 'YKS 2028', tag: 'Maarif', defaultGrade: '11' },
+  { year: 2029, label: 'YKS 2029', tag: 'Maarif', defaultGrade: '10' },
 ] as const;
 
 const FIELD_OPTIONS: ReadonlyArray<{ value: YksField; label: string }> = [
-  { value: 'SAY', label: 'SAY (Sayısal)' },
-  { value: 'EA', label: 'EA (Eşit Ağırlık)' },
-  { value: 'SOZ', label: 'SÖZ (Sözel)' },
-  { value: 'DIL', label: 'DİL (YDT)' },
+  { value: 'SAY', label: 'SAY' },
+  { value: 'EA', label: 'EA' },
+  { value: 'SOZ', label: 'SÖZ' },
+  { value: 'DIL', label: 'DİL' },
 ];
 
 const DAILY_GOAL_PRESETS = [10, 20, 30, 50] as const;
-const STUDY_MINUTE_PRESETS = [45, 90, 120, 180] as const;
-
-const STEP_BADGES = [
-  '1 / 3 · Aktif Tekrar',
-  '2 / 3 · Kör Nokta',
-  '3 / 3 · Yerel & Gizli',
-] as const;
+const TOTAL_STEPS = 3;
 
 function defaultGradeForYear(year: YksYear): GradeLevel {
   if (year === 2028) return '11';
@@ -99,8 +74,6 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
   );
   const [examDate, setExamDate] = useState(settings.examDate);
   const [dailyGoal, setDailyGoal] = useState(settings.dailyGoal);
-  const [dailyStudyMinutes, setDailyStudyMinutes] = useState(settings.dailyStudyMinutes ?? 90);
-
   const [remindersEnabled, setRemindersEnabled] = useState(
     settings.streakReminders?.enabled ?? false,
   );
@@ -113,10 +86,8 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
   const [reminderTone, setReminderTone] = useState<'calm' | 'energetic'>(
     settings.streakReminders?.motivationalTone ?? DEFAULT_STREAK_REMINDERS.motivationalTone,
   );
-  const [permHint, setPermHint] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
 
-  // Sync local state cleanly whenever the onboarding modal opens
   useEffect(() => {
     if (!open) return;
     const yr = settings.yksYear ?? 2027;
@@ -126,17 +97,15 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
     setGradeLevel(settings.gradeLevel ?? defaultGradeForYear(yr));
     setExamDate(settings.examDate);
     setDailyGoal(settings.dailyGoal);
-    setDailyStudyMinutes(settings.dailyStudyMinutes ?? 90);
     setRemindersEnabled(settings.streakReminders?.enabled ?? false);
     setPermissionAsked(settings.streakReminders?.permissionAsked ?? false);
     setReminderTime(settings.streakReminders?.reminderTime ?? '19:30');
     setReminderTone(settings.streakReminders?.motivationalTone ?? 'calm');
-    setPermHint(null);
   }, [open]);
 
   const detectedSystem = detectCurriculumSystem(yksYear, 'auto');
   const isMaarif = detectedSystem === 'maarif';
-  const isLast = step === STEP_BADGES.length - 1;
+  const isLast = step === TOTAL_STEPS - 1;
   const remaining = daysUntil(examDate);
 
   const handleSelectYear = (year: YksYear) => {
@@ -147,17 +116,13 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
 
   const handleToggleReminders = async (enabled: boolean) => {
     setRemindersEnabled(enabled);
-    setPermHint(null);
     if (!enabled) return;
-
     setPermissionAsked(true);
     const status = await requestStreakNotificationPermission();
     if (status === 'denied') {
-      setPermHint('Tarayıcı bildirim izni kapalı; dilediğinde Ayarlar’dan izin verebilirsin.');
-    } else if (status === 'unsupported') {
-      setPermHint('Bu tarayıcı yerel bildirimleri desteklemiyor; uygulama içi seri takibin aktif kalır.');
-    } else {
-      setPermHint('Harika! Her gün seçtiğin saatte sakin bir hatırlatma hazır.');
+      toast('Tarayıcı bildirim izni kapalı.', 'info');
+    } else if (status === 'granted') {
+      toast('Hatırlatıcı hazır.', 'success');
     }
   };
 
@@ -169,7 +134,6 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
       curriculumOverride: 'auto',
       examDate: examDate || defaultExamDateForYksYear(yksYear),
       dailyGoal,
-      dailyStudyMinutes,
       streakReminders: {
         ...DEFAULT_STREAK_REMINDERS,
         ...(settings.streakReminders ?? {}),
@@ -204,39 +168,30 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
       await persistOnboardingSettings();
       const counts = await seedDemoData();
       await setOnboardingDone(true);
-      toast(`${counts.questions} örnek YKS sorusu ve ${counts.denemeler} deneme yüklendi.`, 'success');
+      toast(`${counts.questions} örnek soru yüklendi.`, 'success');
       onClose();
       navigate('#/review');
     } catch (err) {
       console.error('[onboarding] seed failed:', err);
-      toast('Örnek veriler yüklenirken hata oluştu.', 'error');
+      toast('Örnek veriler yüklenemedi.', 'error');
     } finally {
       setLoadingDemo(false);
     }
   };
 
-  const readyPills: ReadonlyArray<{ icon: IconName; title: string; sub: string }> = [
-    { icon: 'flame', title: 'Seri Rozetleri', sub: '10–200 gün ödülleri' },
-    {
-      icon: 'book-open',
-      title: isMaarif ? 'Maarif Konuları' : 'Klasik Konular',
-      sub: isMaarif ? `YKS ${yksYear} Maarif` : 'YKS 2027 TYT–AYT',
-    },
-    { icon: 'calendar', title: 'Program & Kronometre', sub: 'Uyum + ders sayacı' },
-    { icon: 'vault', title: 'Soru Kasası', sub: 'FSRS & Kör Nokta' },
-  ];
-
   return (
-    <Modal open={open} onClose={finishEmpty} title="Questmark'a Hoş Geldin" dismissible={!loadingDemo}>
+    <Modal open={open} onClose={finishEmpty} title="Questmark" dismissible={!loadingDemo}>
       <div className="qm-onb-wrap">
         {/* Progress Header */}
         <div className="qm-onb-top">
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <BrandMark size={24} variant="tile" />
-            <Badge tone="primary">{STEP_BADGES[step]}</Badge>
+            <Badge tone="primary" className="tabular">
+              {step + 1} / {TOTAL_STEPS}
+            </Badge>
           </div>
           <div className="qm-onb-dots" aria-hidden="true">
-            {STEP_BADGES.map((_, idx) => (
+            {[0, 1, 2].map((idx) => (
               <span
                 key={idx}
                 className={`qm-onb-dot ${idx === step ? 'active' : idx < step ? 'done' : ''}`}
@@ -245,17 +200,18 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
           </div>
         </div>
 
-        {/* STEP 1 — YKS Year & Auto Curriculum Detection */}
+        {/* STEP 1 — YKS Year & Field */}
         {step === 0 && (
-          <div className="qm-onb-step">
-            <div>
-              <h3 className="qm-onb-title">Hangi YKS&apos;ye Giriyorsun?</h3>
-              <p className="qm-onb-sub">
-                Sınav yılına göre müfredat havuzun ve geri sayımın otomatik ayarlanır.
-              </p>
+          <div key="step-0" className="qm-onb-v5-step">
+            <div className="qm-onb-v5-head">
+              <h3 className="qm-onb-v5-title">YKS Yılın?</h3>
+              <InfoTip
+                text="Sınav yılına göre müfredat havuzun (YKS 2028+ Maarif Modeli, 2027 Klasik MEB) ve geri sayımın otomatik ayarlanır."
+                size={16}
+              />
             </div>
 
-            <div className="qm-onb-year-grid" role="radiogroup" aria-label="YKS Sınav Yılı">
+            <div className="qm-onb-year-grid qm-stagger" role="radiogroup" aria-label="YKS Yılı">
               {YEAR_OPTIONS.map((opt) => {
                 const selected = yksYear === opt.year;
                 return (
@@ -265,21 +221,18 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
                     role="radio"
                     aria-checked={selected}
                     data-testid={`onboarding-year-${opt.year}`}
-                    className={`qm-onb-year-card ${selected ? 'selected' : ''}`}
+                    className={`qm-onb-year-card qm-press ${selected ? 'selected' : ''}`}
                     onClick={() => handleSelectYear(opt.year)}
                   >
-                    <div className="qm-onb-year-head">
-                      <span className="qm-onb-year-label tabular">{opt.label}</span>
-                      <span className="qm-onb-year-grade">{opt.gradeLabel}</span>
-                    </div>
-                    <span className="qm-onb-year-curr">{opt.curriculumLabel}</span>
+                    <span className="qm-onb-year-label tabular">{opt.label}</span>
+                    <span className="qm-onb-year-grade">{opt.tag}</span>
                   </button>
                 );
               })}
             </div>
 
             <div className="qm-field">
-              <span className="qm-field-label">Hedef Alanın</span>
+              <span className="qm-field-label">Alan</span>
               <div className="qm-chip-group">
                 {FIELD_OPTIONS.map((opt) => (
                   <Chip
@@ -294,42 +247,30 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
             </div>
 
             <div
-              className={`qm-onb-callout ${isMaarif ? 'is-maarif' : 'is-klasik'}`}
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
               data-testid="onboarding-curriculum-detected"
             >
-              <span className="qm-onb-callout-icon">
-                <Icon name={isMaarif ? 'sparkles' : 'book-open'} size={18} />
-              </span>
-              <div className="qm-onb-callout-copy">
-                <strong className="qm-onb-callout-title">
-                  {isMaarif
-                    ? 'Türkiye Yüzyılı Maarif Modeli algılandı'
-                    : 'Klasik MEB Müfredatı (YKS 2027) seçildi'}
-                </strong>
-                <p className="qm-onb-callout-desc">
-                  {yksYear === 2028
-                    ? '11. sınıf Maarif konuları + YKS 2028 TYT havuzu senin için otomatik hazırlandı.'
-                    : yksYear === 2029
-                      ? '10. sınıf Maarif temeli + YKS 2029 TYT havuzu senin için otomatik hazırlandı.'
-                      : 'Güncel YKS 2027 TYT ve AYT konu havuzu aktif.'}
-                </p>
-              </div>
+              <Badge tone={isMaarif ? 'primary' : 'info'}>
+                <Icon name={isMaarif ? 'sparkles' : 'book-open'} size={13} />
+                <span>{isMaarif ? 'Maarif Modeli' : 'Klasik MEB'}</span>
+              </Badge>
             </div>
           </div>
         )}
 
-        {/* STEP 2 — Daily Goal & Opt-In Streak Reminder */}
+        {/* STEP 2 — Daily Goal & Reminder */}
         {step === 1 && (
-          <div className="qm-onb-step">
-            <div>
-              <h3 className="qm-onb-title">Günlük Hedef &amp; Seri Hatırlatıcı</h3>
-              <p className="qm-onb-sub">
-                Kendi temponu seç. Kör Nokta kontrolü ve FSRS tekrarların bu hedefe göre dengelenir.
-              </p>
+          <div key="step-1" className="qm-onb-v5-step">
+            <div className="qm-onb-v5-head">
+              <h3 className="qm-onb-v5-title">Günlük Hedefin?</h3>
+              <InfoTip
+                text="Günlük tekrar hedefin FSRS planlayıcısını dengeler. İstersen günlük seri hatırlatıcısı da açabilirsin."
+                size={16}
+              />
             </div>
 
             <div className="qm-field">
-              <span className="qm-field-label">Günlük Tekrar Hedefi (Kart)</span>
+              <span className="qm-field-label">Günlük Kart</span>
               <div className="qm-chip-group">
                 {DAILY_GOAL_PRESETS.map((goal) => (
                   <Chip
@@ -343,35 +284,19 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
               </div>
             </div>
 
-            <div className="qm-field">
-              <span className="qm-field-label">Günlük Çalışma Süresi</span>
-              <div className="qm-chip-group">
-                {STUDY_MINUTE_PRESETS.map((mins) => (
-                  <Chip
-                    key={mins}
-                    selected={dailyStudyMinutes === mins}
-                    onClick={() => setDailyStudyMinutes(mins)}
-                  >
-                    {mins} dk
-                  </Chip>
-                ))}
-              </div>
-            </div>
-
             <div className="qm-onb-reminder-box">
               <Switch
-                label="Günlük seri & motivasyon hatırlatıcısı"
-                description="İsteğe bağlı — gün içinde çalışmadıysan nazikçe hatırlatır."
+                label="Seri Hatırlatıcı"
                 checked={remindersEnabled}
                 onChange={(checked) => void handleToggleReminders(checked)}
               />
 
               {remindersEnabled && (
-                <div className="qm-onb-reminder-controls">
+                <div className="qm-onb-reminder-controls qm-fade-in">
                   <div className="qm-onb-reminder-row">
-                    <div className="qm-field" style={{ flex: '1 1 130px' }}>
+                    <div className="qm-field" style={{ flex: '1 1 120px' }}>
                       <label htmlFor="qm-onb-rem-time" className="qm-field-label">
-                        Hatırlatma Saati
+                        Saat
                       </label>
                       <input
                         id="qm-onb-rem-time"
@@ -381,8 +306,8 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
                         onChange={(e) => setReminderTime(e.target.value || '19:30')}
                       />
                     </div>
-                    <div className="qm-field" style={{ flex: '1.2 1 160px' }}>
-                      <span className="qm-field-label">Mesaj Tonu</span>
+                    <div className="qm-field" style={{ flex: '1.2 1 150px' }}>
+                      <span className="qm-field-label">Ton</span>
                       <SegmentedControl<'calm' | 'energetic'>
                         ariaLabel="Hatırlatma tonu"
                         fullWidth
@@ -395,53 +320,52 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
                       />
                     </div>
                   </div>
-                  {permHint && <p className="qm-onb-perm-hint">{permHint}</p>}
                 </div>
               )}
-
-              <p className="qm-onb-reminder-note">
-                İstemediğin an Ayarlar&apos;dan tek dokunuşla kapatabilirsin.
-              </p>
             </div>
           </div>
         )}
 
-        {/* STEP 3 — Ready Preview & Launch Tour / Direct / Demo */}
+        {/* STEP 3 — Ready */}
         {step === 2 && (
-          <div className="qm-onb-step">
-            <div>
-              <h3 className="qm-onb-title">%100 Cihazında · Başlamaya Hazırsın</h3>
-              <p className="qm-onb-sub">
-                Hesap yok, reklam yok, abonelik yok. Tüm soruların ve programın yalnızca sende saklanır.
-              </p>
-            </div>
-
-            <div className="qm-onb-ready-grid">
-              {readyPills.map((item) => (
-                <div key={item.title} className="qm-onb-ready-pill">
-                  <span className="qm-onb-ready-icon">
-                    <Icon name={item.icon} size={17} />
-                  </span>
-                  <div className="qm-onb-ready-copy">
-                    <strong>{item.title}</strong>
-                    <span>{item.sub}</span>
-                  </div>
-                </div>
-              ))}
+          <div key="step-2" className="qm-onb-v5-step">
+            <div className="qm-onb-v5-head">
+              <h3 className="qm-onb-v5-title">Hazırsın!</h3>
+              <InfoTip
+                text="Hesap yok, reklam yok, abonelik yok. Tüm soruların ve çalışma verilerin yalnızca bu cihazda saklanır."
+                size={16}
+              />
             </div>
 
             <div className="qm-onb-date-box">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 8,
+                }}
+              >
+                <span className="qm-field-label">Sınav Tarihi</span>
+                {remaining > 0 && (
+                  <Badge tone="primary" className="tabular">
+                    {remaining} gün
+                  </Badge>
+                )}
+              </div>
               <TextField
                 type="date"
-                label="Hedef YKS (TYT) Sınav Tarihin"
+                aria-label="Sınav Tarihi"
                 value={examDate}
                 onChange={(e) => setExamDate(e.target.value)}
-                hint={
-                  remaining > 0
-                    ? `Geri sayım: YKS ${yksYear}'ye ${remaining} gün. İstediğin zaman Ayarlar'dan güncelleyebilirsin.`
-                    : 'ÖSYM takvimine göre hedef tarihini seç.'
-                }
               />
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <Badge tone="neutral">YKS {yksYear}</Badge>
+              <Badge tone="neutral">{yksField}</Badge>
+              <Badge tone="neutral">{dailyGoal} kart/gün</Badge>
+              <Badge tone="success">%100 Yerel</Badge>
             </div>
           </div>
         )}
@@ -480,7 +404,7 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
                 loading={loadingDemo}
                 onClick={() => void finishWithDemo()}
               >
-                Örnek verilerle dene
+                Örnek Veri
               </Button>
               <Button
                 variant="primary"
@@ -490,7 +414,7 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
                 onClick={() => void finishWithTour()}
                 disabled={loadingDemo}
               >
-                Uygulama Turuyla Başla
+                Turla Başla
               </Button>
             </div>
           )}

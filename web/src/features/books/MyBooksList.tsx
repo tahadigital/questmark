@@ -5,7 +5,7 @@ import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
 import { formatTrDate } from '../../core/time';
 import type { Book } from '../../core/types';
-import { Badge, Button, Card, ConfirmDialog, EmptyState } from '../../ui';
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Sheet } from '../../ui';
 import { MiniCoverThumb } from './BookPreview';
 import { slugifyFilename } from './recipes';
 
@@ -17,6 +17,7 @@ export interface MyBooksListProps {
 
 export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [menuBook, setMenuBook] = useState<Book | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
 
   const ensureBookBlob = async (book: Book): Promise<Blob | null> => {
@@ -24,7 +25,6 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
       const stored = await getBlob(book.pdfBlobId);
       if (stored) return stored.data;
     }
-    // Regenerate on demand if blob was pruned
     const qs = (
       await Promise.all(book.questionIds.map((id) => Questions.get(id)))
     ).filter((q): q is NonNullable<typeof q> => Boolean(q && q.deletedAt === null));
@@ -41,16 +41,16 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
     try {
       const blob = await ensureBookBlob(book);
       if (!blob) {
-        toast('Kitap PDF dosyası oluşturulamadı (sorular silinmiş olabilir)', 'error');
+        toast('PDF oluşturulamadı', 'error');
         return;
       }
       const filename = slugifyFilename(book.title, book.createdAt);
       const res = await platform.saveFile(filename, blob, 'application/pdf');
       if (res.ok) {
-        toast(`"${filename}" kaydedildi`, 'success');
+        toast('Kaydedildi', 'success');
       }
     } catch (err) {
-      toast(`İndirme hatası: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      toast(`Hata: ${err instanceof Error ? err.message : String(err)}`, 'error');
     } finally {
       setBusyId(null);
     }
@@ -58,16 +58,17 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
 
   const handleShare = async (book: Book) => {
     setBusyId(book.id);
+    setMenuBook(null);
     try {
       const blob = await ensureBookBlob(book);
       if (!blob) {
-        toast('Paylaşılacak PDF bulunamadı', 'error');
+        toast('PDF bulunamadı', 'error');
         return;
       }
       const filename = slugifyFilename(book.title, book.createdAt);
       await platform.shareFile(filename, blob, 'application/pdf');
     } catch (err) {
-      toast(`Paylaşım hatası: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      toast(`Hata: ${err instanceof Error ? err.message : String(err)}`, 'error');
     } finally {
       setBusyId(null);
     }
@@ -76,20 +77,19 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
   const handleDelete = async () => {
     if (!deleteTarget) return;
     await Books.softDelete(deleteTarget.id);
-    toast(`"${deleteTarget.title}" silindi`, 'info');
+    toast('Kitap silindi', 'info');
     setDeleteTarget(null);
   };
 
   if (books.length === 0) {
     return (
-      <Card>
+      <Card className="qm-section-card">
         <EmptyState
           icon="book"
-          title="Henüz kitap yok"
-          description="Hazır tariflerden biriyle veya kendi sorularınla PDF fasikül üret."
+          title="Kitap yok"
           action={
             <Button variant="primary" icon="plus" onClick={onCreateNew}>
-              İlk Kitabımı Oluştur
+              Kitap Oluştur
             </Button>
           }
         />
@@ -99,11 +99,11 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
 
   return (
     <>
-      <div className="qm-mybooks-grid">
+      <div className="qm-mybooks-grid qm-stagger">
         {books.map((book) => {
           const isBusy = busyId === book.id;
           return (
-            <Card key={book.id} className="qm-book-card">
+            <Card key={book.id} className="qm-book-card qm-section-card">
               <div className="qm-book-card-top">
                 <MiniCoverThumb
                   cover={book.config.cover}
@@ -113,34 +113,18 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
                 />
                 <div className="qm-book-card-info">
                   <h3 className="qm-book-card-title">{book.title}</h3>
-                  {book.config.subtitle && (
-                    <p className="qm-book-card-sub">{book.config.subtitle}</p>
-                  )}
                   <div className="qm-book-card-badges">
                     <Badge tone="primary" className="tabular">
                       {book.questionIds.length} soru
                     </Badge>
                     {book.pageCount != null && (
                       <Badge tone="neutral" className="tabular">
-                        {book.pageCount} sayfa
+                        {book.pageCount} s.
                       </Badge>
                     )}
-                    <Badge tone="neutral">
-                      {book.config.presetKind === 'pocket_rules'
-                        ? 'Cep Özet'
-                        : book.config.mode === 'calisma'
-                          ? 'Çalışma'
-                          : 'İnceleme'}
-                    </Badge>
-                    {book.config.columns === 2 && book.config.presetKind !== 'pocket_rules' && (
-                      <Badge tone="info">2 Sütun</Badge>
-                    )}
-                    {book.config.includeOpticForm && <Badge tone="success">Optik Form</Badge>}
-                    {book.config.includeGoldenRulesAppendix && <Badge tone="warning">Altın Kurallar</Badge>}
+                    <Badge tone="neutral">{book.config.paper}</Badge>
                   </div>
-                  <div className="qm-book-card-date">
-                    {formatTrDate(book.updatedAt, 'long')} · {book.config.paper}
-                  </div>
+                  <div className="qm-book-card-date">{formatTrDate(book.updatedAt, 'short')}</div>
                 </div>
               </div>
 
@@ -151,34 +135,20 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
                   icon="download"
                   loading={isBusy}
                   onClick={() => handleDownload(book)}
+                  className="qm-press"
+                  style={{ flex: 1 }}
                 >
                   İndir
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
-                  icon="share"
+                  aria-label="Diğer işlemler"
                   disabled={isBusy}
-                  onClick={() => handleShare(book)}
+                  onClick={() => setMenuBook(book)}
+                  className="qm-overflow-btn qm-press"
                 >
-                  Paylaş
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="edit"
-                  onClick={() => onEditBook(book)}
-                >
-                  Düzenle
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="trash"
-                  style={{ color: 'var(--danger)', marginLeft: 'auto' }}
-                  onClick={() => setDeleteTarget(book)}
-                >
-                  Sil
+                  ⋯
                 </Button>
               </div>
             </Card>
@@ -186,12 +156,54 @@ export function MyBooksList({ books, onCreateNew, onEditBook }: MyBooksListProps
         })}
       </div>
 
+      {/* Book Overflow Sheet */}
+      <Sheet
+        open={Boolean(menuBook)}
+        onClose={() => setMenuBook(null)}
+        title={menuBook?.title ?? 'İşlemler'}
+      >
+        {menuBook && (
+          <div className="qm-sheet-actions-list">
+            <Button
+              variant="secondary"
+              icon="share"
+              onClick={() => void handleShare(menuBook)}
+            >
+              Paylaş
+            </Button>
+            <Button
+              variant="secondary"
+              icon="edit"
+              onClick={() => {
+                const target = menuBook;
+                setMenuBook(null);
+                onEditBook(target);
+              }}
+            >
+              Düzenle
+            </Button>
+            <Button
+              variant="ghost"
+              icon="trash"
+              style={{ color: 'var(--danger)' }}
+              onClick={() => {
+                const target = menuBook;
+                setMenuBook(null);
+                setDeleteTarget(target);
+              }}
+            >
+              Sil
+            </Button>
+          </div>
+        )}
+      </Sheet>
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Kitabı sil"
         description={
           deleteTarget
-            ? `"${deleteTarget.title}" yerel kitap arşivinden silinecek. Soruların kasada kalır.`
+            ? `"${deleteTarget.title}" silinecek, sorular kasada kalır.`
             : ''
         }
         confirmLabel="Sil"

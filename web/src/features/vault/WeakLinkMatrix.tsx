@@ -3,7 +3,7 @@ import { encodeFilter } from '../../core/db/query';
 import { ERROR_TYPE_COLORS, ERROR_TYPE_LABELS, ERROR_TYPE_ORDER } from '../../core/taxonomy/labels';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { topicById } from '../../core/taxonomy/topics';
-import { Badge, Card } from '../../ui';
+import { Badge, Card, InfoTip } from '../../ui';
 import type { WeakTopicItem } from './analytics';
 import { TopicActions } from './TopicActions';
 
@@ -16,23 +16,19 @@ export function WeakLinkMatrix({ items, maxItems = 10 }: WeakLinkMatrixProps) {
   const shown = items.slice(0, maxItems);
 
   return (
-    <Card className="qm-analytics-card">
+    <Card className="qm-analytics-card qm-section-card">
       <div className="qm-section-head">
-        <div>
-          <h3 className="qm-section-title">Zayıf Halka Matrisi</h3>
-          <p className="qm-section-sub">
-            En çok takıldığın konular ve baskın hata türleri — tek dokunuşla çalış veya fasikül üret
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <h3 className="qm-section-title">Zayıf Konular</h3>
+          <InfoTip text="En çok takıldığın konular ve baskın hata türleri. Tek dokunuşla çalış veya fasikül üret." />
         </div>
-        {items.length > 0 && <Badge tone="danger">{items.length} zayıf konu</Badge>}
+        {items.length > 0 && <Badge tone="danger">{items.length}</Badge>}
       </div>
 
       {shown.length === 0 ? (
-        <p className="qm-vault-muted">
-          Şu an kritik zayıf konu tespit edilmedi. Sorular çözdükçe zayıf halkalar burada sıralanır.
-        </p>
+        <p className="qm-vault-muted">Kritik zayıf konu yok</p>
       ) : (
-        <div className="qm-weak-list">
+        <div className="qm-weak-list qm-stagger">
           {shown.map((item, idx) => {
             const subj = subjectById(item.subjectId);
             const topic = topicById(item.topicId);
@@ -53,7 +49,7 @@ export function WeakLinkMatrix({ items, maxItems = 10 }: WeakLinkMatrixProps) {
                   >
                     <span
                       className="qm-subj-dot"
-                      style={{ backgroundColor: subj?.color ?? 'var(--primary)' }}
+                      style={{ backgroundColor: subj?.color ?? 'var(--section-accent)' }}
                     />
                     <span className="qm-weak-subj">{subj ? `${subj.exam} ${subj.short}` : item.subjectId}</span>
                     <span className="qm-weak-sep">·</span>
@@ -62,7 +58,7 @@ export function WeakLinkMatrix({ items, maxItems = 10 }: WeakLinkMatrixProps) {
 
                   <div className="qm-weak-meta">
                     <Badge tone="danger" className="tabular">
-                      {item.stuck}/{item.total} takılma
+                      {item.stuck}/{item.total}
                     </Badge>
                     {item.dominantErrorType && (
                       <span
@@ -76,16 +72,16 @@ export function WeakLinkMatrix({ items, maxItems = 10 }: WeakLinkMatrixProps) {
                           className="qm-err-pill-dot"
                           style={{ backgroundColor: ERROR_TYPE_COLORS[item.dominantErrorType] }}
                         />
-                        {ERROR_TYPE_LABELS[item.dominantErrorType]} · %{item.dominantErrorPct}
+                        {ERROR_TYPE_LABELS[item.dominantErrorType].split(' ')[0]} · %{item.dominantErrorPct}
                       </span>
                     )}
                     {item.lapses > 0 && (
-                      <span className="qm-weak-lapses tabular">{item.lapses} tekrar hatası</span>
+                      <span className="qm-weak-lapses tabular">{item.lapses} hata</span>
                     )}
                   </div>
 
                   {totalErrs > 0 && (
-                    <div className="qm-err-strip" aria-hidden="true">
+                    <div className="qm-err-strip qm-bar-anim" aria-hidden="true">
                       {ERROR_TYPE_ORDER.map((et) => {
                         const c = item.errorBreakdown[et];
                         if (c <= 0) return null;

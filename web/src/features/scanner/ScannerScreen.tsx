@@ -9,7 +9,16 @@ import { platform } from '../../core/platform';
 import { formatTrDate } from '../../core/time';
 import type { CleanMode, Quad, ScanDoc, ScanPage } from '../../core/types';
 import { detectDocument, fallbackQuad, processPage } from '../../cv';
-import { Badge, Button, Card, EmptyState, Icon, IconButton, SegmentedControl } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  FocusExit,
+  Icon,
+  IconButton,
+  InfoTip,
+  SegmentedControl,
+} from '../../ui';
 import { CornerEditor } from './CornerEditor';
 import { FilterBar } from './FilterBar';
 import { PageStrip } from './PageStrip';
@@ -17,6 +26,7 @@ import { PdfImport } from './PdfImport';
 import { consumePendingPdfFile } from './pendingPdf';
 import { exportScanPdf } from './scanPdf';
 import { SplitEditor } from './SplitEditor';
+import '../capture/capture.css';
 import './scanner.css';
 
 export interface ScannerScreenProps {
@@ -50,12 +60,12 @@ function ProcessedPreview({
           <img src={url} alt="Temizlenmiş belge önizlemesi" />
         </div>
       ) : (
-        <div className="qm-scan-preview-empty">Sayfa işleniyor...</div>
+        <div className="qm-scan-preview-empty">İşleniyor…</div>
       )}
       {busy && (
         <div className="qm-scan-busy-overlay">
           <span className="qm-spinner" />
-          <span>Belge temizleniyor...</span>
+          <span>Temizleniyor…</span>
         </div>
       )}
     </div>
@@ -70,6 +80,13 @@ function readModeFromHash(): 'scan' | 'pdf' | null {
   const m = new URLSearchParams(hash.slice(qIdx + 1)).get('mode');
   return m === 'pdf' || m === 'scan' ? m : null;
 }
+
+const SCAN_STEPS: { id: 'capture' | ScanStage; label: string }[] = [
+  { id: 'capture', label: 'Çek' },
+  { id: 'corners', label: 'Köşe' },
+  { id: 'preview', label: 'Filtre' },
+  { id: 'split', label: 'Böl' },
+];
 
 export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProps): JSX.Element {
   const [mode, setMode] = useState<'scan' | 'pdf'>(() => readModeFromHash() ?? initialMode);
@@ -87,12 +104,25 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
   const [highQuality, setHighQuality] = useState(false);
   const [dimPaper, setDimPaper] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
 
   const recentDocs = useLiveQuery(() => ScanDocs.list(), []) ?? [];
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
 
-  // Sync route initialMode & consume incoming shared PDFs or CaptureScreen PDF handoff
+  const triggerShutterFlash = useCallback(() => {
+    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    setShutterFlash(true);
+    flashTimerRef.current = window.setTimeout(() => setShutterFlash(false), 300);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     const resolvedMode = readModeFromHash() ?? initialMode;
     setMode(resolvedMode);
@@ -102,14 +132,13 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
     if (sharedPdfs.length > 0) {
       setMode('pdf');
       setDroppedPdf(sharedPdfs[0]);
-      toast(`Paylaşılan PDF yüklendi: ${sharedPdfs[0].name}`, 'success');
+      toast(`PDF yüklendi: ${sharedPdfs[0].name}`, 'success');
     } else if (pending) {
       setMode('pdf');
       setDroppedPdf(pending);
     }
   }, [initialMode]);
 
-  // Listen for live incoming OS Share-Target PDFs while ScannerScreen is already mounted
   useEffect(() => {
     return subscribeIncomingShare((batch) => {
       if (batch.kind !== 'pdf') return;
@@ -117,12 +146,11 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
       if (sharedPdfs.length > 0) {
         setMode('pdf');
         setDroppedPdf(sharedPdfs[0]);
-        toast(`Paylaşılan PDF yüklendi: ${sharedPdfs[0].name}`, 'success');
+        toast(`PDF yüklendi: ${sharedPdfs[0].name}`, 'success');
       }
     });
   }, []);
 
-  // Load existing ScanDoc if routed via #/scan/:docId
   useEffect(() => {
     if (!docId) return;
     let active = true;
@@ -141,7 +169,6 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
 
   const activePage: ScanPage | null = doc?.pages[activeIdx] ?? null;
 
-  // Load raw & processed Blobs for active page
   useEffect(() => {
     if (!activePage) {
       setRawBlob(null);
@@ -229,7 +256,6 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
     async (files: File[]) => {
       if (files.length === 0) return;
 
-      // PDF drop switches straight to PDF Deneme Importer
       const pdf = files.find(
         (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
       );
@@ -243,10 +269,11 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
         (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(f.name),
       );
       if (imgs.length === 0) {
-        toast('Lütfen fotoğraf veya PDF seçin.', 'error');
+        toast('Fotoğraf veya PDF seçin', 'error');
         return;
       }
 
+      triggerShutterFlash();
       setBusy(true);
       try {
         let currentDoc = doc;
@@ -265,7 +292,6 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
           const dims = (await getImageDimensions(file)) ?? undefined;
           const storedRaw = await putBlob(file, 'scan_raw', dims);
 
-          // Auto-detect corners via CV worker
           let corners: Quad | null = null;
           let srcW = dims?.width ?? 1000;
           let srcH = dims?.height ?? 1400;
@@ -285,7 +311,6 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
 
           metaAdditions[storedRaw.id] = { srcW, srcH, confidence, isFallback };
 
-          // Default filter for exam sheets: B&W shadow-cleaned (§6.2)
           let outBlobId: string | null = null;
           try {
             const cleaned = await processPage(file, corners, 0, 'bw', {
@@ -322,17 +347,16 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
         const nextIdx = updatedPages.length - 1;
         setActiveIdx(nextIdx);
         if (lastOutBlob) setOutBlob(lastOutBlob);
-        // Open CornerEditor first so user immediately sees auto-detected corners & can fine-tune or jump straight to filter/split
         setStage('corners');
         platform.haptic('light');
       } catch (err) {
         console.error('[ScannerScreen] addFiles failed:', err);
-        toast('Sayfa işlenirken hata oluştu.', 'error');
+        toast('Sayfa işlenemedi', 'error');
       } finally {
         setBusy(false);
       }
     },
-    [doc, highQuality, persistDoc],
+    [doc, highQuality, persistDoc, triggerShutterFlash],
   );
 
   const handleUpdateCorners = (nextCorners: Quad) => {
@@ -353,7 +377,7 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
       platform.haptic('success');
     } catch (err) {
       console.error('[ScannerScreen] applyCorners failed:', err);
-      toast('Perspektif düzeltme başarısız oldu.', 'error');
+      toast('Perspektif düzeltilemedi', 'error');
     } finally {
       setBusy(false);
     }
@@ -374,10 +398,7 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
         },
       }));
       handleUpdateCorners(det.quad);
-      toast(
-        det.isFallback ? 'Net belge kenarı bulunamadı' : 'Köşeler otomatik algılandı',
-        det.isFallback ? 'info' : 'success',
-      );
+      toast(det.isFallback ? 'Kenar zayıf' : 'Köşeler algılandı', det.isFallback ? 'info' : 'success');
     } finally {
       setBusy(false);
     }
@@ -405,7 +426,7 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
       setStage('preview');
     } catch (err) {
       console.error('[ScannerScreen] filterChange failed:', err);
-      toast('Filtre uygulanamadı.', 'error');
+      toast('Filtre uygulanamadı', 'error');
     } finally {
       setBusy(false);
     }
@@ -472,7 +493,6 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
     if (!doc || doc.pages.length === 0) return;
     setExportingPdf(true);
     try {
-      // Ensure active page changes are flushed before PDF generation
       let workingDoc = doc;
       if (stage === 'corners') {
         const res = await runProcessForPage(doc, activeIdx);
@@ -482,7 +502,7 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
       platform.haptic('success');
     } catch (err) {
       console.error('[ScannerScreen] exportPdf failed:', err);
-      toast('PDF oluşturulurken hata oluştu.', 'error');
+      toast('PDF oluşturulamadı', 'error');
     } finally {
       setExportingPdf(false);
     }
@@ -493,9 +513,14 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
   const activeSrcH = activeMeta?.srcH ?? 1400;
   const activeCorners: Quad = activePage?.corners ?? fallbackQuad(activeSrcW, activeSrcH, 0.04);
 
+  const hasDoc = Boolean(doc && doc.pages.length > 0);
+  const currentStepId: 'capture' | ScanStage = hasDoc ? stage : 'capture';
+  const currentStepIdx = SCAN_STEPS.findIndex((s) => s.id === currentStepId);
+
   return (
     <div
-      className={`qm-page qm-scanner-page ${dragOver ? 'is-drag-over' : ''}`}
+      className={`qm-scanner-focus-shell ${dragOver ? 'is-drag-over' : ''}`}
+      data-testid="scanner-screen"
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -509,26 +534,9 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
         void handleAddFiles(Array.from(e.dataTransfer.files ?? []));
       }}
     >
-      <header className="qm-page-header qm-scanner-header">
-        <div>
-          <h1 className="qm-page-title">Belge Tarayıcı</h1>
-          <p className="qm-page-subtitle">
-            Perspektif düzelt, gölge temizle, PDF üret veya sorulara böl
-          </p>
-        </div>
+      {shutterFlash && <div className="qm-shutter-flash" aria-hidden="true" />}
 
-        <SegmentedControl<'scan' | 'pdf'>
-          value={mode}
-          options={[
-            { value: 'scan', label: 'Belge Tara' },
-            { value: 'pdf', label: 'PDF Deneme Kırp' },
-          ]}
-          onChange={setMode}
-          ariaLabel="Tarayıcı modu"
-        />
-      </header>
-
-      {/* Hidden inputs for scanner camera & gallery */}
+      {/* Hidden inputs — always mounted */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -556,197 +564,155 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
         }}
       />
 
-      {mode === 'pdf' ? (
-        <PdfImport
-          externalFile={droppedPdf}
-          onConsumeExternal={() => setDroppedPdf(null)}
-        />
-      ) : !doc || doc.pages.length === 0 ? (
-        <div className="qm-scanner-empty-flow">
-          <Card>
-            <EmptyState
-              icon="scan"
-              title="Sayfa veya Test Tara"
-              description="Fotoğraf yükle; kenarlar ve gölgeler otomatik temizlenir."
-              action={
-                <div className="qm-scanner-start-actions">
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    icon="camera"
-                    loading={busy}
-                    onClick={() => cameraInputRef.current?.click()}
-                  >
-                    Kamera ile Tara
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    icon="image"
-                    loading={busy}
-                    onClick={() => galleryInputRef.current?.click()}
-                  >
-                    Galeriden Seç
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    icon="file-text"
-                    onClick={() => setMode('pdf')}
-                  >
-                    PDF İçe Aktar
-                  </Button>
-                </div>
-              }
-            />
-          </Card>
+      {/* Minimal Focus Topbar */}
+      <header className="qm-scanner-topbar">
+        <FocusExit to="#/review" />
 
-          {recentDocs.length > 0 && (
-            <Card>
-              <h2 className="qm-scanner-section-title">Son Taramalarım</h2>
-              <div className="qm-recent-scans">
-                {recentDocs.slice(0, 6).map((item) => (
-                  <div key={item.id} className="qm-recent-scan-row">
-                    <button
-                      type="button"
-                      className="qm-recent-scan-main"
-                      onClick={() => {
-                        setDoc(item);
-                        setActiveIdx(0);
-                        setStage('preview');
-                      }}
-                    >
-                      <span className="qm-recent-scan-icon">
-                        <Icon name="file-text" size={18} />
-                      </span>
-                      <div>
-                        <div className="qm-recent-scan-title">{item.title}</div>
-                        <div className="qm-recent-scan-meta">
-                          {item.pages.length} sayfa · {formatTrDate(item.updatedAt)}
+        <SegmentedControl<'scan' | 'pdf'>
+          value={mode}
+          options={[
+            { value: 'scan', label: 'Tara' },
+            { value: 'pdf', label: 'PDF' },
+          ]}
+          onChange={setMode}
+          ariaLabel="Tarayıcı modu"
+        />
+
+        <InfoTip
+          title="Belge Tarayıcı"
+          text="Sayfa fotoğrafının perspektifini düzelt, gölgeleri temizle, PDF oluştur veya tek tıkla soru kartlarına böl."
+        />
+      </header>
+
+      {/* Stepper bar (Scan mode only) */}
+      {mode === 'scan' && (
+        <nav className="qm-scanner-stepper" aria-label="Tarama adımları">
+          {SCAN_STEPS.map((s, idx) => {
+            const done = idx < currentStepIdx;
+            const active = idx === currentStepIdx;
+            const clickable =
+              (s.id === 'capture' && hasDoc) ||
+              (s.id === 'corners' && hasDoc) ||
+              (s.id === 'preview' && hasDoc) ||
+              (s.id === 'split' && hasDoc);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                disabled={!clickable}
+                className={`qm-step-pill ${active ? 'is-active' : ''} ${done ? 'is-done' : ''}`}
+                onClick={() => {
+                  if (!clickable) return;
+                  if (s.id === 'capture') {
+                    setDoc(null);
+                    setActiveIdx(0);
+                    setStage('corners');
+                  } else if (s.id === 'corners') {
+                    setStage('corners');
+                  } else if (s.id === 'preview') {
+                    if (stage === 'corners') void handleApplyCorners();
+                    else setStage('preview');
+                  } else if (s.id === 'split') {
+                    void handleOpenSplit();
+                  }
+                }}
+              >
+                <span className="qm-step-dot">{done ? '✓' : idx + 1}</span>
+                <span className="qm-step-label">{s.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {/* Main Centered Focus Stage */}
+      <main className="qm-scanner-stage">
+        {mode === 'pdf' ? (
+          <PdfImport
+            externalFile={droppedPdf}
+            onConsumeExternal={() => setDroppedPdf(null)}
+          />
+        ) : !hasDoc ? (
+          /* STEP 1: ÇEK */
+          <div key="scan-empty" className="qm-scanner-empty-flow qm-step-enter">
+            <div className="qm-scanner-step-head">
+              <h1 className="qm-scanner-step-title">Belge Tara</h1>
+            </div>
+
+            <div className="qm-scanner-tile-grid qm-stagger">
+              <button
+                type="button"
+                className="qm-scanner-big-tile tone-primary qm-press"
+                disabled={busy}
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <span className="qm-scanner-big-icon">
+                  <Icon name="camera" size={32} />
+                </span>
+                <span className="qm-scanner-big-label">Kamera</span>
+              </button>
+
+              <button
+                type="button"
+                className="qm-scanner-big-tile tone-secondary qm-press"
+                disabled={busy}
+                onClick={() => galleryInputRef.current?.click()}
+              >
+                <span className="qm-scanner-big-icon">
+                  <Icon name="image" size={32} />
+                </span>
+                <span className="qm-scanner-big-label">Galeri</span>
+              </button>
+            </div>
+
+            {recentDocs.length > 0 && (
+              <Card className="qm-scanner-card">
+                <h2 className="qm-scanner-section-title">Son Taramalar</h2>
+                <div className="qm-recent-scans qm-stagger">
+                  {recentDocs.slice(0, 5).map((item) => (
+                    <div key={item.id} className="qm-recent-scan-row">
+                      <button
+                        type="button"
+                        className="qm-recent-scan-main"
+                        onClick={() => {
+                          setDoc(item);
+                          setActiveIdx(0);
+                          setStage('preview');
+                        }}
+                      >
+                        <span className="qm-recent-scan-icon">
+                          <Icon name="file-text" size={18} />
+                        </span>
+                        <div>
+                          <div className="qm-recent-scan-title">{item.title}</div>
+                          <div className="qm-recent-scan-meta tabular">
+                            {item.pages.length} sayfa · {formatTrDate(item.updatedAt)}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                    <IconButton
-                      icon="trash"
-                      label={`${item.title} sil`}
-                      onClick={() => void ScanDocs.softDelete(item.id)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-        </div>
-      ) : stage === 'split' && outBlob ? (
-        <SplitEditor
-          pageBlob={outBlob}
-          pageLabel={`${doc.title} · Sayfa ${activeIdx + 1}`}
-          onBack={() => setStage('preview')}
-          onSaved={() => setStage('preview')}
-        />
-      ) : (
-        <div className="qm-scanner-workspace">
-          {/* Document title + Output CTA bar */}
-          <Card className="qm-scanner-doc-bar">
-            <div className="qm-scanner-doc-bar-inner">
-              <div className="qm-scanner-title-group">
-                <input
-                  type="text"
-                  className="qm-input qm-scanner-title-input"
-                  value={doc.title}
-                  aria-label="Belge başlığı"
-                  onChange={(e) => {
-                    const nextTitle = e.target.value;
-                    setDoc({ ...doc, title: nextTitle });
-                  }}
-                  onBlur={() => {
-                    if (doc) void ScanDocs.update(doc.id, { title: doc.title.trim() || 'Tarama' });
-                  }}
-                />
-                <Badge tone="neutral" className="tabular">
-                  {doc.pages.length} sayfa
-                </Badge>
-              </div>
-
-              <div className="qm-scanner-output-actions">
-                <Button
-                  size="md"
-                  variant="secondary"
-                  icon="download"
-                  loading={exportingPdf}
-                  disabled={busy || exportingPdf}
-                  onClick={() => void handleExportPdf('save')}
-                  data-testid="scanner-export-pdf"
-                >
-                  Çoklu Sayfa PDF Oluştur
-                </Button>
-                <IconButton
-                  icon="share"
-                  label="PDF paylaş"
-                  surface
-                  disabled={busy || exportingPdf}
-                  onClick={() => void handleExportPdf('share')}
-                />
-                <Button
-                  size="md"
-                  variant="primary"
-                  icon="grid"
-                  disabled={busy || exportingPdf}
-                  onClick={() => void handleOpenSplit()}
-                  data-testid="scanner-split-questions"
-                >
-                  Sorulara Böl (Kart Üret)
-                </Button>
-              </div>
-            </div>
-
-            {/* Stage switcher */}
-            <div className="qm-scanner-stage-tabs">
-              <button
-                type="button"
-                className={`qm-chip ${stage === 'corners' ? 'selected' : ''}`}
-                onClick={() => setStage('corners')}
-              >
-                <Icon name="crop" size={14} />
-                <span>1. Kenarlar &amp; Perspektif</span>
-              </button>
-              <button
-                type="button"
-                className={`qm-chip ${stage === 'preview' ? 'selected' : ''}`}
-                onClick={() => {
-                  if (stage === 'corners') void handleApplyCorners();
-                  else setStage('preview');
-                }}
-              >
-                <Icon name="sparkles" size={14} />
-                <span>2. Temizle &amp; Filtre</span>
-              </button>
-              <button
-                type="button"
-                className="qm-chip"
-                onClick={() => void handleOpenSplit()}
-              >
-                <Icon name="grid" size={14} />
-                <span>3. Sorulara Böl</span>
-              </button>
-              <button
-                type="button"
-                className="qm-chip qm-scanner-new-doc-btn"
-                onClick={() => {
-                  setDoc(null);
-                  setActiveIdx(0);
-                  setStage('corners');
-                }}
-              >
-                <Icon name="plus" size={14} />
-                <span>Yeni Belge</span>
-              </button>
-            </div>
-          </Card>
-
-          {/* Main editor stage */}
-          <Card>
-            {stage === 'corners' && rawBlob && activePage ? (
+                      </button>
+                      <IconButton
+                        icon="trash"
+                        label={`${item.title} sil`}
+                        onClick={() => void ScanDocs.softDelete(item.id)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </div>
+        ) : stage === 'split' && outBlob && doc ? (
+          /* STEP 4: BÖL */
+          <SplitEditor
+            pageBlob={outBlob}
+            pageLabel={`S.${activeIdx + 1}`}
+            onBack={() => setStage('preview')}
+            onSaved={() => setStage('preview')}
+          />
+        ) : stage === 'corners' && rawBlob && activePage && doc ? (
+          /* STEP 2: KÖŞELER */
+          <div key="scan-corners" className="qm-scanner-workspace qm-step-enter">
+            <Card className="qm-scanner-card">
               <CornerEditor
                 rawBlob={rawBlob}
                 corners={activeCorners}
@@ -761,16 +727,37 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
                 onFullPage={handleFullPageCorners}
                 onApply={() => void handleApplyCorners()}
               />
-            ) : activePage ? (
+            </Card>
+          </div>
+        ) : activePage && doc ? (
+          /* STEP 3: FİLTRE & ÇIKTI */
+          <div key="scan-preview" className="qm-scanner-workspace qm-step-enter">
+            <div className="qm-scanner-doc-head">
+              <input
+                type="text"
+                className="qm-input qm-scanner-title-input"
+                value={doc.title}
+                aria-label="Belge başlığı"
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
+                  setDoc({ ...doc, title: nextTitle });
+                }}
+                onBlur={() => {
+                  if (doc) void ScanDocs.update(doc.id, { title: doc.title.trim() || 'Tarama' });
+                }}
+              />
+              <Badge tone="neutral" className="tabular">
+                {doc.pages.length}s
+              </Badge>
+            </div>
+
+            <Card className="qm-scanner-card">
               <ProcessedPreview
                 blobId={activePage.outBlobId ?? activePage.rawBlobId}
                 dimPaper={dimPaper}
                 busy={busy}
               />
-            ) : null}
 
-            {/* Filter bar always directly accessible below stage */}
-            {activePage && (
               <div className="qm-scanner-filter-wrap">
                 <FilterBar
                   mode={activePage.filter}
@@ -783,22 +770,52 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
                   onDimPaperChange={setDimPaper}
                 />
               </div>
-            )}
-          </Card>
+            </Card>
 
-          {/* Multi-page thumbnail strip */}
-          <Card>
-            <PageStrip
-              pages={doc.pages}
-              activeIndex={activeIdx}
-              onSelect={(idx) => setActiveIdx(idx)}
-              onMove={(from, to) => void handleMovePage(from, to)}
-              onDelete={(idx) => void handleDeletePage(idx)}
-              onAddPage={() => galleryInputRef.current?.click()}
-            />
-          </Card>
-        </div>
-      )}
+            <Card className="qm-scanner-card">
+              <PageStrip
+                pages={doc.pages}
+                activeIndex={activeIdx}
+                onSelect={(idx) => setActiveIdx(idx)}
+                onMove={(from, to) => void handleMovePage(from, to)}
+                onDelete={(idx) => void handleDeletePage(idx)}
+                onAddPage={() => galleryInputRef.current?.click()}
+              />
+            </Card>
+
+            <div className="qm-scanner-output-bar">
+              <Button
+                size="lg"
+                variant="secondary"
+                icon="download"
+                loading={exportingPdf}
+                disabled={busy || exportingPdf}
+                onClick={() => void handleExportPdf('save')}
+                data-testid="scanner-export-pdf"
+              >
+                PDF
+              </Button>
+              <IconButton
+                icon="share"
+                label="PDF paylaş"
+                surface
+                disabled={busy || exportingPdf}
+                onClick={() => void handleExportPdf('share')}
+              />
+              <Button
+                size="lg"
+                variant="primary"
+                icon="grid"
+                disabled={busy || exportingPdf}
+                onClick={() => void handleOpenSplit()}
+                data-testid="scanner-split-questions"
+              >
+                Sorulara Böl
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </main>
     </div>
   );
 }

@@ -11,7 +11,16 @@ import { recordStreakActivity } from '../../core/streak';
 import { CHOICE_LIST } from '../../core/taxonomy/labels';
 import type { Choice, DeckOptions, ErrorType, Question, SwipeDir, Understanding } from '../../core/types';
 import { applyReviewOutcome, buildDeck, dueTodayOptions, priorityOf, type DeckCard } from '../../scheduler';
-import { Button, ConfirmDialog, EmptyState, Icon, IconButton, ProgressBar } from '../../ui';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  FocusExit,
+  Icon,
+  IconButton,
+  ProgressBar,
+  Sheet,
+} from '../../ui';
 import { consumePendingReviewQuestionIds, readReviewIdsFromHash } from './pendingReviewIds';
 import { PressureTimer } from './PressureTimer';
 import { SessionSummary } from './SessionSummary';
@@ -36,6 +45,8 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   const store = useSessionStore();
   const [denemeNames, setDenemeNames] = useState<Map<string, string>>(() => new Map());
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [timerOverride, setTimerOverride] = useState<DeckOptions['timer'] | null>(null);
   const committingRef = useRef(false);
   const explicitIdsRef = useRef<string[] | null>(null);
   const streakRecordedSessionRef = useRef<string | null>(null);
@@ -44,6 +55,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
     () => decodeDeckOptions(encodedOptions) ?? dueTodayOptions(30),
     [encodedOptions],
   );
+  const activeTimer = timerOverride ?? deckOptions.timer;
 
   // Load deck & start persistent session
   const loadDeck = useCallback(
@@ -61,7 +73,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
             question,
             isBlindSpot: false,
             priority: priorityOf(question, now),
-            reason: 'Mini deneme yanlışı',
+            reason: 'Mini deneme',
           }));
         }
       }
@@ -197,7 +209,6 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
       const durationMs = Math.max(300, Date.now() - state.cardStartedAt);
 
       if (wasBookmarked) {
-        // Toggle off bookmark with clean Undo
         await Questions.update(card.question.id, { bookmarked: 0 });
         state.patchCardQuestion(card.question.id, { bookmarked: 0 });
         toast('Kitap seçkisinden çıkarıldı', 'info', {
@@ -253,7 +264,6 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
       });
 
       if (settings.swipeUpContinues) {
-        // Stay on card and open Stage 2 solution (§5.3)
         state.advanceAfterCommit({
           logId: applied.log.id,
           outcome: 'bookmark',
@@ -325,7 +335,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
         requeueOnSkip: true,
       });
 
-      toast(willRequeue ? 'Şimdilik pas geçildi (sona eklendi)' : 'Kart pas geçildi', 'info', {
+      toast(willRequeue ? 'Şimdilik pas geçildi' : 'Kart pas geçildi', 'info', {
         label: 'Geri al',
         run: () => void handleUndo(),
       });
@@ -355,7 +365,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
   const reduceMotion = settings.reduceMotion === true;
   const swipeDisabled =
-    store.stage !== 'front' || store.scratchpadOpen || store.zoomMode || exitConfirmOpen;
+    store.stage !== 'front' || store.scratchpadOpen || store.zoomMode || exitConfirmOpen || toolsOpen;
 
   const swipe = useSwipe({
     disabled: swipeDisabled,
@@ -401,6 +411,10 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   useEffect(() => {
     return platform.onBack(() => {
       const state = useSessionStore.getState();
+      if (toolsOpen) {
+        setToolsOpen(false);
+        return true;
+      }
       if (exitConfirmOpen) {
         setExitConfirmOpen(false);
         return true;
@@ -424,7 +438,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
       handleRequestExit();
       return true;
     });
-  }, [exitConfirmOpen, handleRequestExit]);
+  }, [exitConfirmOpen, toolsOpen, handleRequestExit]);
 
   // Desktop keyboard shortcuts (§5.4 + §14 A3/A4)
   useEffect(() => {
@@ -442,7 +456,9 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
       if (key === 'Escape') {
         e.preventDefault();
-        if (state.scratchpadOpen) {
+        if (toolsOpen) {
+          setToolsOpen(false);
+        } else if (state.scratchpadOpen) {
           state.setScratchpadOpen(false);
         } else if (state.zoomMode) {
           state.toggleZoomMode();
@@ -493,7 +509,6 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
           e.preventDefault();
           state.toggleZoomMode();
         } else if (card.question.correctAnswer && !state.answerPick) {
-          // 1-5 or A/B/C/E or Shift+D pick A-E answer strip
           const numIdx = ['1', '2', '3', '4', '5'].indexOf(key);
           const letterMap: Record<string, Choice> = {
             a: 'A',
@@ -532,7 +547,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [exitConfirmOpen, handleAnswerPick, handleRequestExit, handleUndo, commitFinalUnderstanding, swipe]);
+  }, [exitConfirmOpen, toolsOpen, handleAnswerPick, handleRequestExit, handleUndo, commitFinalUnderstanding, swipe]);
 
   const handleSocraticResult = async (result: SocraticResult) => {
     const state = useSessionStore.getState();
@@ -553,7 +568,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
     for (const c of store.cards) {
       if (stuckSet.has(c.question.id) && !seen.has(c.question.id)) {
         seen.add(c.question.id);
-        stuckDeck.push({ ...c, isBlindSpot: false, reason: 'Takıldığın soru — tekrar' });
+        stuckDeck.push({ ...c, isBlindSpot: false, reason: 'Tekrar' });
       }
     }
     if (stuckDeck.length > 0) {
@@ -584,30 +599,42 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
     return out;
   }, [store.cards, store.stuckCardIds]);
 
-  // Empty or Loading states
+  const cycleTimerMode = () => {
+    const order: DeckOptions['timer'][] = ['stopwatch', 'pressure', 'off'];
+    const idx = order.indexOf(activeTimer);
+    setTimerOverride(order[(idx + 1) % order.length]);
+  };
+
+  // Loading state
   if (store.stage === 'loading') {
     return (
       <div className="qm-session-shell">
+        <div className="qm-session-minimal-top">
+          <FocusExit to="#/review" />
+        </div>
         <div className="qm-session-center-msg">
           <span className="qm-spinner" aria-hidden="true" />
-          <span>Deste hazırlanıyor…</span>
+          <span>Hazırlanıyor…</span>
         </div>
       </div>
     );
   }
 
+  // Empty state
   if (store.stage === 'empty') {
     return (
       <div className="qm-session-shell">
+        <div className="qm-session-minimal-top">
+          <FocusExit to="#/review" />
+        </div>
         <div className="qm-session-empty-wrap">
           <EmptyState
             icon="check"
-            title="Bu Destede Çalışılacak Soru Yok"
-            description="Seçtiğin filtre veya mod için şu an uygun soru bulunamadı. Başka bir hazır deste seçebilir veya yeni soru ekleyebilirsin."
+            title="Soru Yok"
             action={
-              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+              <div className="qm-empty-btn-row">
                 <Button variant="primary" onClick={() => navigate('#/review')}>
-                  Tekrar Kurulumuna Dön
+                  Geri Dön
                 </Button>
                 <Button variant="secondary" icon="plus" onClick={() => navigate('#/capture')}>
                   Soru Ekle
@@ -620,6 +647,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
     );
   }
 
+  // Celebratory summary state
   if (store.stage === 'summary') {
     return (
       <div className="qm-session-shell qm-session-summary-shell">
@@ -638,42 +666,31 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
   const totalCards = store.cards.length;
   const displayPos = Math.min(totalCards, store.index + 1);
+  const timerLabel =
+    activeTimer === 'stopwatch' ? 'Sayaç' : activeTimer === 'pressure' ? 'Baskı' : 'Kapalı';
 
   return (
     <div className="qm-session-shell" data-testid="review-session">
-      {/* Top Safe-Area Progress & Tools Bar */}
+      {/* Minimal Focus Topbar: Exit + Slim Progress + Single Tools Button */}
       <header className="qm-session-topbar">
-        <IconButton
-          icon="x"
-          label="Oturumdan çık"
-          onClick={handleRequestExit}
-        />
+        <FocusExit onExit={handleRequestExit} />
 
         <div className="qm-session-progress-col">
           <ProgressBar
             value={displayPos}
             max={totalCards}
             segments={store.segments}
-            ariaLabel={`İlerleme: ${displayPos} / ${totalCards}`}
+            ariaLabel={`${displayPos} / ${totalCards}`}
           />
-          <div className="qm-session-counter-row">
-            <span className="tabular qm-session-counter-text" data-testid="session-progress-text">
-              {store.reviewedCount}/{totalCards} tamamlandı · Kart {displayPos}/{totalCards}
-            </span>
-            {currentCard && (
-              <span className="qm-session-reason">
-                {currentCard.isBlindSpot && store.stage !== 'solution'
-                  ? 'Planlı tekrar'
-                  : currentCard.reason}
-              </span>
-            )}
-          </div>
+          <span className="tabular qm-session-counter-text" data-testid="session-progress-text">
+            {store.reviewedCount}/{totalCards}
+          </span>
         </div>
 
         <div className="qm-session-tools">
-          {currentCard && (
+          {currentCard && activeTimer !== 'off' && (
             <PressureTimer
-              mode={deckOptions.timer}
+              mode={activeTimer}
               exam={currentCard.question.exam}
               pressureSecondsPerQuestion={settings.pressureSecondsPerQuestion}
               startedAt={store.cardStartedAt}
@@ -682,34 +699,16 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
           )}
 
           <IconButton
-            icon="undo"
-            label="Geri Al (U)"
-            disabled={store.undoStack.length === 0}
-            onClick={() => void handleUndo()}
-            data-testid="undo-btn"
-          />
-
-          {store.stage === 'front' && (
-            <IconButton
-              icon="pen"
-              label="Karalama Tahtası (D)"
-              surface={store.scratchpadOpen}
-              onClick={() => store.setScratchpadOpen(!store.scratchpadOpen)}
-              data-testid="scratchpad-toggle-btn"
-            />
-          )}
-
-          <IconButton
-            icon={store.dimPaper ? 'sun' : 'moon'}
-            label={store.dimPaper ? 'Normal sayfa' : 'Sayfayı karart'}
-            surface={store.dimPaper}
-            onClick={() => store.toggleDimPaper()}
-            data-testid="dim-paper-btn"
+            icon="layers"
+            label="Araçlar"
+            surface={toolsOpen || store.scratchpadOpen || store.dimPaper}
+            onClick={() => setToolsOpen(true)}
+            data-testid="session-tools-btn"
           />
         </div>
       </header>
 
-      {/* Main Centered Deck Area (560px max on desktop) */}
+      {/* Main Centered Active Card Stage */}
       <div className="qm-session-stage">
         {currentCard && store.stage !== 'solution' && (
           <SwipeCard
@@ -764,13 +763,13 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
         )}
       </div>
 
-      {/* Explicit Accessible Action Bar (Front stage) */}
+      {/* Crisp Action Bar (Front stage) */}
       {store.stage === 'front' && (
         <footer className="qm-session-actionbar" aria-label="Kart aksiyonları">
           <div className="qm-action-row-main">
             <button
               type="button"
-              className="qm-swipe-btn btn-left"
+              className="qm-swipe-btn qm-press btn-left"
               onClick={() => swipe.triggerSwipe('left')}
               data-testid="action-stuck"
             >
@@ -780,10 +779,10 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
             <button
               type="button"
-              className="qm-swipe-btn btn-up"
+              className="qm-swipe-btn qm-press btn-up"
               onClick={() => swipe.triggerSwipe('up')}
               data-testid="action-bookmark"
-              title="Kitap seçkisine ekle / çıkar (↑)"
+              aria-label="Kitaba ekle"
             >
               <Icon name="arrow-up" size={18} />
               <span>Kitaba</span>
@@ -791,10 +790,10 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
             <button
               type="button"
-              className="qm-swipe-btn btn-down"
+              className="qm-swipe-btn qm-press btn-down"
               onClick={() => swipe.triggerSwipe('down')}
               data-testid="action-skip"
-              title="Şimdilik pas geç (↓)"
+              aria-label="Pas geç"
             >
               <Icon name="arrow-down" size={18} />
               <span>Pas</span>
@@ -802,7 +801,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
             <button
               type="button"
-              className="qm-swipe-btn btn-right"
+              className="qm-swipe-btn qm-press btn-right"
               onClick={() => swipe.triggerSwipe('right')}
               data-testid="action-solved"
             >
@@ -810,41 +809,97 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
               <Icon name="arrow-right" size={18} />
             </button>
           </div>
-
-          {/* Desktop Keyboard Legend */}
-          <div className="qm-kbd-legend" aria-hidden="true">
-            <span>
-              <kbd className="qm-kbd">←</kbd> Takıldım
-            </span>
-            <span>
-              <kbd className="qm-kbd">→</kbd> Çözdüm
-            </span>
-            <span>
-              <kbd className="qm-kbd">↑</kbd> Kitaba
-            </span>
-            <span>
-              <kbd className="qm-kbd">↓</kbd> Pas
-            </span>
-            <span>
-              <kbd className="qm-kbd">Space</kbd> Çözüm
-            </span>
-            <span>
-              <kbd className="qm-kbd">1-5</kbd> Şık
-            </span>
-            <span>
-              <kbd className="qm-kbd">D</kbd> Karalama
-            </span>
-            <span>
-              <kbd className="qm-kbd">H</kbd> İpucu
-            </span>
-            <span>
-              <kbd className="qm-kbd">U</kbd> Geri al
-            </span>
-          </div>
         </footer>
       )}
 
-      {/* Progressive Socratic AI Panel (on Left swipe or H key) */}
+      {/* Compact Secondary Tools Sheet (Scratchpad, Socratic AI, Timer, Undo, Dim) */}
+      <Sheet open={toolsOpen} onClose={() => setToolsOpen(false)} title="Araçlar">
+        <div className="qm-session-tools-grid qm-stagger">
+          {store.stage === 'front' && (
+            <button
+              type="button"
+              className={`qm-tool-tile qm-press ${store.scratchpadOpen ? 'active' : ''}`}
+              data-testid="scratchpad-toggle-btn"
+              onClick={() => {
+                store.setScratchpadOpen(!store.scratchpadOpen);
+                setToolsOpen(false);
+              }}
+            >
+              <Icon name="pen" size={20} />
+              <span>Karalama</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="qm-tool-tile qm-press"
+            data-testid="session-socratic-btn"
+            onClick={() => {
+              setToolsOpen(false);
+              if (store.stage === 'front') {
+                store.openHintFromFront();
+              } else {
+                store.markSolutionAssisted();
+                store.setStage('socratic');
+              }
+            }}
+          >
+            <Icon name="sparkles" size={20} />
+            <span>AI Rehber</span>
+          </button>
+
+          <button
+            type="button"
+            className="qm-tool-tile qm-press"
+            onClick={cycleTimerMode}
+            data-testid="session-timer-cycle-btn"
+          >
+            <Icon name="clock" size={20} />
+            <span>{timerLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`qm-tool-tile qm-press ${store.dimPaper ? 'active' : ''}`}
+            data-testid="dim-paper-btn"
+            onClick={() => {
+              store.toggleDimPaper();
+              setToolsOpen(false);
+            }}
+          >
+            <Icon name={store.dimPaper ? 'sun' : 'moon'} size={20} />
+            <span>{store.dimPaper ? 'Aydınlat' : 'Karart'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="qm-tool-tile qm-press"
+            disabled={store.undoStack.length === 0}
+            data-testid="undo-btn"
+            onClick={() => {
+              setToolsOpen(false);
+              void handleUndo();
+            }}
+          >
+            <Icon name="undo" size={20} />
+            <span>Geri Al</span>
+          </button>
+
+          <button
+            type="button"
+            className={`qm-tool-tile qm-press ${store.zoomMode ? 'active' : ''}`}
+            onClick={() => {
+              store.toggleZoomMode();
+              setToolsOpen(false);
+            }}
+          >
+            <Icon name="zoom-in" size={20} />
+            <span>{store.zoomMode ? 'Küçült' : 'Büyüt'}</span>
+          </button>
+        </div>
+      </Sheet>
+
+      {/* Progressive Socratic AI Panel */}
       {currentCard && store.stage === 'socratic' && (
         <SocraticPanel
           question={currentCard.question}
@@ -862,10 +917,10 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
       <ConfirmDialog
         open={exitConfirmOpen}
-        title="Oturumdan çıkılsın mı?"
-        description={`Şimdiye kadar ${store.reviewedCount} soru işlendi ve kaydedildi. İstediğin zaman tekrar devam edebilirsin.`}
-        confirmLabel="Oturumu Bitir"
-        cancelLabel="Devam Et"
+        title="Oturumdan çık?"
+        description={`${store.reviewedCount} kart kaydedildi.`}
+        confirmLabel="Çık"
+        cancelLabel="Devam"
         onConfirm={() => void handleConfirmExit()}
         onCancel={() => setExitConfirmOpen(false)}
       />

@@ -8,8 +8,8 @@ import { platform } from '../../core/platform';
 import { useSettings } from '../../core/settings';
 import { recordStreakActivity } from '../../core/streak';
 import { formatDuration, formatTrDate } from '../../core/time';
-import type { GameMode, GameScoreRecord } from '../../core/types';
-import { Badge, Button, Card, Icon, type IconName } from '../../ui';
+import type { GameMode } from '../../core/types';
+import { Badge, Card, FocusExit, Icon, NavTile, PageHeader, TileGrid, type IconName } from '../../ui';
 import { FlashHuntGame } from './FlashHuntGame';
 import { InstantsGame } from './InstantsGame';
 import { MATCH_DECKS, TRAP_STATEMENTS } from './knowledgeBank';
@@ -22,34 +22,13 @@ export interface PlayArcadeScreenProps {
 }
 
 const MODE_LABELS: Record<GameMode, { title: string; short: string; icon: IconName }> = {
-  instants: { title: 'YKS Instants', short: 'Instants', icon: 'sparkles' },
-  trap_blitz: { title: '60sn Doğru mu Tuzak mı?', short: 'Tuzak Avı', icon: 'zap' },
-  memory_match: { title: 'Kavram & Formül Eşleştirme', short: 'Eşleştirme', icon: 'layers' },
+  instants: { title: 'Instants', short: 'Instants', icon: 'sparkles' },
+  trap_blitz: { title: 'Tuzak Avı', short: 'Tuzak Avı', icon: 'zap' },
+  memory_match: { title: 'Eşleştirme', short: 'Eşleştirme', icon: 'layers' },
   flash_hunt: { title: 'Flaş Avı', short: 'Flaş Avı', icon: 'target' },
 };
 
 const TOTAL_MATCH_PAIRS = MATCH_DECKS.reduce((sum, d) => sum + d.pairs.length, 0);
-
-function BestScoreStrip({ record }: { record?: GameScoreRecord }) {
-  if (!record) {
-    return (
-      <div className="qm-mode-best is-empty">
-        <span>Henüz rekor yok — ilk turunu başlat</span>
-      </div>
-    );
-  }
-  return (
-    <div className="qm-mode-best">
-      <span className="qm-mode-best-badge tabular">
-        <Icon name="trophy" size={13} />
-        <strong>{record.score} puan</strong>
-      </span>
-      <span className="qm-mode-best-meta tabular">
-        %{record.accuracy} isabet · {record.bestStreak} seri
-      </span>
-    </div>
-  );
-}
 
 export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
   const settings = useSettings();
@@ -67,6 +46,7 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
   }, []);
 
   const reduceMotion =
+    settings.personalization?.motion === 'off' ||
     settings.reduceMotion === true ||
     (settings.reduceMotion === 'system' &&
       typeof window !== 'undefined' &&
@@ -113,16 +93,17 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
   if (activeMode === 'instants') {
     if (!vaultData) {
       return (
-        <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
+        <div className="qm-focus-layer qm-play-focus-layer" data-testid="play-arcade-screen">
+          <FocusExit onExit={backToHub} label="Oyunlardan çık" />
           <Card glass className="qm-play-loading-card">
             <span className="qm-spinner" aria-hidden="true" />
-            <span>Instants destesi hazırlanıyor…</span>
+            <span>Hazırlanıyor…</span>
           </Card>
         </div>
       );
     }
     return (
-      <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
+      <div className="qm-focus-layer qm-play-focus-layer qm-fade-in" data-testid="play-arcade-screen">
         <InstantsGame
           userRules={vaultData.rules}
           haptics={settings.haptics}
@@ -135,7 +116,7 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
 
   if (activeMode === 'trap_blitz') {
     return (
-      <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
+      <div className="qm-focus-layer qm-play-focus-layer qm-fade-in" data-testid="play-arcade-screen">
         <TrapBlitzGame
           haptics={settings.haptics}
           reduceMotion={reduceMotion}
@@ -147,7 +128,7 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
 
   if (activeMode === 'memory_match') {
     return (
-      <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
+      <div className="qm-focus-layer qm-play-focus-layer qm-fade-in" data-testid="play-arcade-screen">
         <MemoryMatchGame haptics={settings.haptics} onBack={backToHub} />
       </div>
     );
@@ -156,16 +137,17 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
   if (activeMode === 'flash_hunt') {
     if (!vaultData) {
       return (
-        <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
+        <div className="qm-focus-layer qm-play-focus-layer" data-testid="play-arcade-screen">
+          <FocusExit onExit={backToHub} label="Oyunlardan çık" />
           <Card glass className="qm-play-loading-card">
             <span className="qm-spinner" aria-hidden="true" />
-            <span>Flaş Avı soruları hazırlanıyor…</span>
+            <span>Hazırlanıyor…</span>
           </Card>
         </div>
       );
     }
     return (
-      <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
+      <div className="qm-focus-layer qm-play-focus-layer qm-fade-in" data-testid="play-arcade-screen">
         <FlashHuntGame
           userQuestions={vaultData.questions}
           userRules={vaultData.rules}
@@ -182,218 +164,73 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
 
   return (
     <div className="qm-page qm-play-page" data-testid="play-arcade-screen">
-      {/* Header */}
-      <div className="qm-page-header qm-play-header">
-        <div>
-          <h1 className="qm-page-title">Instants &amp; Oyunlar</h1>
-          <p className="qm-page-subtitle">
-            Hızlı hatırlama, 60sn tuzak avı ve kavram eşleştirme
-          </p>
-        </div>
-        {personalRuleCount > 0 && (
-          <div className="qm-play-header-badges">
+      <PageHeader
+        title="Oyunlar"
+        info="Hızlı hatırlama, 60sn tuzak avı, kavram eşleştirme ve flaş avı. Her oyun tam ekranda açılır."
+        back="#/hub"
+        actions={
+          personalRuleCount > 0 ? (
             <Badge tone="warning">
               <Icon name="sparkles" size={13} />
-              <span>+{personalRuleCount} Altın Kuralın</span>
+              <span>+{personalRuleCount} Kural</span>
             </Badge>
-          </div>
-        )}
-      </div>
+          ) : undefined
+        }
+      />
 
-      {/* Featured Hero Card: YKS Instants (Instagram Instants-style swipe recall) */}
-      <Card
-        glass
-        interactive
-        className="qm-play-hero-card"
-        data-testid="mode-card-instants"
-        role="button"
-        tabIndex={0}
-        onClick={() => openMode('instants')}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            openMode('instants');
-          }
-        }}
-      >
-        <div className="qm-play-hero-main">
-          <div className="qm-play-hero-top">
-            <span className="qm-play-mode-icon qm-tone-emerald">
-              <Icon name="sparkles" size={22} />
-            </span>
-            <Badge tone="primary">
-              {personalRuleCount > 0 ? `Öne Çıkan · +${personalRuleCount} Altın Kural` : 'Öne Çıkan'}
-            </Badge>
-          </div>
-
-          <h2 className="qm-play-hero-title">YKS Instants</h2>
-          <p className="qm-play-hero-desc">
-            Dokun, cevabı gör. <strong>Sola kaydır</strong> tekrara al,{' '}
-            <strong>sağa kaydır</strong> seriyi büyüt.
-          </p>
-
-          <div className="qm-play-gesture-pills" aria-hidden="true">
-            <span className="qm-gesture-pill is-left">← Tekrara Al</span>
-            <span className="qm-gesture-pill is-right">Anladım →</span>
-          </div>
-        </div>
-
-        <div className="qm-play-hero-aside">
-          <BestScoreStrip record={best.instants} />
-          <Button
-            variant="primary"
-            size="lg"
-            icon="play"
-            fullWidth
-            data-testid="start-instants-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              openMode('instants');
-            }}
-          >
-            Instants Başlat
-          </Button>
-        </div>
-      </Card>
-
-      {/* 3 YKS Mini-Game Liquid Glass Cards */}
-      <div className="qm-play-mode-grid">
-        {/* 60sn Doğru mu Tuzak mı? */}
-        <Card
-          glass
-          interactive
-          className="qm-play-mode-card"
-          data-testid="mode-card-trap_blitz"
-          role="button"
-          tabIndex={0}
+      {/* Big Colorful 4-Mode Tile Menu */}
+      <TileGrid columns={2}>
+        <NavTile
+          icon="sparkles"
+          label="Instants"
+          tone="teal"
+          badge={best.instants ? `${best.instants.score}p` : 'Popüler'}
+          info="Dokun cevabı gör. Sola kaydır tekrara al, sağa kaydır seriyi büyüt."
+          onClick={() => openMode('instants')}
+          data-testid="mode-card-instants"
+        />
+        <NavTile
+          icon="zap"
+          label="Tuzak Avı"
+          tone="amber"
+          badge={best.trap_blitz ? `${best.trap_blitz.score}p` : '60sn'}
+          info={`${TRAP_STATEMENTS.length} ÖSYM çeldiricisi. 60 saniyede sola tuzak, sağa doğru.`}
           onClick={() => openMode('trap_blitz')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              openMode('trap_blitz');
-            }
-          }}
-        >
-          <div className="qm-play-mode-head">
-            <span className="qm-play-mode-icon qm-tone-amber">
-              <Icon name="zap" size={20} />
-            </span>
-            <Badge tone="warning">60 Saniye · TYT / AYT</Badge>
-          </div>
-          <h3 className="qm-play-mode-title">60sn Doğru mu Tuzak mı?</h3>
-          <p className="qm-play-mode-desc">
-            {TRAP_STATEMENTS.length} ÖSYM çeldiricisi. Sola Tuzak, sağa Doğru.
-          </p>
-          <BestScoreStrip record={best.trap_blitz} />
-          <Button
-            variant="glass"
-            fullWidth
-            icon="flame"
-            onClick={(e) => {
-              e.stopPropagation();
-              openMode('trap_blitz');
-            }}
-          >
-            Sprinte Başla
-          </Button>
-        </Card>
-
-        {/* Kavram & Formül Eşleştirme */}
-        <Card
-          glass
-          interactive
-          className="qm-play-mode-card"
-          data-testid="mode-card-memory_match"
-          role="button"
-          tabIndex={0}
+          data-testid="mode-card-trap_blitz"
+        />
+        <NavTile
+          icon="layers"
+          label="Eşleştirme"
+          tone="sky"
+          badge={best.memory_match ? `${best.memory_match.score}p` : `${MATCH_DECKS.length}`}
+          info={`${TOTAL_MATCH_PAIRS} çift: eser-yazar, SI birimleri, formüller ve kavramlar.`}
           onClick={() => openMode('memory_match')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              openMode('memory_match');
-            }
-          }}
-        >
-          <div className="qm-play-mode-head">
-            <span className="qm-play-mode-icon qm-tone-info">
-              <Icon name="layers" size={20} />
-            </span>
-            <Badge tone="info">{MATCH_DECKS.length} Deste · {TOTAL_MATCH_PAIRS} Çift</Badge>
-          </div>
-          <h3 className="qm-play-mode-title">Kavram &amp; Formül Eşleştirme</h3>
-          <p className="qm-play-mode-desc">
-            Eser–yazar, SI birimleri, formüller ve kavramlar.
-          </p>
-          <BestScoreStrip record={best.memory_match} />
-          <Button
-            variant="glass"
-            fullWidth
-            icon="layers"
-            onClick={(e) => {
-              e.stopPropagation();
-              openMode('memory_match');
-            }}
-          >
-            Deste Seç &amp; Oyna
-          </Button>
-        </Card>
-
-        {/* Flaş Avı */}
-        <Card
-          glass
-          interactive
-          className="qm-play-mode-card"
-          data-testid="mode-card-flash_hunt"
-          role="button"
-          tabIndex={0}
+          data-testid="mode-card-memory_match"
+        />
+        <NavTile
+          icon="target"
+          label="Flaş Avı"
+          tone="violet"
+          badge={best.flash_hunt ? `${best.flash_hunt.score}p` : '15sn'}
+          info="Altın kuralların ve soru görsellerinle 15 saniyelik 4 şıklı hızlı test."
           onClick={() => openMode('flash_hunt')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              openMode('flash_hunt');
-            }
-          }}
-        >
-          <div className="qm-play-mode-head">
-            <span className="qm-play-mode-icon qm-tone-violet">
-              <Icon name="target" size={20} />
-            </span>
-            <Badge tone="violet">15sn / Kart · 4 Şık</Badge>
-          </div>
-          <h3 className="qm-play-mode-title">Flaş Avı</h3>
-          <p className="qm-play-mode-desc">
-            Altın kuralların ve soru görsellerinle 4 şıklı hızlı test.
-          </p>
-          <BestScoreStrip record={best.flash_hunt} />
-          <Button
-            variant="glass"
-            fullWidth
-            icon="target"
-            onClick={(e) => {
-              e.stopPropagation();
-              openMode('flash_hunt');
-            }}
-          >
-            Flaş Avını Başlat
-          </Button>
-        </Card>
-      </div>
+          data-testid="mode-card-flash_hunt"
+        />
+      </TileGrid>
 
-      {/* Recent Scores Strip */}
+      {/* Compact Recent Scores */}
       <Card glass className="qm-play-recent-card" data-testid="play-recent-scores">
         <div className="qm-play-recent-head">
-          <h3 className="qm-play-section-heading">Son Skorların</h3>
+          <h3 className="qm-play-section-heading">Son Skorlar</h3>
           {recent.length > 0 && (
-            <Badge tone="neutral">{recent.length} tur</Badge>
+            <Badge tone="neutral">{recent.length}</Badge>
           )}
         </div>
 
         {recent.length === 0 ? (
-          <p className="qm-play-recent-empty">
-            Henüz skor yok. Bir oyun seçip başla.
-          </p>
+          <p className="qm-play-recent-empty">Henüz skor yok.</p>
         ) : (
-          <div className="qm-play-recent-list">
+          <div className="qm-play-recent-list qm-stagger">
             {recent.map((row) => {
               const meta = MODE_LABELS[row.mode];
               return (
@@ -405,7 +242,6 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
                     <div className="qm-play-recent-info">
                       <strong>{meta.short}</strong>
                       <span>
-                        {row.detail ? `${row.detail} · ` : ''}
                         {formatTrDate(row.createdAt)} · {formatDuration(row.durationSec * 1000)}
                       </span>
                     </div>

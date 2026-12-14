@@ -49,7 +49,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   },
   {
     id: 'son_30_gun_yanlis',
-    title: 'Son 30 Gün Yanlışlarım',
+    title: '30 Gün Yanlışlar',
     subtitle: 'Son 30 günün yanlışlarından 2 sütunlu fasikül',
     badge: 'ÖSYM 2-Sütun',
     icon: 'file-text',
@@ -74,7 +74,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   },
   {
     id: 'son_48_saat',
-    title: 'Son 48 Saat El Kitabı',
+    title: '48 Saat Özeti',
     subtitle: 'Kalıp, kısmen ve ezber kartların çözümlü özeti',
     badge: 'İnceleme',
     icon: 'flame',
@@ -111,7 +111,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   },
   {
     id: 'kor_nokta_testi',
-    title: 'Kör Nokta Kontrol Testi',
+    title: 'Kör Nokta Testi',
     subtitle: 'Tam kavranan eski sorulardan doğrulama testi',
     badge: 'Ters Anahtar',
     icon: 'eye',
@@ -143,7 +143,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   },
   {
     id: 'en_cok_takildigim_25',
-    title: 'En Çok Takıldığım 25 Soru',
+    title: 'En Çok Takıldığım',
     subtitle: 'Kronik hatalardan toner dostu tekrar fasikülü',
     badge: 'Tasarruf',
     icon: 'alert',
@@ -176,7 +176,7 @@ export const BOOK_RECIPES: BookRecipe[] = [
   },
   {
     id: 'son_48_saat_cep_ozet',
-    title: 'Son 48 Saat Cep Özet',
+    title: '48 Saat Cep',
     subtitle: 'Altın kurallar ve tuzaklardan A5 2 sütun cep özeti',
     badge: 'Cep Özet',
     icon: 'award',

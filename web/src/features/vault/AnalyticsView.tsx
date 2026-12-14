@@ -8,7 +8,7 @@ import {
 } from '../../core/taxonomy/labels';
 import { subjectById } from '../../core/taxonomy/subjects';
 import type { ErrorType } from '../../core/types';
-import { Badge, Card } from '../../ui';
+import { Badge, Card, InfoTip } from '../../ui';
 import type { AnalyticsSnapshot } from './analytics';
 import { ActivityHeatmap, ErrorDonutChart, SubjectBarChart } from './charts';
 import { WeakLinkMatrix } from './WeakLinkMatrix';
@@ -45,73 +45,74 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
 
   return (
     <div className="qm-analytics-root">
-      {/* KPI strip */}
-      <div className="qm-kpi-grid">
-        <Card interactive className="qm-kpi-card" onClick={() => openFilteredVault({})}>
-          <span className="qm-kpi-label">Toplam Soru</span>
+      {/* Colorful KPI strip */}
+      <div className="qm-kpi-grid qm-stagger">
+        <Card
+          interactive
+          className="qm-kpi-card qm-kpi-indigo qm-press"
+          onClick={() => openFilteredVault({})}
+        >
+          <span className="qm-kpi-label">Toplam</span>
           <strong className="qm-kpi-val tabular">{totals.questions}</strong>
-          <span className="qm-kpi-hint tabular">{totals.due} vadesi gelen</span>
+          <span className="qm-kpi-hint tabular">{totals.due} vade</span>
         </Card>
 
         <Card
           interactive
-          className="qm-kpi-card"
+          className="qm-kpi-card qm-kpi-danger qm-press"
           onClick={() => openFilteredVault({ intents: ['yanlis'] })}
         >
-          <span className="qm-kpi-label">Açık Takılma</span>
-          <strong className="qm-kpi-val tabular" style={{ color: 'var(--danger)' }}>
-            {totals.stuckOpen}
-          </strong>
-          <span className="qm-kpi-hint">Çözülmeyi bekleyen</span>
+          <span className="qm-kpi-label">Takılma</span>
+          <strong className="qm-kpi-val tabular">{totals.stuckOpen}</strong>
+          <span className="qm-kpi-hint">Açık</span>
         </Card>
 
         <Card
           interactive
-          className="qm-kpi-card"
+          className="qm-kpi-card qm-kpi-success qm-press"
           onClick={() => openFilteredVault({ understandings: ['tam'] })}
         >
-          <span className="qm-kpi-label">Tam Kavranan</span>
-          <strong className="qm-kpi-val tabular" style={{ color: 'var(--success)' }}>
-            {totals.mastered}
-          </strong>
+          <span className="qm-kpi-label">Hakim</span>
+          <strong className="qm-kpi-val tabular">{totals.mastered}</strong>
           <span className="qm-kpi-hint tabular">
-            {totals.questions > 0 ? `%${Math.round((totals.mastered / totals.questions) * 100)}` : '%0'} oran
+            %{totals.questions > 0 ? Math.round((totals.mastered / totals.questions) * 100) : 0}
           </span>
         </Card>
 
         <Card
           interactive
-          className="qm-kpi-card"
+          className="qm-kpi-card qm-kpi-amber qm-press"
           onClick={() => openFilteredVault({ minLapses: 3 })}
         >
-          <span className="qm-kpi-label">Kronik Hatalar</span>
-          <strong className="qm-kpi-val tabular" style={{ color: 'var(--accent)' }}>
-            {totals.leeches}
-          </strong>
-          <span className="qm-kpi-hint">≥3 takılma / ≥4 hata</span>
+          <span className="qm-kpi-label">Kronik</span>
+          <strong className="qm-kpi-val tabular">{totals.leeches}</strong>
+          <span className="qm-kpi-hint">≥3 hata</span>
         </Card>
 
-        <Card className="qm-kpi-card">
-          <span className="qm-kpi-label">Kör Nokta Yakalama</span>
-          <strong className="qm-kpi-val tabular" style={{ color: 'var(--violet)' }}>
+        <Card className="qm-kpi-card qm-kpi-violet">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+            <span className="qm-kpi-label">Kör Nokta</span>
+            <InfoTip text="Tam kavradığını düşündüğün sorularda sonraki sürpriz kontrollerde yakalama oranın." />
+          </div>
+          <strong className="qm-kpi-val tabular">
             %{Math.round(totals.blindSpotCatchRate * 100)}
           </strong>
           <span className="qm-kpi-hint tabular">
-            {totals.blindSpotCatches}/{totals.blindSpotChecks} kontrol
+            {totals.blindSpotCatches}/{totals.blindSpotChecks}
           </span>
         </Card>
       </div>
 
-      {/* Weak Link Matrix (§14-A8) */}
+      {/* Weak Link Matrix */}
       <WeakLinkMatrix items={weakTopics} />
 
       {/* Charts 2-column grid */}
       <div className="qm-analytics-two-col">
-        <Card className="qm-analytics-card">
+        <Card className="qm-analytics-card qm-section-card">
           <div className="qm-section-head">
-            <div>
-              <h3 className="qm-section-title">Ders Bazında Takılmalar</h3>
-              <p className="qm-section-sub">Açık takılma / toplam soru</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <h3 className="qm-section-title">Dersler</h3>
+              <InfoTip text="Her ders için açık takılma ve toplam soru oranı. Çubuğa tıklayarak o dersi filtrele." />
             </div>
           </div>
           <SubjectBarChart
@@ -120,11 +121,11 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
           />
         </Card>
 
-        <Card className="qm-analytics-card">
+        <Card className="qm-analytics-card qm-section-card">
           <div className="qm-section-head">
-            <div>
-              <h3 className="qm-section-title">Hata Tipi Dağılımı</h3>
-              <p className="qm-section-sub">Takılma nedenleri</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <h3 className="qm-section-title">Hata Tipleri</h3>
+              <InfoTip text="Sorularında kaydettiğin takılma nedenlerinin dağılımı. Dilime tıklayarak filtrele." />
             </div>
           </div>
           <ErrorDonutChart
@@ -136,15 +137,18 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
 
       {/* Understanding distribution bar */}
       {totalUnder > 0 && (
-        <Card className="qm-analytics-card">
+        <Card className="qm-analytics-card qm-section-card">
           <div className="qm-section-head">
-            <h3 className="qm-section-title">Kavrama Düzeyi</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <h3 className="qm-section-title">Kavrama</h3>
+              <InfoTip text="Tekrar oturumlarında işaretlediğin kavrama düzeylerinin oranı." />
+            </div>
           </div>
-          <div className="qm-under-bar">
+          <div className="qm-under-bar qm-bar-anim">
             {understandingDist.tam > 0 && (
               <div
                 style={{ width: `${(understandingDist.tam / totalUnder) * 100}%`, background: 'var(--u-tam)' }}
-                title={`Tam Kavradım: ${understandingDist.tam}`}
+                title={`Tam: ${understandingDist.tam}`}
               />
             )}
             {understandingDist.kismen > 0 && (
@@ -159,13 +163,13 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
             {understandingDist.ezber > 0 && (
               <div
                 style={{ width: `${(understandingDist.ezber / totalUnder) * 100}%`, background: 'var(--u-ezber)' }}
-                title={`Ezber / Net Değil: ${understandingDist.ezber}`}
+                title={`Ezber: ${understandingDist.ezber}`}
               />
             )}
             {understandingDist.none > 0 && (
               <div
                 style={{ width: `${(understandingDist.none / totalUnder) * 100}%`, background: 'var(--surface-3)' }}
-                title={`Henüz Tekrar Edilmedi: ${understandingDist.none}`}
+                title={`Bekliyor: ${understandingDist.none}`}
               />
             )}
           </div>
@@ -174,17 +178,17 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
               <button
                 key={u}
                 type="button"
-                className="qm-under-pill"
+                className="qm-under-pill qm-press"
                 onClick={() => openFilteredVault({ understandings: [u] })}
               >
                 <span className="qm-legend-dot" style={{ background: `var(--u-${u})` }} />
-                <span>{UNDERSTANDING_LABELS[u]}</span>
+                <span>{UNDERSTANDING_LABELS[u].split(' ')[0]}</span>
                 <strong className="tabular">{understandingDist[u]}</strong>
               </button>
             ))}
             <span className="qm-under-pill static">
               <span className="qm-legend-dot" style={{ background: 'var(--surface-3)' }} />
-              <span>Tekrar Bekliyor</span>
+              <span>Yeni</span>
               <strong className="tabular">{understandingDist.none}</strong>
             </span>
           </div>
@@ -193,9 +197,12 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
 
       {/* Error Type x Subject heat table */}
       {matrixSubjects.length > 0 && (
-        <Card className="qm-analytics-card">
+        <Card className="qm-analytics-card qm-section-card">
           <div className="qm-section-head">
-            <h3 className="qm-section-title">Ders × Hata Tipi</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <h3 className="qm-section-title">Ders × Hata</h3>
+              <InfoTip text="Hangi derste hangi hata tipini daha sık yaptığını gösterir. Hücreye tıklayarak soruları aç." />
+            </div>
           </div>
           <div className="qm-heat-table-scroll">
             <table className="qm-heat-table">
@@ -215,14 +222,14 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
                       <td className="qm-heat-subj">{subj ? `${subj.exam} ${subj.short}` : row.subjectId}</td>
                       {ERROR_TYPE_PRIMARY.map((et: ErrorType) => {
                         const val = row.counts[et] ?? 0;
-                        const alpha = val > 0 ? 0.14 + (val / maxMatrixCell) * 0.65 : 0;
+                        const alpha = val > 0 ? 0.24 + (val / maxMatrixCell) * 0.68 : 0;
                         return (
                           <td key={et}>
                             {val > 0 ? (
                               <button
                                 type="button"
-                                className="qm-heat-cell tabular"
-                                style={{ backgroundColor: `rgb(204 85 70 / ${alpha.toFixed(2)})` }}
+                                className="qm-heat-cell qm-press tabular"
+                                style={{ backgroundColor: `rgb(220 68 55 / ${alpha.toFixed(2)})` }}
                                 onClick={() =>
                                   openFilteredVault({ subjectIds: [row.subjectId], errorTypes: [et] })
                                 }
@@ -246,9 +253,12 @@ export function AnalyticsView({ snapshot }: AnalyticsViewProps) {
       )}
 
       {/* 120-day Activity Heatmap */}
-      <Card className="qm-analytics-card">
+      <Card className="qm-analytics-card qm-section-card">
         <div className="qm-section-head">
-          <h3 className="qm-section-title">Tekrar Aktivitesi · 120 Gün</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <h3 className="qm-section-title">Aktivite</h3>
+            <InfoTip text="Son 120 gündeki günlük tekrar yoğunluğun." />
+          </div>
           <Badge tone="primary" className="tabular">
             {activity.reduce((s, d) => s + d.reviews, 0)} tekrar
           </Badge>

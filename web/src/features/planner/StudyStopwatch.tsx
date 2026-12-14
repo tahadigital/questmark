@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CURRICULUM_METADATA,
   getCurriculumTopicById,
   getCurriculumTopics,
   type CurriculumStage,
@@ -22,7 +21,9 @@ import {
   Card,
   Chip,
   EmptyState,
+  FocusExit,
   Icon,
+  InfoTip,
   SegmentedControl,
   Select,
   TextField,
@@ -181,8 +182,11 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
   const [sw, setSw] = useState<ActiveStopwatchState>(() =>
     loadActiveStopwatchState(initialSubjectId),
   );
+  const swRef = useRef<ActiveStopwatchState>(sw);
+  swRef.current = sw;
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [saving, setSaving] = useState(false);
+  const [focusDismissed, setFocusDismissed] = useState(false);
 
   // Analytics period & manual entry state
   const [period, setPeriod] = useState<AnalyticsPeriod>('today');
@@ -196,11 +200,10 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
 
   const updateSw = useCallback(
     (updater: ActiveStopwatchState | ((prev: ActiveStopwatchState) => ActiveStopwatchState)) => {
-      setSw((prev) => {
-        const next = typeof updater === 'function' ? updater(prev) : updater;
-        saveActiveStopwatchState(next);
-        return next;
-      });
+      const next = typeof updater === 'function' ? updater(swRef.current) : updater;
+      swRef.current = next;
+      setSw(next);
+      saveActiveStopwatchState(next);
     },
     [],
   );
@@ -214,21 +217,22 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
     if (!initialSubjectId || !subjectById(initialSubjectId)) return;
     if (!changed && preloadRequest) return;
 
-    setSw((prev) => {
-      if (prev.running || prev.accumulatedSec > 0 || prev.subjectId === initialSubjectId) {
-        return prev;
-      }
-      if (!changed && (prev.label.trim().length > 0 || prev.topicId.length > 0)) {
-        return prev;
-      }
+    const prev = swRef.current;
+    if (
+      !prev.running &&
+      prev.accumulatedSec === 0 &&
+      prev.subjectId !== initialSubjectId &&
+      (changed || (prev.label.trim().length === 0 && prev.topicId.length === 0))
+    ) {
       const next: ActiveStopwatchState = {
         ...prev,
         subjectId: initialSubjectId,
         topicId: '',
       };
+      swRef.current = next;
+      setSw(next);
       saveActiveStopwatchState(next);
-      return next;
-    });
+    }
     setManualSubjectId(initialSubjectId);
   }, [initialSubjectId, preloadRequest]);
 
@@ -238,10 +242,8 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
     const validSubj = subjectById(preloadRequest.subjectId)?.id;
     if (!validSubj) return;
 
-    setSw((prev) => {
-      if (prev.running || prev.accumulatedSec > 0) {
-        return prev;
-      }
+    const prev = swRef.current;
+    if (!prev.running && prev.accumulatedSec === 0) {
       const next: ActiveStopwatchState = {
         running: false,
         startedAtMs: null,
@@ -250,9 +252,10 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
         topicId: preloadRequest.topicId ?? '',
         label: preloadRequest.label ?? '',
       };
+      swRef.current = next;
+      setSw(next);
       saveActiveStopwatchState(next);
-      return next;
-    });
+    }
     setManualSubjectId(validSubj);
   }, [preloadRequest]);
 
@@ -360,6 +363,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
   const handleStartOrResume = () => {
     const now = Date.now();
     setNowMs(now);
+    setFocusDismissed(false);
     updateSw((prev) => ({
       ...prev,
       running: true,
@@ -370,6 +374,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
   const handlePause = () => {
     const now = Date.now();
     setNowMs(now);
+    setFocusDismissed(false);
     updateSw((prev) => ({
       ...prev,
       running: false,
@@ -380,6 +385,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
 
   const handleReset = () => {
     setNowMs(Date.now());
+    setFocusDismissed(false);
     updateSw((prev) => ({
       ...prev,
       running: false,
@@ -503,6 +509,105 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
 
   const canSave = sw.running || elapsedSec > 0;
   const canReset = sw.running || elapsedSec > 0;
+  const showFocusLayer = sw.running && !focusDismissed;
+
+  // Animated 60-second sweeping ring for stopwatch focus mode
+  const ringRadius = 104;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const minuteProgress = (elapsedSec % 60) / 60;
+  const ringDashOffset = ringCircumference * (1 - (minuteProgress === 0 && sw.running ? 0.02 : minuteProgress));
+
+  if (showFocusLayer) {
+    return (
+      <div className="qm-focus-layer qm-sw-focus-layer" data-testid="stopwatch-focus-layer">
+        <div className="qm-sw-focus-top">
+          <FocusExit onExit={() => setFocusDismissed(true)} label="Odak modundan çık" />
+        </div>
+
+        <div className="qm-sw-focus-content">
+          <div className="qm-sw-subject-pill qm-sw-focus-subject">
+            <span
+              className="qm-planner-dot"
+              style={{ backgroundColor: selectedSubject?.color ?? 'var(--section-accent, var(--primary))' }}
+            />
+            <span>{selectedSubject ? formatSubjectOptionLabel(selectedSubject) : 'Ders'}</span>
+          </div>
+
+          <div className="qm-sw-ring-wrap is-running">
+            <svg viewBox="0 0 240 240" className="qm-sw-ring-svg" aria-hidden="true">
+              <circle cx="120" cy="120" r={ringRadius} className="qm-sw-ring-track" />
+              <circle
+                cx="120"
+                cy="120"
+                r={ringRadius}
+                className={`qm-sw-ring-fill ${qualifiesForStreak ? 'is-ready' : ''}`}
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringDashOffset}
+              />
+            </svg>
+            <div className="qm-sw-ring-center">
+              <div
+                className="qm-sw-clock qm-sw-focus-clock tabular"
+                data-testid="stopwatch-display"
+                aria-live="off"
+                aria-label={`Kronometre süresi ${formatStopwatchClock(elapsedSec)}`}
+              >
+                {formatStopwatchClock(elapsedSec)}
+              </div>
+              {sw.label.trim().length > 0 && (
+                <div className="qm-sw-active-note">{sw.label.trim()}</div>
+              )}
+            </div>
+          </div>
+
+          <div
+            className={`qm-sw-streak-pill ${qualifiesForStreak ? 'is-ready' : ''}`}
+            data-testid="stopwatch-streak-status"
+          >
+            <Icon
+              name={qualifiesForStreak ? 'check-circle' : 'flame'}
+              size={15}
+              className="qm-sw-streak-icon"
+            />
+            <span>{qualifiesForStreak ? 'Seri hazır' : `5 dk hedef · %${streakPrepPct}`}</span>
+          </div>
+
+          <div className="qm-sw-controls">
+            <Button
+              variant="secondary"
+              size="lg"
+              icon="pause"
+              data-testid="stopwatch-pause-btn"
+              onClick={handlePause}
+            >
+              Duraklat
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              icon="check"
+              data-testid="stopwatch-save-btn"
+              disabled={!canSave}
+              loading={saving}
+              onClick={handleSaveAndFinish}
+            >
+              Kaydet
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              icon="rotate-ccw"
+              data-testid="stopwatch-reset-btn"
+              disabled={!canReset || saving}
+              onClick={handleReset}
+            >
+              Sıfırla
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="qm-planner-stopwatch-grid">
@@ -513,13 +618,25 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
             <div className="qm-sw-subject-pill">
               <span
                 className="qm-planner-dot"
-                style={{ backgroundColor: selectedSubject?.color ?? 'var(--primary)' }}
+                style={{ backgroundColor: selectedSubject?.color ?? 'var(--section-accent, var(--primary))' }}
               />
               <span>{selectedSubject ? formatSubjectOptionLabel(selectedSubject) : 'Ders Seç'}</span>
             </div>
-            <Badge tone={sw.running ? 'success' : elapsedSec > 0 ? 'warning' : 'neutral'}>
-              {sw.running ? 'Çalışıyor' : elapsedSec > 0 ? 'Duraklatıldı' : 'Hazır'}
-            </Badge>
+            <div className="qm-sw-hero-badges">
+              {sw.running && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="zoom-in"
+                  onClick={() => setFocusDismissed(false)}
+                >
+                  Tam Ekran
+                </Button>
+              )}
+              <Badge tone={sw.running ? 'success' : elapsedSec > 0 ? 'warning' : 'neutral'}>
+                {sw.running ? 'Çalışıyor' : elapsedSec > 0 ? 'Duraklatıldı' : 'Hazır'}
+              </Badge>
+            </div>
           </div>
 
           {/* Monospace Tabular Display */}
@@ -547,11 +664,8 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
               size={15}
               className="qm-sw-streak-icon"
             />
-            <span>
-              {qualifiesForStreak
-                ? 'Seri kazanımına hazır · ≥ 5 dk'
-                : '5 dk+ çalışma günlük seriyi de artırır (kısa süreler yine kaydedilir)'}
-            </span>
+            <span>{qualifiesForStreak ? 'Seri hazır' : '5 dk hedef'}</span>
+            <InfoTip text="5 dakika ve üzeri çalışma günlük serini de artırır. Kısa süreler yine toplamına eklenir." />
           </div>
 
           {!qualifiesForStreak && elapsedSec > 0 && (
@@ -596,7 +710,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
               loading={saving}
               onClick={handleSaveAndFinish}
             >
-              Kaydet ve Bitir
+              Kaydet
             </Button>
 
             <Button
@@ -622,35 +736,30 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
             />
 
             <Select
-              label={`Konu (${CURRICULUM_METADATA[curriculumSystem].shortTitle})`}
+              label="Konu"
               data-testid="stopwatch-topic-select"
-              placeholder="Konu seç (isteğe bağlı)"
+              placeholder="İsteğe bağlı"
               options={topicOptions}
               value={sw.topicId}
               onChange={(topicId) => updateSw((prev) => ({ ...prev, topicId }))}
             />
 
             <TextField
-              label="Çalışma Notu (isteğe bağlı)"
+              label="Not"
               data-testid="stopwatch-label-input"
-              placeholder="Örn. Logaritma tekrar, 25 soru"
+              placeholder="Örn. Logaritma 25 soru"
               value={sw.label}
               maxLength={120}
               onChange={(e) => updateSw((prev) => ({ ...prev, label: e.target.value }))}
             />
           </div>
-
-          <p className="qm-sw-persist-hint">
-            <Icon name="shield" size={13} />
-            <span>Başka ekrana geçsen de kronometre arka planda kesintisiz çalışmaya devam eder.</span>
-          </p>
         </Card>
 
         {/* Expandable Manual Study Time Entry */}
         <Card glass className="qm-sw-manual-card">
           <button
             type="button"
-            className="qm-sw-manual-toggle"
+            className="qm-sw-manual-toggle qm-press"
             data-testid="manual-study-toggle"
             aria-expanded={manualOpen}
             onClick={() => setManualOpen((v) => !v)}
@@ -659,12 +768,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
               <div className="qm-sw-manual-icon">
                 <Icon name="plus" size={16} />
               </div>
-              <div>
-                <div className="qm-sw-manual-title">Manuel Süre Ekle</div>
-                <div className="qm-sw-manual-sub">
-                  Kağıt kitap veya çevrimdışı çalıştığın süreyi hızlıca ekle
-                </div>
-              </div>
+              <div className="qm-sw-manual-title">Manuel Ekle</div>
             </div>
             <Icon
               name="chevron-down"
@@ -674,7 +778,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
           </button>
 
           {manualOpen && (
-            <form className="qm-sw-manual-form" onSubmit={handleManualSubmit}>
+            <form className="qm-sw-manual-form qm-fade-in" onSubmit={handleManualSubmit}>
               <Select
                 label="Ders"
                 data-testid="manual-subject-select"
@@ -697,7 +801,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
 
               <div className="qm-sw-manual-row">
                 <TextField
-                  label="Süre (dakika)"
+                  label="Dakika"
                   type="number"
                   min={1}
                   max={600}
@@ -707,8 +811,8 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
                   onChange={(e) => setManualMinutes(e.target.value)}
                 />
                 <TextField
-                  label="Not (isteğe bağlı)"
-                  placeholder="Örn. Test kitabı çözümü"
+                  label="Not"
+                  placeholder="İsteğe bağlı"
                   data-testid="manual-label-input"
                   maxLength={100}
                   value={manualLabel}
@@ -717,11 +821,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
               </div>
 
               <div className="qm-sw-manual-actions">
-                <span className="qm-sw-manual-hint">
-                  {Number(manualMinutes) >= 5
-                    ? '≥ 5 dk olduğu için günlük serini de besler.'
-                    : '5 dk altı kayıtlar da günlük toplamına eklenir.'}
-                </span>
+                <InfoTip text="5 dakika ve üzeri manuel kayıtlar günlük serini de besler." />
                 <Button
                   type="submit"
                   variant="primary"
@@ -730,7 +830,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
                   loading={manualSaving}
                   data-testid="manual-submit-btn"
                 >
-                  Süreyi Kaydet
+                  Kaydet
                 </Button>
               </div>
             </form>
@@ -742,11 +842,9 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
       <div className="qm-planner-col">
         <Card glass className="qm-sw-analytics-card" data-testid="daily-subject-breakdown">
           <div className="qm-planner-card-head">
-            <div>
-              <h2 className="qm-planner-section-title">Bugün Hangi Derse Kaç Saat Çalıştım?</h2>
-              <p className="qm-planner-section-sub">
-                Kronometre ve Odak oturumlarının ders bazlı dağılımı
-              </p>
+            <div className="qm-planner-title-inline">
+              <h2 className="qm-planner-section-title">Ders Dağılımı</h2>
+              <InfoTip text="Kronometre ve odak oturumlarının ders bazlı dağılımı." />
             </div>
             <SegmentedControl<AnalyticsPeriod>
               ariaLabel="Süre analizi dönemi"
@@ -754,7 +852,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
               onChange={setPeriod}
               options={[
                 { value: 'today', label: 'Bugün' },
-                { value: 'week', label: 'Bu Hafta' },
+                { value: 'week', label: 'Hafta' },
               ]}
             />
           </div>
@@ -762,7 +860,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
           {/* Hero Totals */}
           <div className="qm-sw-totals-row">
             <div className={`qm-sw-total-tile ${period === 'today' ? 'is-active' : ''}`}>
-              <span className="qm-sw-total-label">Bugün Toplam</span>
+              <span className="qm-sw-total-label">Bugün</span>
               <strong className="qm-sw-total-value tabular" data-testid="stopwatch-today-total">
                 {formatStudyDurationTr(todayTotalSec)}
               </strong>
@@ -779,17 +877,12 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
           {activeBreakdown.length === 0 ? (
             <EmptyState
               icon="bar-chart"
-              title={
-                period === 'today'
-                  ? 'Bugün henüz çalışma kaydı yok'
-                  : 'Bu hafta henüz çalışma kaydı yok'
-              }
-              description="Kronometreyi başlatıp kaydettiğinde ders bazlı saat dağılımın burada otomatik oluşur."
+              title="Kayıt yok"
             />
           ) : (
-            <div className="qm-sw-bars">
+            <div className="qm-sw-bars qm-stagger">
               {activeBreakdown.map((item) => {
-                const color = item.subject?.color ?? 'var(--primary)';
+                const color = item.subject?.color ?? 'var(--section-accent, var(--primary))';
                 const barWidth = Math.max(4, item.pct);
                 return (
                   <div key={item.subjectId} className="qm-sw-bar-item">
@@ -825,17 +918,10 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
         {/* Today's Logged Sessions */}
         <Card glass className="qm-sw-sessions-card">
           <div className="qm-planner-card-head">
-            <div>
-              <h3 className="qm-planner-section-title">Bugünün Oturumları</h3>
-              <p className="qm-planner-section-sub">
-                {todaySessions.length > 0
-                  ? `${todaySessions.length} kayıt · en yeni üstte`
-                  : 'Kaydedilen kronometre oturumların burada listelenir'}
-              </p>
-            </div>
+            <h3 className="qm-planner-section-title">Oturumlar</h3>
             {todaySessions.length > 0 && (
               <Badge tone="primary" className="tabular">
-                {todaySessions.length} oturum
+                {todaySessions.length}
               </Badge>
             )}
           </div>
@@ -843,10 +929,10 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
           {todaySessions.length === 0 ? (
             <div className="qm-sw-sessions-empty">
               <Icon name="clock" size={18} />
-              <span>Bugün kaydedilmiş kronometre oturumu bulunmuyor.</span>
+              <span>Bugün kayıt yok</span>
             </div>
           ) : (
-            <ul className="qm-sw-session-list">
+            <ul className="qm-sw-session-list qm-stagger">
               {todaySessions.map((log) => {
                 const subj = subjectById(log.subjectId);
                 const topic = log.topicId
@@ -857,7 +943,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
                   <li key={log.id} className="qm-sw-session-item">
                     <span
                       className="qm-planner-dot qm-sw-session-dot"
-                      style={{ backgroundColor: subj?.color ?? 'var(--primary)' }}
+                      style={{ backgroundColor: subj?.color ?? 'var(--section-accent, var(--primary))' }}
                     />
                     <div className="qm-sw-session-body">
                       <div className="qm-sw-session-top">
@@ -887,9 +973,9 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
                       )}
                       <button
                         type="button"
-                        className="qm-planner-icon-btn qm-planner-icon-btn-danger"
+                        className="qm-planner-icon-btn qm-planner-icon-btn-danger qm-press"
                         aria-label="Oturumu sil"
-                        title="Oturumu sil"
+                        title="Sil"
                         onClick={() => handleDeleteLog(log)}
                       >
                         <Icon name="trash" size={14} />

@@ -1,6 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { navigate } from '../../app/router';
 import { CURRICULUM_METADATA } from '../../core/curriculum';
 import { db } from '../../core/db/db';
 import { toast } from '../../core/events';
@@ -26,6 +25,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  InfoTip,
   SegmentedControl,
   Switch,
   TextField,
@@ -99,10 +99,7 @@ export function GeneralSection() {
       examDate: nextExamDate,
     });
     const sys = detectCurriculumSystem(year, activeOverride);
-    toast(
-      `YKS ${year} seçildi · ${CURRICULUM_METADATA[sys].shortTitle} aktif.`,
-      'success',
-    );
+    toast(`YKS ${year} · ${CURRICULUM_METADATA[sys].shortTitle} aktif.`, 'success');
   };
 
   const handleReminderToggle = async (enabled: boolean) => {
@@ -122,8 +119,8 @@ export function GeneralSection() {
     await syncStreakReminderSchedule(next);
     toast(
       enabled
-        ? `Günlük seri hatırlatıcısı ${next.streakReminders?.reminderTime ?? '19:30'} için açıldı.`
-        : 'Günlük seri hatırlatıcısı kapatıldı.',
+        ? `Hatırlatıcı ${next.streakReminders?.reminderTime ?? '19:30'} için açıldı.`
+        : 'Hatırlatıcı kapatıldı.',
       'info',
     );
   };
@@ -151,43 +148,34 @@ export function GeneralSection() {
 
   const handleRestoreCommunityBanner = async () => {
     await setCommunityBannerDismissed(false);
-    toast('Topluluk & Blog duyuru şeridi ana sayfada yeniden gösterilecek.', 'success');
+    toast('Topluluk duyuru şeridi yeniden açıldı.', 'success');
   };
 
   const permBadge =
     permState === 'granted'
-      ? { tone: 'success' as const, label: 'Bildirim İzni Açık' }
+      ? { tone: 'success' as const, label: 'Açık' }
       : permState === 'denied'
-        ? { tone: 'danger' as const, label: 'İzin Kapalı' }
+        ? { tone: 'danger' as const, label: 'Kapalı' }
         : permState === 'default'
-          ? { tone: 'warning' as const, label: 'İzin Bekliyor' }
-          : { tone: 'neutral' as const, label: 'Yerel Önizleme' };
+          ? { tone: 'warning' as const, label: 'Bekliyor' }
+          : { tone: 'neutral' as const, label: 'Yerel' };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-      {/* Appearance & Exam Date */}
+      {/* Exam Date & Device */}
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Genel Ayarlar</h2>
+          <div className="qm-set-card-head">
+            <div className="qm-set-card-title">
+              <h2>Sınav &amp; Cihaz</h2>
+              <InfoTip
+                text="Sınav tarihi geri sayımı ve FSRS tavanını belirler. Cihaz adı .qmark yedeklerinde ve kitaplarda görünür."
+                size={15}
+              />
+            </div>
             <Badge tone="primary" className="tabular">
-              {remainingDays > 0 ? `YKS'ye ${remainingDays} gün` : 'Sınav Tarihi'}
+              {remainingDays > 0 ? `${remainingDays} gün` : 'Sınav'}
             </Badge>
-          </div>
-
-          <div className="qm-field">
-            <span className="qm-field-label">Tema</span>
-            <SegmentedControl
-              ariaLabel="Tema seçimi"
-              fullWidth
-              value={settings.theme}
-              options={[
-                { value: 'system', label: 'Sistem' },
-                { value: 'light', label: 'Aydınlık' },
-                { value: 'dark', label: 'Karanlık' },
-              ]}
-              onChange={(theme) => void updateSettings({ theme })}
-            />
           </div>
 
           <div
@@ -199,57 +187,51 @@ export function GeneralSection() {
           >
             <TextField
               type="date"
-              label="YKS (TYT) Sınav Tarihi"
+              label="Sınav Tarihi"
               value={settings.examDate}
               onChange={(e) => {
                 if (e.target.value) void updateSettings({ examDate: e.target.value });
               }}
-              hint="Geri sayım ve FSRS maksimum aralık tavanını belirler."
             />
             <TextField
               type="text"
               label="Cihaz Adı"
               value={settings.deviceName}
               onChange={(e) => void updateSettings({ deviceName: e.target.value })}
-              hint="Yedek (.qmark) ve kitap yazar bilgisinde kullanılır."
             />
           </div>
         </div>
       </Card>
 
-      {/* v4.0 YKS Year, Field & Curriculum System */}
+      {/* YKS Year, Field & Curriculum */}
       <Card data-testid="settings-curriculum-card">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 'var(--space-2)',
-            }}
-          >
-            <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>YKS Yılı, Alan &amp; Müfredat</h2>
-              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Konu takip havuzu ve testler seçili müfredata göre uyarlanır.
-              </p>
+          <div className="qm-set-card-head">
+            <div className="qm-set-card-title">
+              <h2>YKS &amp; Müfredat</h2>
+              <InfoTip
+                text={`Konu havuzu ve testler seçili müfredata göre uyarlanır. Aktif: ${CURRICULUM_METADATA[activeSystem].title}. YKS 2028 ve sonrası otomatik Maarif Modeli kullanır.`}
+                size={15}
+              />
             </div>
-            <Badge tone={activeSystem === 'maarif' ? 'primary' : 'info'} data-testid="settings-active-curriculum-badge">
+            <Badge
+              tone={activeSystem === 'maarif' ? 'primary' : 'info'}
+              data-testid="settings-active-curriculum-badge"
+            >
               {CURRICULUM_METADATA[activeSystem].shortTitle}
             </Badge>
           </div>
 
           <div className="qm-field">
-            <span className="qm-field-label">Hedef YKS Yılı</span>
+            <span className="qm-field-label">YKS Yılı</span>
             <SegmentedControl<'2027' | '2028' | '2029'>
               ariaLabel="Hedef YKS yılı"
               fullWidth
               value={String(activeYksYear) as '2027' | '2028' | '2029'}
               options={[
-                { value: '2027', label: 'YKS 2027' },
-                { value: '2028', label: 'YKS 2028' },
-                { value: '2029', label: 'YKS 2029' },
+                { value: '2027', label: '2027' },
+                { value: '2028', label: '2028' },
+                { value: '2029', label: '2029' },
               ]}
               onChange={(yr) => void handleChangeYksYear(Number(yr) as YksYear)}
             />
@@ -258,7 +240,7 @@ export function GeneralSection() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
               gap: 'var(--space-3)',
             }}
           >
@@ -279,7 +261,7 @@ export function GeneralSection() {
             </div>
 
             <div className="qm-field">
-              <span className="qm-field-label">Sınıf Düzeyi</span>
+              <span className="qm-field-label">Sınıf</span>
               <SegmentedControl<GradeLevel>
                 ariaLabel="Sınıf düzeyi"
                 fullWidth
@@ -296,62 +278,32 @@ export function GeneralSection() {
           </div>
 
           <div className="qm-field">
-            <span className="qm-field-label">Müfredat Modu</span>
+            <span className="qm-field-label">Müfredat</span>
             <SegmentedControl<CurriculumOverride>
               ariaLabel="Müfredat modu"
               fullWidth
               value={activeOverride}
               options={[
-                { value: 'auto', label: 'Otomatik Algıla' },
-                { value: 'maarif', label: 'Maarif Modeli' },
-                { value: 'klasik', label: 'Klasik MEB' },
+                { value: 'auto', label: 'Otomatik' },
+                { value: 'maarif', label: 'Maarif' },
+                { value: 'klasik', label: 'Klasik' },
               ]}
               onChange={(curriculumOverride) => void updateSettings({ curriculumOverride })}
             />
-            <span className="qm-field-hint">
-              Aktif sistem: <strong>{CURRICULUM_METADATA[activeSystem].title}</strong>. YKS 2028 ve
-              sonrası otomatik olarak Türkiye Yüzyılı Maarif Modeli kullanır.
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="book-open"
-              onClick={() => navigate('#/curriculum')}
-            >
-              Konular &amp; Testleri Aç
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="calendar"
-              onClick={() => navigate('#/planner')}
-            >
-              Program &amp; Kronometre
-            </Button>
           </div>
         </div>
       </Card>
 
-      {/* v4.0 Streak Reminder Notifications */}
+      {/* Streak Reminders */}
       <Card data-testid="settings-streak-reminders-card">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 'var(--space-2)',
-            }}
-          >
-            <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Seri Hatırlatma Bildirimleri</h2>
-              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Günlük aktiviten henüz yoksa seçtiğin saatte tek bir nazik hatırlatma gönderir.
-              </p>
+          <div className="qm-set-card-head">
+            <div className="qm-set-card-title">
+              <h2>Hatırlatıcı</h2>
+              <InfoTip
+                text="Günlük aktiviten henüz yoksa seçtiğin saatte tek bir hatırlatma gönderir. Bugün çalıştıysan gönderilmez."
+                size={15}
+              />
             </div>
             <Badge tone={permBadge.tone} data-testid="reminder-permission-badge">
               {permBadge.label}
@@ -359,8 +311,7 @@ export function GeneralSection() {
           </div>
 
           <Switch
-            label="Günlük seri & motivasyon hatırlatıcısı"
-            description="İsteğe bağlıdır; dilediğin an tek dokunuşla kapatabilirsin."
+            label="Seri Hatırlatıcı"
             checked={reminders.enabled}
             onChange={(checked) => void handleReminderToggle(checked)}
           />
@@ -368,14 +319,14 @@ export function GeneralSection() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
               gap: 'var(--space-3)',
               opacity: reminders.enabled ? 1 : 0.72,
             }}
           >
             <div className="qm-field">
               <label htmlFor="qm-settings-rem-time" className="qm-field-label">
-                Hatırlatma Saati
+                Saat
               </label>
               <input
                 id="qm-settings-rem-time"
@@ -390,7 +341,7 @@ export function GeneralSection() {
             </div>
 
             <div className="qm-field">
-              <span className="qm-field-label">Bildirim Tonu</span>
+              <span className="qm-field-label">Ton</span>
               <SegmentedControl<'calm' | 'energetic'>
                 ariaLabel="Seri bildirim tonu"
                 fullWidth
@@ -404,7 +355,7 @@ export function GeneralSection() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-2)' }}>
+          <div>
             <Button
               variant="secondary"
               size="sm"
@@ -413,213 +364,22 @@ export function GeneralSection() {
               data-testid="send-test-notification-btn"
               onClick={() => void handleSendTestNotification()}
             >
-              Test Bildirimi Gönder
-            </Button>
-            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
-              Bugün zaten aktivite yaptıysan bildirim gönderilmez.
-            </span>
-          </div>
-        </div>
-      </Card>
-
-      {/* Scheduler & Blind Spot */}
-      <Card>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Tekrar &amp; Kör Nokta Planlayıcı</h2>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: 'var(--space-3)',
-            }}
-          >
-            <TextField
-              type="number"
-              min={5}
-              max={200}
-              label="Günlük Hedef (kart)"
-              value={String(settings.dailyGoal)}
-              onChange={(e) => {
-                const v = Math.max(5, Math.min(200, Number(e.target.value) || 20));
-                void updateSettings({ dailyGoal: v });
-              }}
-            />
-            <TextField
-              type="number"
-              min={5}
-              max={200}
-              label="Günlük Yeni Kart Limiti"
-              value={String(settings.dailyNewLimit)}
-              onChange={(e) => {
-                const v = Math.max(5, Math.min(200, Number(e.target.value) || 40));
-                void updateSettings({ dailyNewLimit: v });
-              }}
-            />
-          </div>
-
-          <div className="qm-field">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label htmlFor="qm-retention" className="qm-field-label">
-                FSRS Hedef Hatırlama Oranı
-              </label>
-              <span className="tabular" style={{ fontSize: 'var(--fs-s)', fontWeight: 700 }}>
-                %{Math.round(settings.desiredRetention * 100)}
-              </span>
-            </div>
-            <input
-              id="qm-retention"
-              type="range"
-              min={0.8}
-              max={0.95}
-              step={0.01}
-              value={settings.desiredRetention}
-              onChange={(e) => void updateSettings({ desiredRetention: Number(e.target.value) })}
-            />
-            <span className="qm-field-hint">
-              Önerilen %90. Yüksek değer daha sık tekrar demektir.
-            </span>
-          </div>
-
-          <div className="qm-field">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label htmlFor="qm-bs-ratio" className="qm-field-label">
-                Kör Nokta Kontrol Oranı
-              </label>
-              <span className="tabular" style={{ fontSize: 'var(--fs-s)', fontWeight: 700 }}>
-                %{Math.round(settings.blindSpotRatio * 100)}
-              </span>
-            </div>
-            <input
-              id="qm-bs-ratio"
-              type="range"
-              min={0}
-              max={0.3}
-              step={0.02}
-              value={settings.blindSpotRatio}
-              onChange={(e) => void updateSettings({ blindSpotRatio: Number(e.target.value) })}
-            />
-            <span className="qm-field-hint">
-              &quot;Tam Kavradım&quot; kartlarından eklenen gizli kontrol oranı.
-            </span>
-          </div>
-
-          <Switch
-            label="Dokunsal Geri Bildirim (Haptics)"
-            description="Kaydırma eşiğinde hafif titreşim uygula (Android)."
-            checked={settings.haptics}
-            onChange={(haptics) => void updateSettings({ haptics })}
-          />
-
-          <Switch
-            label="Yukarı Kaydırınca Çözümü de Aç"
-            description="Kapalıyken yukarı kaydırmak soruyu kitap seçkisine ekleyip sonraki karta geçer."
-            checked={settings.swipeUpContinues}
-            onChange={(swipeUpContinues) => void updateSettings({ swipeUpContinues })}
-          />
-
-          <Switch
-            label="Animasyonları Azalt"
-            description="Kart uçuşu ve rozet efektleri yerine sade geçiş kullan."
-            checked={settings.reduceMotion === true}
-            onChange={(reduce) => void updateSettings({ reduceMotion: reduce ? true : 'system' })}
-          />
-        </div>
-      </Card>
-
-      {/* YKS Net Targets & Study Plan */}
-      <Card>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 'var(--space-2)',
-            }}
-          >
-            <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>YKS Net Hedefleri &amp; Çalışma Planı</h2>
-              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                Müfredat haritası ve haftalık plan için.
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="map"
-              onClick={() => navigate('#/vault/map')}
-            >
-              Haritayı Aç
+              Test Bildirimi
             </Button>
           </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-              gap: 'var(--space-3)',
-            }}
-          >
-            <TextField
-              type="number"
-              min={0}
-              max={120}
-              step={0.5}
-              label="Hedef TYT Neti"
-              value={String(settings.targetTytNet ?? 85)}
-              onChange={(e) => {
-                const parsed = Number(e.target.value);
-                if (!Number.isFinite(parsed)) return;
-                const v = Math.max(0, Math.min(120, parsed));
-                void updateSettings({ targetTytNet: v });
-              }}
-              hint="0 – 120 net arası"
-            />
-            <TextField
-              type="number"
-              min={0}
-              max={80}
-              step={0.5}
-              label="Hedef AYT Neti"
-              value={String(settings.targetAytNet ?? 55)}
-              onChange={(e) => {
-                const parsed = Number(e.target.value);
-                if (!Number.isFinite(parsed)) return;
-                const v = Math.max(0, Math.min(80, parsed));
-                void updateSettings({ targetAytNet: v });
-              }}
-              hint="0 – 80 net arası"
-            />
-            <TextField
-              type="number"
-              min={15}
-              max={600}
-              step={15}
-              label="Günlük Çalışma Süresi (dk)"
-              value={String(settings.dailyStudyMinutes ?? 90)}
-              onChange={(e) => {
-                const parsed = Number(e.target.value);
-                if (!Number.isFinite(parsed)) return;
-                const v = Math.max(15, Math.min(600, Math.round(parsed)));
-                void updateSettings({ dailyStudyMinutes: v });
-              }}
-              hint="Haftalık konu dağılımı için"
-            />
-          </div>
         </div>
       </Card>
 
-      {/* Guide, Tour & Demo Data */}
+      {/* Tour & Demo Data */}
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 'var(--fs-l)' }}>Rehber, Görünüm &amp; Örnek Veri</h2>
-              <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-xs)', color: 'var(--text-2)' }}>
-                6 adımlı uygulama turunu tekrar aç veya 20 örnek YKS sorusuyla tüm modülleri dene.
-              </p>
+          <div className="qm-set-card-head">
+            <div className="qm-set-card-title">
+              <h2>Rehber &amp; Veri</h2>
+              <InfoTip
+                text="Uygulama turunu yeniden başlatabilir veya 20 örnek YKS sorusuyla tüm ekranları deneyebilirsin."
+                size={15}
+              />
             </div>
             {seedPresent && <Badge tone="success">Yüklü</Badge>}
           </div>
@@ -631,7 +391,7 @@ export function GeneralSection() {
               data-testid="settings-start-tour-btn"
               onClick={() => startAppTour()}
             >
-              Uygulama Turunu Başlat
+              Uygulama Turu
             </Button>
             {bannerDismissed && (
               <Button
@@ -640,7 +400,7 @@ export function GeneralSection() {
                 data-testid="settings-restore-banner-btn"
                 onClick={() => void handleRestoreCommunityBanner()}
               >
-                Topluluk Bannerını Göster
+                Topluluk Bandı
               </Button>
             )}
             <Button
@@ -649,7 +409,7 @@ export function GeneralSection() {
               loading={busyDemo}
               onClick={handleLoadSeed}
             >
-              Örnek verileri yükle
+              Örnek Veri
             </Button>
             {seedPresent && (
               <Button
@@ -658,14 +418,14 @@ export function GeneralSection() {
                 disabled={busyDemo}
                 onClick={() => setConfirmClear(true)}
               >
-                Demo verilerini temizle
+                Demoyu Sil
               </Button>
             )}
             <Button
               variant="ghost"
               onClick={() => window.dispatchEvent(new Event('qm-open-onboarding'))}
             >
-              Tanıtımı tekrar göster
+              Tanıtım
             </Button>
           </div>
         </div>
@@ -673,9 +433,9 @@ export function GeneralSection() {
 
       <ConfirmDialog
         open={confirmClear}
-        title="Demo Verilerini Temizle"
-        description="Yalnızca örnek veri setiyle yüklenen sorular, denemeler ve kayıtlar silinir. Kendi eklediğin sorulara dokunulmaz."
-        confirmLabel="Demo Verilerini Sil"
+        title="Demoyu Sil"
+        description="Yalnızca örnek veri setiyle yüklenen kayıtlar silinir. Kendi soruların korunur."
+        confirmLabel="Sil"
         danger
         loading={busyDemo}
         onConfirm={handleClearSeed}

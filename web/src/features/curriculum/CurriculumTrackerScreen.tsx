@@ -23,7 +23,18 @@ import type {
   TopicProgressRecord,
   TopicStatus,
 } from '../../core/types';
-import { Badge, Button, Card, Chip, EmptyState, Icon, ProgressBar } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  Icon,
+  InfoTip,
+  PageHeader,
+  ProgressBar,
+  Sheet,
+} from '../../ui';
 import { TopicQuizModal } from './TopicQuizModal';
 import './curriculum.css';
 
@@ -59,9 +70,9 @@ const STAGE_BADGE_LABELS: Record<CurriculumStage, string> = {
 
 const STATUS_OPTIONS: readonly { value: TopicStatus; label: string }[] = [
   { value: 'eksik', label: 'Eksik' },
-  { value: 'calisiliyor', label: 'Çalışılıyor' },
-  { value: 'tamamlandi', label: 'Tamamlandı' },
-  { value: 'tekrar_gerekli', label: 'Tekrar Gerekli' },
+  { value: 'calisiliyor', label: 'Sürüyor' },
+  { value: 'tamamlandi', label: 'Bitti' },
+  { value: 'tekrar_gerekli', label: 'Tekrar' },
 ];
 
 function computeSmartDefaultStage(
@@ -136,7 +147,6 @@ export function CurriculumTrackerScreen({
   const [switcherOpen, setSwitcherOpen] = useState<boolean>(false);
   const [activeQuiz, setActiveQuiz] = useState<ActiveQuizState | null>(null);
 
-  // Sync with route prop changes if provided
   useEffect(() => {
     if (initialStage) {
       userPickedStageRef.current = true;
@@ -150,14 +160,12 @@ export function CurriculumTrackerScreen({
     }
   }, [initialSubjectId]);
 
-  // Keep cohort-smart default synced while Dexie settings load asynchronously (unless user already clicked a tab)
   useEffect(() => {
     if (!userPickedStageRef.current && !initialStage) {
       setActiveStage(computeSmartDefaultStage(system, gradeLevel));
     }
   }, [system, gradeLevel, initialStage]);
 
-  // Live TopicProgress records for the active curriculum system
   const progressRows =
     useLiveQuery(() => TopicProgress.listBySystem(system), [system], []) ?? [];
 
@@ -174,7 +182,6 @@ export function CurriculumTrackerScreen({
     [progressByTopicId],
   );
 
-  // Ensure initialSubjectId is visible even if outside the user's default field
   useEffect(() => {
     if (!initialSubjectId || showAllSubjects) return;
     const fieldSubjects = getCurriculumSubjects(system, 'all', yksField);
@@ -185,7 +192,6 @@ export function CurriculumTrackerScreen({
 
   const effectiveField: YksField | 'ALL' = showAllSubjects ? 'ALL' : yksField;
 
-  // All topics in the student's current curriculum scope (drives Hero KPIs & progress bar)
   const scopedAllTopics = useMemo(
     () => getCurriculumTopics({ system, stage: 'all', field: effectiveField }),
     [system, effectiveField],
@@ -210,7 +216,6 @@ export function CurriculumTrackerScreen({
     return { tamamlandi, calisiliyor, eksik, tekrarGerekli, total, pct };
   }, [scopedAllTopics, progressByTopicId]);
 
-  // Missing / Needs-review topics for the Eksiklerim tab (strictly 11. sınıf + TYT by default for 11th graders)
   const missingStages = useMemo(
     () => getMissingStagesForGrade(gradeLevel, yksField, includeGrade12InMissing),
     [gradeLevel, yksField, includeGrade12InMissing],
@@ -225,21 +230,16 @@ export function CurriculumTrackerScreen({
     });
   }, [scopedAllTopics, missingStages, progressByTopicId]);
 
-  // Topics for the currently active stage tab (before subject pill & search filtering)
   const stageTopics = useMemo(() => {
     if (activeStage === 'missing') {
       return missingPoolTopics;
     }
-    // Always show YDT topics when user explicitly selects the YDT tab
     const stageField: YksField | 'ALL' = activeStage === 'ydt' ? 'ALL' : effectiveField;
     return getCurriculumTopics({ system, stage: activeStage, field: stageField });
   }, [activeStage, missingPoolTopics, effectiveField, system]);
 
-  // Subject filter pills with completion counters for the active stage
-  const subjectPills = useMemo(() => {
-    const stageField: YksField | 'ALL' =
-      activeStage === 'ydt' ? 'ALL' : effectiveField;
-
+  const subjectTiles = useMemo(() => {
+    const stageField: YksField | 'ALL' = activeStage === 'ydt' ? 'ALL' : effectiveField;
     const subjectIds =
       activeStage === 'missing'
         ? Array.from(new Set(stageTopics.map((t) => t.subjectId)))
@@ -259,29 +259,29 @@ export function CurriculumTrackerScreen({
       .map((id) => {
         const subj = subjectById(id);
         const counts = bySubject.get(id) ?? { total: 0, done: 0 };
+        const pct = counts.total > 0 ? Math.round((counts.done / counts.total) * 100) : 0;
         return {
           id,
           name: subj?.name ?? id,
           short: subj?.short ?? id,
-          color: subj?.color ?? 'var(--primary)',
+          color: subj?.color ?? 'var(--section-accent)',
           order: subj?.order ?? 999,
           total: counts.total,
           done: counts.done,
+          pct,
         };
       })
       .filter((item) => item.total > 0)
       .sort((a, b) => a.order - b.order);
   }, [activeStage, effectiveField, stageTopics, system, progressByTopicId]);
 
-  // Clear selectedSubjectId if switching stage leaves it absent
   useEffect(() => {
     if (!selectedSubjectId) return;
-    if (subjectPills.length > 0 && !subjectPills.some((p) => p.id === selectedSubjectId)) {
+    if (subjectTiles.length > 0 && !subjectTiles.some((p) => p.id === selectedSubjectId)) {
       setSelectedSubjectId(null);
     }
-  }, [subjectPills, selectedSubjectId]);
+  }, [subjectTiles, selectedSubjectId]);
 
-  // Apply subject pill filter & Turkish-insensitive search
   const filteredTopics = useMemo(() => {
     const needle = norm(searchQuery);
     const tokens = needle ? needle.split(' ').filter(Boolean) : [];
@@ -304,7 +304,6 @@ export function CurriculumTrackerScreen({
     });
   }, [stageTopics, selectedSubjectId, searchQuery]);
 
-  // Group filtered topics cleanly by Subject -> Maarif Theme
   const groupedSubjects = useMemo<SubjectGroup[]>(() => {
     const stageCountBySubject = new Map<string, { total: number; done: number }>();
     for (const t of stageTopics) {
@@ -359,7 +358,7 @@ export function CurriculumTrackerScreen({
         subjectId,
         subjectName: subj?.name ?? subjectId,
         subjectShort: subj?.short ?? subjectId,
-        color: subj?.color ?? 'var(--primary)',
+        color: subj?.color ?? 'var(--section-accent)',
         completedCount: stageCounts.done,
         totalCount: stageCounts.total,
         themeGroups,
@@ -369,40 +368,30 @@ export function CurriculumTrackerScreen({
     return out;
   }, [filteredTopics, stageTopics, activeStage, progressByTopicId]);
 
-  // Stage tab metadata tailored to Maarif vs Klasik & student's grade
   const stageTabs = useMemo(() => {
-    if (system === 'maarif') {
-      const maarifTabs: { id: CurriculumStageTab; label: string; count?: number }[] =
-        gradeLevel === '11'
-          ? [
-              { id: '11', label: '11. Sınıf Maarif' },
-              { id: 'tyt', label: 'TYT (YKS 2028)' },
-              { id: '12', label: '12. Sınıf / AYT' },
-              { id: 'ydt', label: 'YDT' },
-              { id: 'missing', label: 'Eksiklerim', count: missingPoolTopics.length },
-            ]
-          : [
-              { id: 'tyt', label: 'TYT (YKS 2028)' },
-              { id: '11', label: '11. Sınıf Maarif' },
-              { id: '12', label: '12. Sınıf / AYT' },
-              { id: 'ydt', label: 'YDT' },
-              { id: 'missing', label: 'Eksiklerim', count: missingPoolTopics.length },
-            ];
-      return maarifTabs;
+    if (system === 'maarif' && gradeLevel === '11') {
+      return [
+        { id: '11' as const, label: '11.' },
+        { id: 'tyt' as const, label: 'TYT' },
+        { id: '12' as const, label: '12.' },
+        { id: 'ydt' as const, label: 'YDT' },
+        { id: 'missing' as const, label: 'Eksikler', count: missingPoolTopics.length },
+      ];
     }
 
     return [
       { id: 'tyt' as const, label: 'TYT' },
-      { id: '11' as const, label: '11. Sınıf AYT' },
-      { id: '12' as const, label: '12. Sınıf AYT' },
+      { id: '11' as const, label: '11.' },
+      { id: '12' as const, label: '12.' },
       { id: 'ydt' as const, label: 'YDT' },
-      { id: 'missing' as const, label: 'Eksiklerim', count: missingPoolTopics.length },
+      { id: 'missing' as const, label: 'Eksikler', count: missingPoolTopics.length },
     ];
   }, [system, gradeLevel, missingPoolTopics.length]);
 
   const handleSelectStage = useCallback((stage: CurriculumStageTab) => {
     userPickedStageRef.current = true;
     setActiveStage(stage);
+    setSelectedSubjectId(null);
   }, []);
 
   const handleStatusChange = useCallback(
@@ -414,27 +403,25 @@ export function CurriculumTrackerScreen({
         }
       } catch (err) {
         console.error('[CurriculumTrackerScreen] Failed to update topic status:', err);
-        toast('Konu durumu güncellenemedi.', 'error');
+        toast('Güncellenemedi', 'error');
       }
     },
     [system, settings.haptics],
   );
 
-  const handleOverrideChange = useCallback(async (override: CurriculumOverride) => {
-    await updateSettings({ curriculumOverride: override });
-    const nextSys = detectCurriculumSystem(yksYear, override);
-    toast(
-      nextSys === 'maarif'
-        ? 'Türkiye Yüzyılı Maarif Modeli (YKS 2028+) aktif.'
-        : 'Klasik YKS 2027 Müfredatı aktif.',
-      'info',
-    );
-  }, [yksYear]);
+  const handleOverrideChange = useCallback(
+    async (override: CurriculumOverride) => {
+      await updateSettings({ curriculumOverride: override });
+      const nextSys = detectCurriculumSystem(yksYear, override);
+      toast(nextSys === 'maarif' ? 'Maarif aktif' : 'Klasik aktif', 'info');
+    },
+    [yksYear],
+  );
 
   const handleFieldChange = useCallback(async (field: YksField) => {
     await updateSettings({ yksField: field });
     setSelectedSubjectId(null);
-    toast(`Alan ${FIELD_LABELS[field]} olarak güncellendi.`, 'info');
+    toast(`Alan: ${FIELD_LABELS[field]}`, 'info');
   }, []);
 
   const openTopicQuiz = useCallback((topic: CurriculumTopic, difficulty: QuizDifficulty) => {
@@ -442,7 +429,6 @@ export function CurriculumTrackerScreen({
   }, []);
 
   const handleQuickMissingQuiz = useCallback(() => {
-    // Prefer Tekrar Gerekli / high-yield Eksik topics from active missing pool
     const candidates =
       missingPoolTopics.length > 0
         ? missingPoolTopics
@@ -470,207 +456,160 @@ export function CurriculumTrackerScreen({
     setActiveQuiz({ topic: sorted[0], difficulty: 'easy' });
   }, [missingPoolTopics, scopedAllTopics, progressByTopicId]);
 
-  const cohortHeadline =
+  const cohortBadgeLabel =
     system === 'maarif'
-      ? `YKS ${yksYear >= 2028 ? yksYear : 2028} · Türkiye Yüzyılı Maarif Modeli`
-      : `YKS ${yksYear < 2028 ? yksYear : 2027} · Klasik Müfredat`;
+      ? `YKS ${yksYear >= 2028 ? yksYear : 2028} · Maarif`
+      : `YKS ${yksYear < 2028 ? yksYear : 2027} · Klasik`;
 
-  const activeQuizCurrentStatus = activeQuiz
-    ? getStatus(activeQuiz.topic.id)
-    : 'eksik';
+  const activeQuizCurrentStatus = activeQuiz ? getStatus(activeQuiz.topic.id) : 'eksik';
+  const activeSubjectMeta = selectedSubjectId
+    ? subjectTiles.find((s) => s.id === selectedSubjectId) ?? null
+    : null;
+
+  // Show big colorful subject picker tiles when no subject is drilled into (and not searching or on missing tab)
+  const showSubjectPicker =
+    activeStage !== 'missing' &&
+    !selectedSubjectId &&
+    !searchQuery.trim() &&
+    subjectTiles.length > 1;
 
   return (
     <div className="qm-page qm-curriculum-page" data-testid="curriculum-screen">
-      {/* 1. Editorial Liquid Glass Hero & Live KPI Strip */}
-      <Card glass className="qm-curr-hero">
-        <div className="qm-curr-hero-top">
-          <div className="qm-curr-hero-identity">
-            <div className="qm-curr-cohort-row">
-              <span
-                className={`qm-curr-system-pill ${system === 'klasik' ? 'is-klasik' : ''}`}
-                data-testid="curriculum-system-badge"
+      <PageHeader
+        title={activeSubjectMeta ? activeSubjectMeta.short : 'Konular'}
+        back={activeSubjectMeta ? undefined : '#/hub'}
+        info={meta.summary}
+        actions={
+          <div style={{ display: 'flex', gap: 6 }}>
+            {activeSubjectMeta && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="arrow-left"
+                onClick={() => setSelectedSubjectId(null)}
               >
-                <Icon name="compass" size={14} />
-                {cohortHeadline}
-              </span>
-              <Badge className="qm-curr-field-badge" data-testid="curriculum-field-badge">
-                {FIELD_LABELS[yksField]}
-              </Badge>
-              <Badge tone="neutral">{GRADE_LABELS[gradeLevel]}</Badge>
-            </div>
-
-            <h1 className="qm-curr-title">YKS Konu Takibi & Eksik Analizi</h1>
-            <p className="qm-curr-subtitle">{meta.summary}</p>
-          </div>
-
-          <div className="qm-curr-hero-actions">
+                Dersler
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
-              icon={switcherOpen ? 'chevron-down' : 'refresh'}
-              onClick={() => setSwitcherOpen((prev) => !prev)}
-              aria-expanded={switcherOpen}
+              icon="refresh"
+              onClick={() => setSwitcherOpen(true)}
               data-testid="curriculum-switch-btn"
             >
-              Müfredat Değiştir
+              Müfredat
             </Button>
           </div>
-        </div>
+        }
+      />
 
-        {/* Quick Inline Curriculum & Field Switcher */}
-        {switcherOpen && (
-          <div className="qm-curr-switcher" data-testid="curriculum-switcher-panel">
-            <div className="qm-curr-switcher-row">
-              <div className="qm-curr-switcher-group">
-                <span className="qm-curr-switcher-label">Müfredat Önizleme / Seçim</span>
-                <div className="qm-curr-switcher-chips">
-                  <Chip
-                    selected={curriculumOverride === 'auto'}
-                    onClick={() => void handleOverrideChange('auto')}
-                    data-testid="curriculum-override-auto"
-                  >
-                    Otomatik (YKS {yksYear})
-                  </Chip>
-                  <Chip
-                    selected={curriculumOverride === 'maarif'}
-                    onClick={() => void handleOverrideChange('maarif')}
-                    data-testid="curriculum-override-maarif"
-                  >
-                    Maarif Modeli (YKS 2028+)
-                  </Chip>
-                  <Chip
-                    selected={curriculumOverride === 'klasik'}
-                    onClick={() => void handleOverrideChange('klasik')}
-                    data-testid="curriculum-override-klasik"
-                  >
-                    Klasik Müfredat (YKS 2027)
-                  </Chip>
-                </div>
-              </div>
-
-              <div className="qm-curr-switcher-group">
-                <span className="qm-curr-switcher-label">Alan</span>
-                <div className="qm-curr-switcher-chips">
-                  {FIELD_LIST.map((f) => (
-                    <Chip
-                      key={f}
-                      selected={yksField === f}
-                      tone="warning"
-                      onClick={() => void handleFieldChange(f)}
-                    >
-                      {FIELD_LABELS[f]}
-                    </Chip>
-                  ))}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="settings"
-                    onClick={() => navigate('#/settings')}
-                  >
-                    Ayarlar
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <ul className="qm-curr-switcher-highlights">
-              {meta.highlights.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+      {/* Compact Identity & KPI Card (shown on main overview) */}
+      {!activeSubjectMeta && (
+        <Card className="qm-curr-hero qm-section-card qm-fade-in">
+          <div className="qm-curr-cohort-row">
+            <span
+              className={`qm-curr-system-pill ${system === 'klasik' ? 'is-klasik' : ''}`}
+              data-testid="curriculum-system-badge"
+            >
+              <Icon name="compass" size={14} />
+              {cohortBadgeLabel}
+            </span>
+            <Badge className="qm-curr-field-badge" data-testid="curriculum-field-badge">
+              {FIELD_LABELS[yksField]}
+            </Badge>
+            <Badge tone="neutral">{GRADE_LABELS[gradeLevel]}</Badge>
           </div>
-        )}
 
-        {/* Live 4-KPI Strip */}
-        <div className="qm-curr-kpi-grid" data-testid="curriculum-kpi-strip">
-          <button
-            type="button"
-            className="qm-curr-kpi is-tamamlandi"
-            onClick={() => handleSelectStage(computeSmartDefaultStage(system, gradeLevel))}
-          >
-            <span className="qm-curr-kpi-head">
-              <span>Tamamlandı</span>
-              <Icon name="check-circle" size={16} className="qm-curr-kpi-icon" />
-            </span>
-            <span className="qm-curr-kpi-val tabular" data-testid="kpi-tamamlandi">
-              {kpiStats.tamamlandi}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="qm-curr-kpi is-calisiliyor"
-            onClick={() => handleSelectStage(computeSmartDefaultStage(system, gradeLevel))}
-          >
-            <span className="qm-curr-kpi-head">
-              <span>Çalışılıyor</span>
-              <Icon name="book-open" size={16} className="qm-curr-kpi-icon" />
-            </span>
-            <span className="qm-curr-kpi-val tabular" data-testid="kpi-calisiliyor">
-              {kpiStats.calisiliyor}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="qm-curr-kpi is-eksik"
-            onClick={() => handleSelectStage('missing')}
-          >
-            <span className="qm-curr-kpi-head">
-              <span>Eksik Konu</span>
-              <Icon name="alert" size={16} className="qm-curr-kpi-icon" />
-            </span>
-            <span className="qm-curr-kpi-val tabular" data-testid="kpi-eksik">
-              {kpiStats.eksik}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="qm-curr-kpi is-tekrar"
-            onClick={() => handleSelectStage('missing')}
-          >
-            <span className="qm-curr-kpi-head">
-              <span>Tekrar Gerekli</span>
-              <Icon name="repeat" size={16} className="qm-curr-kpi-icon" />
-            </span>
-            <span className="qm-curr-kpi-val tabular" data-testid="kpi-tekrar">
-              {kpiStats.tekrarGerekli}
-            </span>
-          </button>
-        </div>
-
-        {/* Overall Progress + Quick CTA */}
-        <div className="qm-curr-progress-row">
-          <div className="qm-curr-progress-col">
-            <div className="qm-curr-progress-labels tabular">
-              <span className="qm-curr-progress-pct">%{kpiStats.pct} tamamlandı</span>
-              <span>
-                {kpiStats.tamamlandi} / {kpiStats.total} konu ({showAllSubjects ? 'Tüm Dersler' : FIELD_LABELS[yksField]})
+          <div className="qm-curr-kpi-grid qm-stagger" data-testid="curriculum-kpi-strip">
+            <button
+              type="button"
+              className="qm-curr-kpi qm-press is-tamamlandi"
+              onClick={() => handleSelectStage(computeSmartDefaultStage(system, gradeLevel))}
+            >
+              <span className="qm-curr-kpi-head">
+                <span>Bitti</span>
+                <Icon name="check-circle" size={15} className="qm-curr-kpi-icon" />
               </span>
-            </div>
-            <ProgressBar
-              value={kpiStats.tamamlandi}
-              max={Math.max(1, kpiStats.total)}
-              ariaLabel={`Genel müfredat ilerlemesi %${kpiStats.pct}`}
-            />
+              <span className="qm-curr-kpi-val tabular" data-testid="kpi-tamamlandi">
+                {kpiStats.tamamlandi}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="qm-curr-kpi qm-press is-calisiliyor"
+              onClick={() => handleSelectStage(computeSmartDefaultStage(system, gradeLevel))}
+            >
+              <span className="qm-curr-kpi-head">
+                <span>Sürüyor</span>
+                <Icon name="book-open" size={15} className="qm-curr-kpi-icon" />
+              </span>
+              <span className="qm-curr-kpi-val tabular" data-testid="kpi-calisiliyor">
+                {kpiStats.calisiliyor}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="qm-curr-kpi qm-press is-eksik"
+              onClick={() => handleSelectStage('missing')}
+            >
+              <span className="qm-curr-kpi-head">
+                <span>Eksik</span>
+                <Icon name="alert" size={15} className="qm-curr-kpi-icon" />
+              </span>
+              <span className="qm-curr-kpi-val tabular" data-testid="kpi-eksik">
+                {kpiStats.eksik}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="qm-curr-kpi qm-press is-tekrar"
+              onClick={() => handleSelectStage('missing')}
+            >
+              <span className="qm-curr-kpi-head">
+                <span>Tekrar</span>
+                <Icon name="repeat" size={15} className="qm-curr-kpi-icon" />
+              </span>
+              <span className="qm-curr-kpi-val tabular" data-testid="kpi-tekrar">
+                {kpiStats.tekrarGerekli}
+              </span>
+            </button>
           </div>
 
-          <Button
-            variant="primary"
-            size="md"
-            icon="play"
-            className="qm-curr-quick-cta"
-            onClick={handleQuickMissingQuiz}
-            disabled={scopedAllTopics.length === 0}
-            data-testid="curriculum-quick-missing-quiz"
-          >
-            Eksik Konudan Basit Test Başlat
-          </Button>
-        </div>
-      </Card>
+          <div className="qm-curr-progress-row">
+            <div className="qm-curr-progress-col">
+              <div className="qm-curr-progress-labels tabular">
+                <span className="qm-curr-progress-pct">%{kpiStats.pct}</span>
+                <span>
+                  {kpiStats.tamamlandi}/{kpiStats.total} konu
+                </span>
+              </div>
+              <ProgressBar
+                value={kpiStats.tamamlandi}
+                max={Math.max(1, kpiStats.total)}
+                ariaLabel={`Müfredat ilerlemesi %${kpiStats.pct}`}
+              />
+            </div>
 
-      {/* 2. Cohort-Smart Stage Tabs */}
+            <Button
+              variant="primary"
+              size="md"
+              icon="play"
+              className="qm-curr-quick-cta qm-press"
+              onClick={handleQuickMissingQuiz}
+              disabled={scopedAllTopics.length === 0}
+              data-testid="curriculum-quick-missing-quiz"
+            >
+              Hızlı Test
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Stage Picker Bar */}
       <div
         className="qm-curr-stage-bar"
         role="tablist"
@@ -685,7 +624,7 @@ export function CurriculumTrackerScreen({
               type="button"
               role="tab"
               aria-selected={isActive}
-              className={`qm-curr-stage-tab ${isActive ? 'active' : ''} ${
+              className={`qm-curr-stage-tab qm-press ${isActive ? 'active' : ''} ${
                 tab.id === 'missing' ? 'is-missing' : ''
               }`.trim()}
               onClick={() => handleSelectStage(tab.id)}
@@ -702,345 +641,410 @@ export function CurriculumTrackerScreen({
         })}
       </div>
 
-      {/* 3. Subject Filter Pills + Search */}
-      <div className="qm-curr-controls">
-        <div className="qm-curr-search-row">
-          <div className="qm-curr-search-wrap">
-            <span className="qm-curr-search-icon" aria-hidden="true">
-              <Icon name="search" size={16} />
-            </span>
-            <input
-              type="search"
-              className="qm-curr-search-input"
-              placeholder="Konu veya tema ara..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Konu veya tema ara"
-              data-testid="curriculum-search-input"
-            />
-            {searchQuery.length > 0 && (
-              <button
-                type="button"
-                className="qm-curr-search-clear"
-                aria-label="Aramayı temizle"
-                onClick={() => setSearchQuery('')}
-              >
-                <Icon name="x" size={15} />
-              </button>
-            )}
-          </div>
-
-          <Chip
-            selected={showAllSubjects}
-            onClick={() => setShowAllSubjects((prev) => !prev)}
-            data-testid="curriculum-all-subjects-toggle"
-          >
-            <Icon name="layers" size={14} />
-            Tüm Dersler
-          </Chip>
-        </div>
-
-        {/* Eksiklerim scope context banner */}
-        {activeStage === 'missing' && (
-          <div className="qm-curr-missing-banner" data-testid="curriculum-missing-banner">
-            <span>
-              <strong>Eksiklerim odağı:</strong>{' '}
-              {gradeLevel === '11' && !includeGrade12InMissing
-                ? '11. Sınıf + TYT kapsamındaki Eksik ve Tekrar Gerekli konular listeleniyor.'
-                : 'Seçili kapsamdaki Eksik ve Tekrar Gerekli konular listeleniyor.'}
-            </span>
-            {(gradeLevel === '11' || gradeLevel === '10') && (
-              <Chip
-                selected={includeGrade12InMissing}
-                onClick={() => setIncludeGrade12InMissing((prev) => !prev)}
-              >
-                12. Sınıfı da göster
-              </Chip>
-            )}
-          </div>
-        )}
-
-        {/* Color-Coded Subject Pills */}
-        {subjectPills.length > 1 && (
-          <div
-            className="qm-curr-subject-strip"
-            role="group"
-            aria-label="Ders filtreleri"
-            data-testid="curriculum-subject-pills"
-          >
+      {/* Search + All Subjects toggle */}
+      <div className="qm-curr-search-row">
+        <div className="qm-curr-search-wrap">
+          <span className="qm-curr-search-icon" aria-hidden="true">
+            <Icon name="search" size={16} />
+          </span>
+          <input
+            type="search"
+            className="qm-curr-search-input"
+            placeholder="Konu ara..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Konu ara"
+            data-testid="curriculum-search-input"
+          />
+          {searchQuery.length > 0 && (
             <button
               type="button"
-              className={`qm-curr-subj-pill ${selectedSubjectId === null ? 'selected' : ''}`}
-              onClick={() => setSelectedSubjectId(null)}
-              aria-pressed={selectedSubjectId === null}
+              className="qm-curr-search-clear"
+              aria-label="Temizle"
+              onClick={() => setSearchQuery('')}
             >
-              <span>Tümü</span>
-              <span className="qm-curr-subj-ratio tabular">{stageTopics.length}</span>
+              <Icon name="x" size={15} />
             </button>
+          )}
+        </div>
 
-            {subjectPills.map((subj) => {
-              const isSelected = selectedSubjectId === subj.id;
-              return (
-                <button
-                  key={subj.id}
-                  type="button"
-                  className={`qm-curr-subj-pill ${isSelected ? 'selected' : ''}`}
-                  onClick={() =>
-                    setSelectedSubjectId((prev) => (prev === subj.id ? null : subj.id))
-                  }
-                  aria-pressed={isSelected}
-                  data-testid={`subject-pill-${subj.id}`}
-                >
-                  <span
-                    className="qm-curr-subj-dot"
-                    style={{ backgroundColor: subj.color }}
-                    aria-hidden="true"
-                  />
-                  <span>{subj.short}</span>
-                  <span className="qm-curr-subj-ratio tabular">
-                    · {activeStage === 'missing' ? subj.total : `${subj.done}/${subj.total}`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <Chip
+          selected={showAllSubjects}
+          onClick={() => setShowAllSubjects((prev) => !prev)}
+          data-testid="curriculum-all-subjects-toggle"
+        >
+          <Icon name="layers" size={14} />
+          Tümü
+        </Chip>
       </div>
 
-      {/* 4. Topic Groups (Subject -> Maarif Theme -> Topic Cards) */}
-      {groupedSubjects.length === 0 ? (
-        <Card>
-          {activeStage === 'missing' && !searchQuery.trim() && !selectedSubjectId ? (
-            <EmptyState
-              icon="trophy"
-              title="Harika! Eksik veya tekrar bekleyen konun yok"
-              description="Bu kapsamdaki tüm konuları Çalışılıyor veya Tamamlandı seviyesine taşıdın. Dilersen diğer aşamalardan zor sorularla kendini sınayabilirsin."
-              action={
-                <Button
-                  variant="primary"
-                  size="md"
-                  icon="compass"
-                  onClick={() => handleSelectStage(computeSmartDefaultStage(system, gradeLevel))}
-                >
-                  Tüm Konulara Dön
-                </Button>
+      {/* Missing Stage Filter Row */}
+      {activeStage === 'missing' && (
+        <div className="qm-curr-missing-banner qm-fade-in" data-testid="curriculum-missing-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <strong>Eksikler</strong>
+            <InfoTip
+              text={
+                gradeLevel === '11' && !includeGrade12InMissing
+                  ? '11. Sınıf ve TYT kapsamındaki Eksik ve Tekrar Gerekli konular.'
+                  : 'Seçili kapsamdaki Eksik ve Tekrar Gerekli konular.'
               }
             />
-          ) : (
-            <EmptyState
-              icon="search"
-              title="Eşleşen konu bulunamadı"
-              description="Arama metnini veya ders filtresini temizleyerek tüm müfredat konularını görebilirsin."
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="refresh"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedSubjectId(null);
-                  }}
-                >
-                  Filtreleri Temizle
-                </Button>
-              }
-            />
-          )}
-        </Card>
-      ) : (
-        <div className="qm-curr-groups" data-testid="curriculum-topic-groups">
-          {groupedSubjects.map((group) => (
-            <section
-              key={group.subjectId}
-              className="qm-curr-subject-section"
-              aria-label={group.subjectName}
+          </div>
+          {(gradeLevel === '11' || gradeLevel === '10') && (
+            <Chip
+              selected={includeGrade12InMissing}
+              onClick={() => setIncludeGrade12InMissing((prev) => !prev)}
             >
-              <div className="qm-curr-subject-header">
-                <div className="qm-curr-subject-title-wrap">
-                  <span
-                    className="qm-curr-subject-accent"
-                    style={{ backgroundColor: group.color }}
-                    aria-hidden="true"
-                  />
-                  <h2 className="qm-curr-subject-name">{group.subjectName}</h2>
-                </div>
-
-                <div className="qm-curr-subject-meta tabular">
-                  <span>
-                    {activeStage === 'missing'
-                      ? `${group.totalCount} eksik/tekrar`
-                      : `${group.completedCount} / ${group.totalCount} tamamlandı`}
-                  </span>
-                  {activeStage !== 'missing' && (
-                    <div className="qm-curr-subject-mini-bar">
-                      <ProgressBar
-                        value={group.completedCount}
-                        max={Math.max(1, group.totalCount)}
-                        ariaLabel={`${group.subjectName} ilerlemesi`}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {group.themeGroups.map((themeGroup) => (
-                <div
-                  key={`${group.subjectId}-${themeGroup.theme ?? 'default'}`}
-                  className="qm-curr-theme-group"
-                >
-                  {themeGroup.theme && (
-                    <div className="qm-curr-theme-heading">
-                      <span>{themeGroup.theme}</span>
-                    </div>
-                  )}
-
-                  <div className="qm-curr-topic-list">
-                    {themeGroup.topics.map((topic) => {
-                      const rec = progressByTopicId.get(topic.id);
-                      const status: TopicStatus = rec?.status ?? 'eksik';
-                      const easyPct = rec?.easyBestPct ?? null;
-                      const hardPct = rec?.hardBestPct ?? null;
-                      const savedNote = rec?.notes?.trim();
-
-                      return (
-                        <article
-                          key={topic.id}
-                          className={`qm-topic-card status-${status}`}
-                          data-testid={`topic-row-${topic.id}`}
-                        >
-                          <div className="qm-topic-top">
-                            <div className="qm-topic-info">
-                              <div className="qm-topic-pills">
-                                {activeStage === 'missing' && (
-                                  <Badge tone="info">{STAGE_BADGE_LABELS[topic.stage]}</Badge>
-                                )}
-                                {topic.theme && (
-                                  <span className="qm-topic-theme-pill">{topic.theme}</span>
-                                )}
-                                {topic.weight === 3 && (
-                                  <Badge tone="warning">
-                                    <Icon name="star" size={11} />
-                                    Yüksek Önem
-                                  </Badge>
-                                )}
-                              </div>
-
-                              <h3 className="qm-topic-name">{topic.name}</h3>
-
-                              {topic.maarifNote && (
-                                <div className="qm-topic-maarif-note">
-                                  <Icon name="sparkles" size={14} />
-                                  <span>{topic.maarifNote}</span>
-                                </div>
-                              )}
-
-                              {savedNote && (
-                                <div className="qm-topic-saved-note">
-                                  <Icon name="bookmark" size={13} />
-                                  <span>{savedNote}</span>
-                                </div>
-                              )}
-                            </div>
-
-                            {(easyPct !== null || hardPct !== null) && (
-                              <div className="qm-topic-scores tabular">
-                                {easyPct !== null && (
-                                  <Badge
-                                    tone={
-                                      easyPct >= 80
-                                        ? 'success'
-                                        : easyPct >= 60
-                                          ? 'info'
-                                          : 'danger'
-                                    }
-                                    data-testid={`topic-easy-score-${topic.id}`}
-                                  >
-                                    Basit %{easyPct}
-                                  </Badge>
-                                )}
-                                {hardPct !== null && (
-                                  <Badge
-                                    tone={
-                                      hardPct >= 80
-                                        ? 'success'
-                                        : hardPct >= 60
-                                          ? 'violet'
-                                          : 'warning'
-                                    }
-                                    data-testid={`topic-hard-score-${topic.id}`}
-                                  >
-                                    Zor %{hardPct}
-                                  </Badge>
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="qm-topic-footer">
-                            {/* 1-Tap Status Selector */}
-                            <div
-                              className="qm-topic-status-group"
-                              role="radiogroup"
-                              aria-label={`${topic.name} durumu`}
-                              data-testid={`topic-status-${topic.id}`}
-                              data-status={status}
-                            >
-                              {STATUS_OPTIONS.map((opt) => {
-                                const isActive = status === opt.value;
-                                return (
-                                  <button
-                                    key={opt.value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={isActive}
-                                    className={`qm-status-pill is-${opt.value} ${
-                                      isActive ? 'active' : ''
-                                    }`.trim()}
-                                    onClick={() => void handleStatusChange(topic, opt.value)}
-                                    data-testid={`topic-status-${topic.id}-${opt.value}`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            {/* Basit Tekrar & Zor Sorular Quiz Actions */}
-                            <div className="qm-topic-quiz-actions">
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                icon="book-open"
-                                className="qm-quiz-btn-easy"
-                                onClick={() => openTopicQuiz(topic, 'easy')}
-                                data-testid={`quiz-easy-${topic.id}`}
-                              >
-                                Basit Tekrar
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                icon="zap"
-                                className="qm-quiz-btn-hard"
-                                onClick={() => openTopicQuiz(topic, 'hard')}
-                                data-testid={`quiz-hard-${topic.id}`}
-                              >
-                                Zor Sorular
-                              </Button>
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </section>
-          ))}
+              +12. Sınıf
+            </Chip>
+          )}
         </div>
       )}
 
-      {/* 5. Topic Quiz Modal (Basit Tekrar + Zor Sorular + Optional BYOK AI) */}
+      {/* VIEW A: Big Colorful Subject Picker Tiles (1 focus: choose subject) */}
+      {showSubjectPicker ? (
+        <div
+          className="qm-curr-subj-tile-grid qm-stagger"
+          data-testid="curriculum-subject-pills"
+        >
+          {subjectTiles.map((subj) => (
+            <button
+              key={subj.id}
+              type="button"
+              className="qm-curr-subj-tile qm-press"
+              style={{ ['--subj-color' as string]: subj.color }}
+              onClick={() => setSelectedSubjectId(subj.id)}
+              data-testid={`subject-pill-${subj.id}`}
+            >
+              <div className="qm-curr-subj-tile-top">
+                <span
+                  className="qm-curr-subj-tile-dot"
+                  style={{ backgroundColor: subj.color }}
+                />
+                <Badge tone={subj.pct === 100 ? 'success' : 'neutral'} className="tabular">
+                  {subj.done}/{subj.total}
+                </Badge>
+              </div>
+              <div className="qm-curr-subj-tile-name">{subj.name}</div>
+              <div className="qm-curr-subj-tile-bar">
+                <span style={{ width: `${subj.pct}%`, backgroundColor: subj.color }} />
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        /* VIEW B: Focused Topic List (selected subject, search results, or missing) */
+        <>
+          {activeStage === 'missing' && subjectTiles.length > 1 && (
+            <div
+              className="qm-curr-subject-strip"
+              role="group"
+              aria-label="Ders filtreleri"
+              data-testid="curriculum-subject-pills"
+            >
+              <button
+                type="button"
+                className={`qm-curr-subj-pill qm-press ${selectedSubjectId === null ? 'selected' : ''}`}
+                onClick={() => setSelectedSubjectId(null)}
+                aria-pressed={selectedSubjectId === null}
+              >
+                <span>Tümü</span>
+                <span className="qm-curr-subj-ratio tabular">{stageTopics.length}</span>
+              </button>
+
+              {subjectTiles.map((subj) => {
+                const isSelected = selectedSubjectId === subj.id;
+                return (
+                  <button
+                    key={subj.id}
+                    type="button"
+                    className={`qm-curr-subj-pill qm-press ${isSelected ? 'selected' : ''}`}
+                    onClick={() =>
+                      setSelectedSubjectId((prev) => (prev === subj.id ? null : subj.id))
+                    }
+                    aria-pressed={isSelected}
+                    data-testid={`subject-pill-${subj.id}`}
+                  >
+                    <span
+                      className="qm-curr-subj-dot"
+                      style={{ backgroundColor: subj.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{subj.short}</span>
+                    <span className="qm-curr-subj-ratio tabular">{subj.total}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {groupedSubjects.length === 0 ? (
+            <Card className="qm-section-card">
+              {activeStage === 'missing' && !searchQuery.trim() && !selectedSubjectId ? (
+                <EmptyState
+                  icon="trophy"
+                  title="Eksik konu yok"
+                  action={
+                    <Button
+                      variant="primary"
+                      icon="compass"
+                      onClick={() => handleSelectStage(computeSmartDefaultStage(system, gradeLevel))}
+                    >
+                      Tüm Konular
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon="search"
+                  title="Konu bulunamadı"
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="refresh"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedSubjectId(null);
+                      }}
+                    >
+                      Temizle
+                    </Button>
+                  }
+                />
+              )}
+            </Card>
+          ) : (
+            <div className="qm-curr-groups qm-slide-up" data-testid="curriculum-topic-groups">
+              {groupedSubjects.map((group) => (
+                <section
+                  key={group.subjectId}
+                  className="qm-curr-subject-section"
+                  aria-label={group.subjectName}
+                >
+                  <div className="qm-curr-subject-header">
+                    <div className="qm-curr-subject-title-wrap">
+                      <span
+                        className="qm-curr-subject-accent"
+                        style={{ backgroundColor: group.color }}
+                        aria-hidden="true"
+                      />
+                      <h2 className="qm-curr-subject-name">{group.subjectName}</h2>
+                    </div>
+
+                    <Badge tone="neutral" className="tabular">
+                      {activeStage === 'missing'
+                        ? `${group.totalCount} eksik`
+                        : `${group.completedCount}/${group.totalCount}`}
+                    </Badge>
+                  </div>
+
+                  {group.themeGroups.map((themeGroup) => (
+                    <div
+                      key={`${group.subjectId}-${themeGroup.theme ?? 'default'}`}
+                      className="qm-curr-theme-group"
+                    >
+                      {themeGroup.theme && (
+                        <div className="qm-curr-theme-heading">
+                          <span>{themeGroup.theme}</span>
+                        </div>
+                      )}
+
+                      <div className="qm-curr-topic-list qm-stagger">
+                        {themeGroup.topics.map((topic) => {
+                          const rec = progressByTopicId.get(topic.id);
+                          const status: TopicStatus = rec?.status ?? 'eksik';
+                          const easyPct = rec?.easyBestPct ?? null;
+                          const hardPct = rec?.hardBestPct ?? null;
+
+                          return (
+                            <article
+                              key={topic.id}
+                              className={`qm-topic-card status-${status}`}
+                              data-testid={`topic-row-${topic.id}`}
+                            >
+                              <div className="qm-topic-top">
+                                <div className="qm-topic-info">
+                                  <div className="qm-topic-title-line">
+                                    <h3 className="qm-topic-name">{topic.name}</h3>
+                                    {topic.maarifNote && <InfoTip text={topic.maarifNote} />}
+                                    {topic.weight === 3 && (
+                                      <Badge tone="warning">
+                                        <Icon name="star" size={11} />
+                                        Önemli
+                                      </Badge>
+                                    )}
+                                    {activeStage === 'missing' && (
+                                      <Badge tone="info">{STAGE_BADGE_LABELS[topic.stage]}</Badge>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {(easyPct !== null || hardPct !== null) && (
+                                  <div className="qm-topic-scores tabular">
+                                    {easyPct !== null && (
+                                      <Badge
+                                        tone={
+                                          easyPct >= 80
+                                            ? 'success'
+                                            : easyPct >= 60
+                                              ? 'info'
+                                              : 'danger'
+                                        }
+                                        data-testid={`topic-easy-score-${topic.id}`}
+                                      >
+                                        Basit %{easyPct}
+                                      </Badge>
+                                    )}
+                                    {hardPct !== null && (
+                                      <Badge
+                                        tone={
+                                          hardPct >= 80
+                                            ? 'success'
+                                            : hardPct >= 60
+                                              ? 'violet'
+                                              : 'warning'
+                                        }
+                                        data-testid={`topic-hard-score-${topic.id}`}
+                                      >
+                                        Zor %{hardPct}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="qm-topic-footer">
+                                <div
+                                  className="qm-topic-status-group"
+                                  role="radiogroup"
+                                  aria-label={`${topic.name} durumu`}
+                                  data-testid={`topic-status-${topic.id}`}
+                                  data-status={status}
+                                >
+                                  {STATUS_OPTIONS.map((opt) => {
+                                    const isActive = status === opt.value;
+                                    return (
+                                      <button
+                                        key={opt.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={isActive}
+                                        className={`qm-status-pill qm-press is-${opt.value} ${
+                                          isActive ? 'active' : ''
+                                        }`.trim()}
+                                        onClick={() => void handleStatusChange(topic, opt.value)}
+                                        data-testid={`topic-status-${topic.id}-${opt.value}`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <div className="qm-topic-quiz-actions">
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    icon="book-open"
+                                    className="qm-quiz-btn-easy qm-press"
+                                    onClick={() => openTopicQuiz(topic, 'easy')}
+                                    data-testid={`quiz-easy-${topic.id}`}
+                                  >
+                                    Basit
+                                  </Button>
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    icon="zap"
+                                    className="qm-quiz-btn-hard qm-press"
+                                    onClick={() => openTopicQuiz(topic, 'hard')}
+                                    data-testid={`quiz-hard-${topic.id}`}
+                                  >
+                                    Zor
+                                  </Button>
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Curriculum & Field Switcher Sheet */}
+      <Sheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} title="Müfredat">
+        <div className="qm-sheet-stack" data-testid="curriculum-switcher-panel">
+          <div className="qm-sheet-section">
+            <div className="qm-field-label">Sistem</div>
+            <div className="qm-chip-group">
+              <Chip
+                selected={curriculumOverride === 'auto'}
+                onClick={() => void handleOverrideChange('auto')}
+                data-testid="curriculum-override-auto"
+              >
+                Otomatik ({yksYear})
+              </Chip>
+              <Chip
+                selected={curriculumOverride === 'maarif'}
+                onClick={() => void handleOverrideChange('maarif')}
+                data-testid="curriculum-override-maarif"
+              >
+                Maarif
+              </Chip>
+              <Chip
+                selected={curriculumOverride === 'klasik'}
+                onClick={() => void handleOverrideChange('klasik')}
+                data-testid="curriculum-override-klasik"
+              >
+                Klasik
+              </Chip>
+            </div>
+          </div>
+
+          <div className="qm-sheet-section">
+            <div className="qm-field-label">Alan</div>
+            <div className="qm-chip-group">
+              {FIELD_LIST.map((f) => (
+                <Chip
+                  key={f}
+                  selected={yksField === f}
+                  tone="warning"
+                  onClick={() => void handleFieldChange(f)}
+                >
+                  {FIELD_LABELS[f]}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="settings"
+              onClick={() => {
+                setSwitcherOpen(false);
+                navigate('#/account/settings/study');
+              }}
+            >
+              Ayarlar
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setSwitcherOpen(false)}>
+              Tamam
+            </Button>
+          </div>
+        </div>
+      </Sheet>
+
+      {/* Full-Screen Focus Topic Quiz */}
       <TopicQuizModal
         open={activeQuiz !== null}
         topic={activeQuiz?.topic ?? null}

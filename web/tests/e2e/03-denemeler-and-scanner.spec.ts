@@ -15,16 +15,16 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
     const errors = attachErrorGuard(page);
     await completeOnboardingWithSeed(page);
 
-    // Go to Vault -> Denemeler tab
+    // Go to Vault -> Denemeler page
     await page.goto('/#/vault/denemeler');
-    await expect(page.getByText('Denemeler & Net Takibi')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Denemeler', exact: true })).toBeVisible();
 
     const targetDenemeName = 'Orijinal TYT Deneme 1';
     const denemeCard = page.locator('.qm-deneme-card', { hasText: targetDenemeName });
     await expect(denemeCard).toBeVisible();
 
-    // 1. "Hatalarına Dön" opens filtered Vault showing ONLY this deneme's questions
-    await denemeCard.getByRole('button', { name: 'Hatalarına Dön' }).click();
+    // 1. "Sorular" opens filtered Vault showing ONLY this deneme's questions
+    await denemeCard.getByRole('button', { name: 'Sorular', exact: true }).click();
     await expect(page.locator('.qm-active-chips')).toContainText(targetDenemeName);
 
     const dbState = await readQuestmarkDb(page);
@@ -41,10 +41,10 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
       await expect(visibleVaultCards.nth(i)).toContainText(targetDenemeName);
     }
 
-    // 2. Return to Denemeler tab -> "Hatalarını Çalış" launches Review Session with ONLY this deneme's mistakes
+    // 2. Return to Denemeler page -> "Çalış" launches Review Session with ONLY this deneme's mistakes
     await page.goto('/#/vault/denemeler');
     const cardAgain = page.locator('.qm-deneme-card', { hasText: targetDenemeName });
-    await cardAgain.getByRole('button', { name: 'Hatalarını Çalış' }).click();
+    await cardAgain.getByRole('button', { name: 'Çalış', exact: true }).click();
     await expect(page.getByTestId('review-session')).toBeVisible();
 
     // Compute exact mistake count for Orijinal TYT Deneme 1
@@ -56,9 +56,9 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
     // Step through EVERY card in the deck and assert it belongs strictly to Orijinal TYT Deneme 1!
     const progressEl = page.getByTestId('session-progress-text');
     const firstCounter = (await progressEl.textContent()) ?? '';
-    const match = firstCounter.match(/Kart\s+1\/(\d+)/);
+    const match = firstCounter.match(/(\d+)\s*\/\s*(\d+)/);
     expect(match).not.toBeNull();
-    const deckSize = Number(match![1]);
+    const deckSize = Number(match![2]);
 
     // Deck must NOT contain extra cards injected from other denemeler
     expect(deckSize).toBe(expectedMistakes.length);
@@ -87,7 +87,7 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
     await skipOnboardingEmpty(page);
 
     await page.goto('/#/scan');
-    await expect(page.getByRole('heading', { name: /Belge Tarayıcı/i })).toBeVisible();
+    await expect(page.getByTestId('scanner-screen')).toBeVisible();
 
     // 1. Upload skewed exam page fixture
     const skewedPath = `${FIXTURES_DIR}/skewed-exam-page.png`;
@@ -109,7 +109,7 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
     expect(topTilt + leftTilt).toBeGreaterThan(15);
 
     // 2. Apply perspective warp & verify B&W clean filter
-    await page.getByRole('button', { name: 'Düzelt ve Uygula' }).click();
+    await page.getByTestId('corner-apply-btn').click();
     await expect(page.getByAltText('Temizlenmiş belge önizlemesi')).toBeVisible({ timeout: 25_000 });
 
     const bwRadio = page.getByTestId('filter-bw');
@@ -135,7 +135,7 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 
-    // 4. "Sorulara Böl (Kart Üret)" detects >= 2 question boxes
+    // 4. "Sorulara Böl" detects >= 2 question boxes
     await page.getByTestId('scanner-split-questions').click();
     const splitEditor = page.getByTestId('split-editor');
     await expect(splitEditor).toBeVisible({ timeout: 25_000 });
@@ -147,14 +147,15 @@ test.describe('Flow 5 & 6: Denemeler Flow + Document Scanner', () => {
     }).toPass({ timeout: 20_000 });
     const detectedCount = await boxes.count();
 
-    // 5. Assign shared Deneme metadata & batch save
+    // 5. Advance to Meta step -> assign shared Deneme metadata & batch save
+    await page.getByTestId('split-next-meta').click();
     await splitEditor.getByRole('button', { name: 'Yeni Deneme' }).click();
     await splitEditor.getByLabel('Deneme Adı').fill('Tarama TYT Deneme 1');
-    await splitEditor.getByRole('button', { name: 'Denemeyi Oluştur ve Seç' }).click();
+    await splitEditor.getByRole('button', { name: 'Oluştur', exact: true }).click();
     await expect(splitEditor.locator('.qm-deneme-selected-meta')).toContainText('Tarama TYT Deneme 1');
 
     await page.getByTestId('split-save-all').click();
-    await expect(page.locator('.qm-toast').last()).toContainText(`${detectedCount} soru kartı kasaya eklendi`);
+    await expect(page.locator('.qm-toast').last()).toContainText(`${detectedCount}`);
 
     // 6. Verify all created questions exist in IndexedDB with shared denemeId
     const dbState = await readQuestmarkDb(page);

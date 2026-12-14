@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import '../styles/motion.css';
 import { requestPersistentStorage } from '../core/db/db';
 import { isOnboardingDone, useSettings } from '../core/settings';
 import {
@@ -10,17 +11,20 @@ import { loadCustomTopics } from '../core/taxonomy/topics';
 import { OnboardingModal } from '../features/settings';
 import { BadgeUpgradeModal } from '../features/streak';
 import { AppTour } from '../features/tour';
+import { LaunchSplash } from './LaunchSplash';
 import { useRoute } from './router';
-import { isFullscreenRoute, RouteView } from './routes';
+import { getSectionForPath, isFocusRoute, RouteView } from './routes';
 import { Shell } from './Shell';
-import { useThemeSync } from './theme';
+import { resolveMotion, useThemeSync } from './theme';
 
 export function App() {
   const route = useRoute();
   const settings = useSettings();
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-  useThemeSync(settings);
+  const section = getSectionForPath(route.path);
+  const resolvedMotion = resolveMotion(settings);
+  useThemeSync(settings, section);
 
   useEffect(() => {
     void requestPersistentStorage();
@@ -60,11 +64,12 @@ export function App() {
     };
   }, [reminderEnabled, reminderTime, reminderTone, reminderLastNotified]);
 
-  const fullscreen = isFullscreenRoute(route.path);
+  const fullscreen = isFocusRoute(route.path);
 
   return (
     <>
-      <Shell route={route} fullscreen={fullscreen}>
+      <LaunchSplash motion={resolvedMotion} />
+      <Shell route={route} fullscreen={fullscreen} section={section}>
         <RouteView route={route} />
       </Shell>
       <OnboardingModal open={showOnboarding} onClose={() => setShowOnboarding(false)} />

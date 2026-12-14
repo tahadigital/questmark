@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { navigate } from '../../app/router';
 import { CURRICULUM_METADATA } from '../../core/curriculum';
 import { toast } from '../../core/events';
 import { detectCurriculumSystem, useSettings } from '../../core/settings';
 import { subjectById } from '../../core/taxonomy/subjects';
-import { Badge, SegmentedControl } from '../../ui';
+import { Badge, NavTile, PageHeader, TileGrid } from '../../ui';
 import {
   ACTIVE_STOPWATCH_STORAGE_KEY,
   computeStopwatchElapsedSec,
@@ -24,11 +25,11 @@ export interface PlannerScreenProps {
   initialSubjectId?: string;
 }
 
-export function PlannerScreen({ initialTab = 'schedule', initialSubjectId }: PlannerScreenProps) {
+export function PlannerScreen({ initialTab, initialSubjectId }: PlannerScreenProps) {
   const settings = useSettings();
   const curriculumSystem = detectCurriculumSystem(settings.yksYear, settings.curriculumOverride);
 
-  const [activeTab, setActiveTab] = useState<PlannerTab>(initialTab);
+  const [activeView, setActiveView] = useState<PlannerTab | null>(initialTab ?? null);
   const [preloadRequest, setPreloadRequest] = useState<{
     nonce: number;
     subjectId: string;
@@ -36,14 +37,14 @@ export function PlannerScreen({ initialTab = 'schedule', initialSubjectId }: Pla
     label?: string;
   } | null>(null);
 
-  // Track persisted stopwatch state so the live running badge works on both tabs
+  // Track persisted stopwatch state so the live running badge works everywhere in Planner
   const [liveSw, setLiveSw] = useState<ActiveStopwatchState>(() =>
     loadActiveStopwatchState(initialSubjectId),
   );
   const [liveNow, setLiveNow] = useState<number>(() => Date.now());
 
   useEffect(() => {
-    setActiveTab(initialTab);
+    setActiveView(initialTab ?? null);
   }, [initialTab]);
 
   useEffect(() => {
@@ -86,15 +87,17 @@ export function PlannerScreen({ initialTab = 'schedule', initialSubjectId }: Pla
   const liveElapsedSec = computeStopwatchElapsedSec(liveSw, liveNow);
   const liveSubject = subjectById(liveSw.subjectId);
 
+  const openView = useCallback((view: PlannerTab) => {
+    setActiveView(view);
+    navigate(`#/planner?tab=${view}`);
+  }, []);
+
   const handleStartBlock = useCallback(
     (subjectId: string, topicId: string | null, label: string) => {
       const current = loadActiveStopwatchState(initialSubjectId);
       if (current.running || current.accumulatedSec > 0) {
-        setActiveTab('stopwatch');
-        toast(
-          'Aktif kronometre çalışıyor; yeni bloğu yüklemek için önce mevcut oturumu kaydet veya sıfırla.',
-          'info',
-        );
+        openView('stopwatch');
+        toast('Aktif kronometre çalışıyor; önce mevcut oturumu bitir.', 'info');
         return;
       }
 
@@ -114,74 +117,92 @@ export function PlannerScreen({ initialTab = 'schedule', initialSubjectId }: Pla
         topicId,
         label,
       });
-      setActiveTab('stopwatch');
-      toast('Blok kronometreye yüklendi · Başlat ile süreyi ölçebilirsin', 'info');
+      openView('stopwatch');
+      toast('Blok kronometreye yüklendi', 'info');
     },
-    [initialSubjectId],
+    [initialSubjectId, openView],
   );
+
+  const livePill = liveSw.running ? (
+    <button
+      type="button"
+      className="qm-planner-live-pill qm-press"
+      data-testid="stopwatch-live-badge"
+      onClick={() => openView('stopwatch')}
+      aria-label={`Kronometre çalışıyor: ${formatStopwatchClock(liveElapsedSec)}`}
+    >
+      <span className="qm-planner-live-dot" aria-hidden="true" />
+      <span className="qm-planner-live-time tabular">
+        {formatStopwatchClock(liveElapsedSec)}
+      </span>
+      {liveSubject && <span className="qm-planner-live-subj">{liveSubject.short}</span>}
+    </button>
+  ) : null;
+
+  if (activeView === null) {
+    return (
+      <div className="qm-page qm-planner-page" data-testid="planner-screen">
+        <PageHeader
+          title="Program"
+          info="Haftalık çalışma planını kur veya ders kronometresiyle süreni ölç."
+          back="#/hub"
+          actions={
+            <div className="qm-planner-header-actions">
+              <Badge tone={curriculumSystem === 'maarif' ? 'primary' : 'neutral'}>
+                {CURRICULUM_METADATA[curriculumSystem].shortTitle}
+              </Badge>
+              {livePill}
+            </div>
+          }
+        />
+
+        <TileGrid columns={2}>
+          <NavTile
+            icon="calendar"
+            label="Haftalık Plan"
+            tone="violet"
+            info="Günlük çalışma bloklarını ekle ve 7 günlük uyumunu takip et."
+            onClick={() => openView('schedule')}
+            data-testid="planner-tile-schedule"
+          />
+          <NavTile
+            icon="timer"
+            label="Kronometre"
+            tone="teal"
+            badge={liveSw.running ? formatStopwatchClock(liveElapsedSec) : undefined}
+            info="Ders bazlı çalışma süreni tam ekran odak modunda ölç ve kaydet."
+            onClick={() => openView('stopwatch')}
+            data-testid="planner-tile-stopwatch"
+          />
+        </TileGrid>
+      </div>
+    );
+  }
 
   return (
     <div className="qm-page qm-planner-page" data-testid="planner-screen">
-      <header className="qm-page-header qm-planner-header">
-        <div className="qm-planner-header-copy">
-          <div className="qm-planner-title-row">
-            <h1 className="qm-page-title">Program &amp; Kronometre</h1>
-            <Badge tone={curriculumSystem === 'maarif' ? 'primary' : 'neutral'}>
-              {CURRICULUM_METADATA[curriculumSystem].shortTitle}
-            </Badge>
-          </div>
-          <p className="qm-page-subtitle">
-            Haftalık çalışma planını kur, günlük uyumunu takip et ve ders kronometresiyle gerçek
-            sürelerini ölç.
-          </p>
-        </div>
-
-        {liveSw.running && (
-          <button
-            type="button"
-            className="qm-planner-live-pill"
-            data-testid="stopwatch-live-badge"
-            onClick={() => setActiveTab('stopwatch')}
-            aria-label={`Kronometre çalışıyor: ${formatStopwatchClock(liveElapsedSec)}`}
-          >
-            <span className="qm-planner-live-dot" aria-hidden="true" />
-            <span className="qm-planner-live-time tabular">
-              {formatStopwatchClock(liveElapsedSec)}
-            </span>
-            {liveSubject && <span className="qm-planner-live-subj">{liveSubject.short}</span>}
-          </button>
-        )}
-      </header>
-
-      <div className="qm-planner-switcher-bar">
-        <div className="qm-planner-segmented-wrap">
-          <SegmentedControl<PlannerTab>
-            fullWidth
-            ariaLabel="Program ve kronometre sekmeleri"
-            value={activeTab}
-            onChange={setActiveTab}
-            options={[
-              { value: 'schedule', label: 'Programım & Uyum' },
-              { value: 'stopwatch', label: 'Ders Kronometresi' },
-            ]}
+      {activeView === 'schedule' ? (
+        <>
+          <PageHeader
+            title="Haftalık Plan"
+            info="Bugünkü bloklarını tamamla, haftalık programını düzenle veya hazır şablon ekle."
+            back="#/planner"
+            actions={livePill}
           />
-          {liveSw.running && (
-            <span
-              className="qm-planner-tab-indicator"
-              aria-hidden="true"
-              title="Kronometre çalışıyor"
-            />
-          )}
-        </div>
-      </div>
-
-      {activeTab === 'schedule' ? (
-        <WeeklyScheduleBuilder onStartBlock={handleStartBlock} />
+          <WeeklyScheduleBuilder onStartBlock={handleStartBlock} />
+        </>
       ) : (
-        <StudyStopwatch
-          initialSubjectId={initialSubjectId}
-          preloadRequest={preloadRequest}
-        />
+        <>
+          <PageHeader
+            title="Kronometre"
+            info="Başlattığında tam ekran odak moduna geçer. 5 dk ve üzeri çalışma günlük seriyi artırır; arka planda da kesintisiz çalışır."
+            back="#/planner"
+          />
+          <StudyStopwatch
+            initialSubjectId={initialSubjectId}
+            preloadRequest={preloadRequest}
+          />
+        </>
       )}
     </div>
   );

@@ -15,14 +15,14 @@ export function SubjectBarChart({
   onSelectSubject: (subjectId: string) => void;
 }) {
   if (data.length === 0) {
-    return <p className="qm-vault-muted">Henüz ders verisi bulunmuyor.</p>;
+    return <p className="qm-vault-muted">Veri yok</p>;
   }
 
   const maxTotal = Math.max(1, ...data.map((d) => d.total));
-  const rowH = 34;
-  const labelW = 116;
-  const barAreaW = 240;
-  const valueW = 68;
+  const rowH = 38;
+  const labelW = 112;
+  const barAreaW = 244;
+  const valueW = 64;
   const totalW = labelW + barAreaW + valueW;
   const totalH = data.length * rowH + 6;
 
@@ -37,9 +37,10 @@ export function SubjectBarChart({
         {data.map((item, idx) => {
           const subj = subjectById(item.subjectId);
           const y = idx * rowH + 4;
-          const totalBarW = Math.max(4, (item.total / maxTotal) * barAreaW);
-          const stuckBarW = item.stuck > 0 ? Math.max(4, (item.stuck / maxTotal) * barAreaW) : 0;
+          const totalBarW = Math.max(8, (item.total / maxTotal) * barAreaW);
+          const stuckBarW = item.stuck > 0 ? Math.max(8, (item.stuck / maxTotal) * barAreaW) : 0;
           const label = subj ? `${subj.exam} ${subj.short}` : item.subjectId;
+          const fillCol = subj?.color ?? 'var(--section-accent)';
 
           return (
             <g
@@ -56,36 +57,58 @@ export function SubjectBarChart({
               }}
             >
               <title>{`${subj?.name ?? item.subjectId}: ${item.stuck} açık takılma / ${item.total} toplam`}</title>
-              <rect x={0} y={y - 2} width={totalW} height={rowH - 4} rx={6} fill="transparent" className="qm-svg-row-hover" />
-              <text x={4} y={y + 16} className="qm-svg-label" fill="var(--text)">
+              <rect
+                x={0}
+                y={y - 2}
+                width={totalW}
+                height={rowH - 4}
+                rx={8}
+                fill="transparent"
+                className="qm-svg-row-hover"
+              />
+              <text x={6} y={y + 18} className="qm-svg-label" fill="var(--section-ink, var(--text))">
                 {label}
               </text>
+              {/* Track background */}
+              <rect
+                x={labelW}
+                y={y + 6}
+                width={barAreaW}
+                height={16}
+                rx={8}
+                fill="var(--section-soft, var(--surface-2))"
+              />
               {/* Total bar */}
               <rect
                 x={labelW}
-                y={y + 5}
+                y={y + 6}
                 width={totalBarW}
-                height={14}
-                rx={7}
-                fill="var(--surface-3)"
+                height={16}
+                rx={8}
+                fill={fillCol}
+                fillOpacity={0.28}
+                className="qm-svg-bar-grow"
+                style={{ animationDelay: `${idx * 45}ms` }}
               />
               {/* Stuck portion */}
               {stuckBarW > 0 && (
                 <rect
                   x={labelW}
-                  y={y + 5}
+                  y={y + 6}
                   width={stuckBarW}
-                  height={14}
-                  rx={7}
-                  fill={subj?.color ?? 'var(--danger)'}
+                  height={16}
+                  rx={8}
+                  fill={fillCol}
+                  className="qm-svg-bar-grow"
+                  style={{ animationDelay: `${idx * 45 + 60}ms` }}
                 />
               )}
               <text
-                x={labelW + barAreaW + valueW - 4}
-                y={y + 16}
+                x={labelW + barAreaW + valueW - 6}
+                y={y + 18}
                 textAnchor="end"
                 className="qm-svg-val tabular"
-                fill="var(--text-2)"
+                fill="var(--section-ink, var(--text))"
               >
                 {item.stuck}/{item.total}
               </text>
@@ -114,14 +137,14 @@ export function ErrorDonutChart({
   const total = entries.reduce((acc, e) => acc + e.count, 0);
 
   if (total === 0) {
-    return <p className="qm-vault-muted">Henüz kaydedilmiş hata tipi bulunmuyor.</p>;
+    return <p className="qm-vault-muted">Kayıt yok</p>;
   }
 
-  const size = 168;
+  const size = 172;
   const cx = size / 2;
   const cy = size / 2;
-  const r = 60;
-  const strokeW = 22;
+  const r = 62;
+  const strokeW = 24;
   const circumference = 2 * Math.PI * r;
   let offset = 0;
 
@@ -131,7 +154,7 @@ export function ErrorDonutChart({
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="qm-donut-svg"
+        className="qm-donut-svg qm-donut-anim"
         role="img"
         aria-label="Hata tipi dağılım grafiği"
       >
@@ -140,13 +163,13 @@ export function ErrorDonutChart({
           cy={cy}
           r={r}
           fill="none"
-          stroke="var(--surface-3)"
+          stroke="var(--section-soft, var(--surface-3))"
           strokeWidth={strokeW}
         />
-        {entries.map((e) => {
+        {entries.map((e, idx) => {
           const frac = e.count / total;
           const segLen = frac * circumference;
-          const dashArray = `${Math.max(1.5, segLen - 1.5)} ${circumference}`;
+          const dashArray = `${Math.max(2, segLen - 2)} ${circumference}`;
           const dashOffset = -offset;
           offset += segLen;
           return (
@@ -161,7 +184,8 @@ export function ErrorDonutChart({
               strokeDasharray={dashArray}
               strokeDashoffset={dashOffset}
               transform={`rotate(-90 ${cx} ${cy})`}
-              className="qm-svg-clickable"
+              className="qm-svg-clickable qm-donut-seg"
+              style={{ animationDelay: `${idx * 70}ms` }}
               onClick={() => onSelectErrorType(e.type)}
             >
               <title>{`${e.label}: ${e.count} (%${Math.round(frac * 100)})`}</title>
@@ -170,32 +194,32 @@ export function ErrorDonutChart({
         })}
         <text
           x={cx}
-          y={cy - 3}
+          y={cy - 2}
           textAnchor="middle"
           className="qm-donut-total tabular"
-          fill="var(--text)"
+          fill="var(--section-ink, var(--text))"
         >
           {total}
         </text>
-        <text x={cx} y={cy + 14} textAnchor="middle" className="qm-donut-sub" fill="var(--text-3)">
-          hata kaydı
+        <text x={cx} y={cy + 15} textAnchor="middle" className="qm-donut-sub" fill="var(--text-2)">
+          hata
         </text>
       </svg>
 
-      <div className="qm-donut-legend">
+      <div className="qm-donut-legend qm-stagger">
         {entries.map((e) => {
           const pct = Math.round((e.count / total) * 100);
           return (
             <button
               key={e.type}
               type="button"
-              className="qm-legend-row"
+              className="qm-legend-row qm-press"
               onClick={() => onSelectErrorType(e.type)}
             >
               <span className="qm-legend-dot" style={{ backgroundColor: e.color }} />
               <span className="qm-legend-label">{e.label}</span>
               <span className="qm-legend-val tabular">
-                {e.count} <small>(%{pct})</small>
+                {e.count} <small>%{pct}</small>
               </span>
             </button>
           );
@@ -215,16 +239,16 @@ export function ActivityHeatmap({ data }: { data: { day: string; reviews: number
   const h = 7 * (cell + gap);
 
   const colorFor = (n: number): string => {
-    if (n <= 0) return 'var(--surface-2)';
+    if (n <= 0) return 'var(--section-soft, var(--surface-2))';
     const ratio = n / maxVal;
-    if (ratio <= 0.25) return 'color-mix(in srgb, var(--primary) 28%, var(--surface-2))';
-    if (ratio <= 0.55) return 'color-mix(in srgb, var(--primary) 55%, var(--surface-2))';
-    if (ratio <= 0.8) return 'color-mix(in srgb, var(--primary) 80%, var(--surface-2))';
-    return 'var(--primary)';
+    if (ratio <= 0.25) return 'color-mix(in srgb, var(--section-accent, var(--primary)) 35%, var(--section-soft, var(--surface-2)))';
+    if (ratio <= 0.55) return 'color-mix(in srgb, var(--section-accent, var(--primary)) 62%, var(--section-soft, var(--surface-2)))';
+    if (ratio <= 0.8) return 'color-mix(in srgb, var(--section-accent, var(--primary)) 84%, var(--section-soft, var(--surface-2)))';
+    return 'var(--section-accent, var(--primary))';
   };
 
   return (
-    <div className="qm-heatmap-scroll">
+    <div className="qm-heatmap-scroll qm-fade-in">
       <svg
         width={w}
         height={h}
@@ -242,7 +266,7 @@ export function ActivityHeatmap({ data }: { data: { day: string; reviews: number
               y={row * (cell + gap)}
               width={cell}
               height={cell}
-              rx={2.5}
+              rx={3}
               fill={colorFor(d.reviews)}
             >
               <title>{`${d.day}: ${d.reviews} tekrar`}</title>
@@ -256,7 +280,7 @@ export function ActivityHeatmap({ data }: { data: { day: string; reviews: number
 
 export function NetSparkline({
   points,
-  accent = 'var(--primary)',
+  accent = 'var(--section-accent, var(--primary))',
   highlightId,
 }: {
   points: DenemeTrendPoint[];
@@ -266,7 +290,7 @@ export function NetSparkline({
   if (points.length === 0) return null;
 
   const w = 260;
-  const h = 76;
+  const h = 78;
   const padX = 16;
   const padY = 14;
   const vals = points.map((p) => p.net);
@@ -296,15 +320,17 @@ export function NetSparkline({
       role="img"
       aria-label="Deneme net trend grafiği"
     >
-      {areaPath && <path d={areaPath} fill={accent} fillOpacity={0.12} />}
+      {areaPath && <path d={areaPath} fill={accent} fillOpacity={0.18} className="qm-fade-in" />}
       {coords.length > 1 && (
         <path
           d={linePath}
           fill="none"
           stroke={accent}
-          strokeWidth={2.2}
+          strokeWidth={2.6}
           strokeLinecap="round"
           strokeLinejoin="round"
+          pathLength={100}
+          className="qm-sparkline-line"
         />
       )}
       {coords.map((c) => {
@@ -315,10 +341,10 @@ export function NetSparkline({
             <circle
               cx={c.x}
               cy={c.y}
-              r={isHl ? 5 : 3.4}
+              r={isHl ? 5.5 : 3.8}
               fill={isHl ? 'var(--accent)' : accent}
-              stroke="var(--surface)"
-              strokeWidth={1.6}
+              stroke="var(--section-surface, var(--surface))"
+              strokeWidth={1.8}
             />
           </g>
         );

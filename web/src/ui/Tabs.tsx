@@ -24,7 +24,7 @@ export function Tabs<T extends string>({ items, value, onChange, className = '' 
             type="button"
             role="tab"
             aria-selected={active}
-            className={`qm-tab ${active ? 'active' : ''}`}
+            className={`qm-tab qm-press ${active ? 'active' : ''}`}
             onClick={() => onChange(item.value)}
           >
             <span>{item.label}</span>

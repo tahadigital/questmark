@@ -18,6 +18,7 @@ import {
   Button,
   Card,
   EmptyState,
+  InfoTip,
   Modal,
   SegmentedControl,
   TextField,
@@ -28,10 +29,20 @@ import { NetSparkline } from './charts';
 export interface DenemeListProps {
   groups: DenemeGroupStat[];
   trends: Record<Exam, DenemeTrendPoint[]>;
+  createOpen?: boolean;
+  onCreateOpenChange?: (open: boolean) => void;
 }
 
-export function DenemeList({ groups, trends }: DenemeListProps) {
-  const [createOpen, setCreateOpen] = useState(false);
+export function DenemeList({
+  groups,
+  trends,
+  createOpen: controlledOpen,
+  onCreateOpenChange,
+}: DenemeListProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const createOpen = controlledOpen ?? internalOpen;
+  const setCreateOpen = onCreateOpenChange ?? setInternalOpen;
+
   const [name, setName] = useState('');
   const [publisher, setPublisher] = useState('');
   const [date, setDate] = useState(() => todayIso());
@@ -48,7 +59,7 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
     setCreateOpen(false);
     setName('');
     setPublisher('');
-    toast(`"${created.name}" denemesi oluşturuldu`, 'success');
+    toast(`"${created.name}" oluşturuldu`, 'success');
     navigate(`#/vault/deneme/${created.id}`);
   };
 
@@ -57,32 +68,23 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
   );
 
   return (
-    <div>
-      <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
-        <div>
-          <h2 className="qm-section-title">Denemeler & Net Takibi</h2>
-          <p className="qm-section-sub">
-            Netlerini ve deneme hatalarını tek yerden yönet
-          </p>
-        </div>
-        <Button variant="primary" size="sm" icon="plus" onClick={() => setCreateOpen(true)}>
-          Yeni Deneme
-        </Button>
-      </div>
-
-      {/* Per-exam Net Trend Sparklines (§14-A15) */}
+    <div className="qm-deneme-root">
+      {/* Per-exam Net Trend Sparklines */}
       {activeTrends.length > 0 && (
-        <div className="qm-deneme-trends">
+        <div className="qm-deneme-trends qm-stagger">
           {activeTrends.map(({ exam: ex, points }) => {
             const latest = points[points.length - 1];
             const prev = points.length >= 2 ? points[points.length - 2] : null;
             const delta = prev ? Math.round((latest.net - prev.net) * 100) / 100 : null;
             return (
-              <Card key={ex}>
+              <Card key={ex} className="qm-section-card">
                 <div className="qm-section-head" style={{ marginBottom: 8 }}>
                   <div>
-                    <Badge tone="primary">{ex} Net Trendi</Badge>
-                    <div style={{ marginTop: 4, fontSize: 'var(--fs-l)', fontWeight: 800 }} className="tabular">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Badge tone="primary">{ex} Trendi</Badge>
+                      <InfoTip text="4 yanlış 1 doğruyu götürür. Son iki deneme arasındaki fark gösterilir." />
+                    </div>
+                    <div style={{ marginTop: 6, fontSize: 'var(--fs-l)', fontWeight: 800 }} className="tabular">
                       {latest.net.toFixed(2)} net
                       {delta !== null && (
                         <span
@@ -97,13 +99,13 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
                       )}
                     </div>
                   </div>
-                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
+                  <Badge tone="neutral" className="tabular">
                     {points.length} deneme
-                  </span>
+                  </Badge>
                 </div>
                 <NetSparkline
                   points={points}
-                  accent={ex === 'TYT' ? 'var(--primary)' : ex === 'AYT' ? 'var(--info)' : 'var(--violet)'}
+                  accent={ex === 'TYT' ? 'var(--section-accent)' : ex === 'AYT' ? 'var(--info)' : 'var(--violet)'}
                 />
               </Card>
             );
@@ -112,32 +114,31 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
       )}
 
       {groups.length === 0 ? (
-        <Card>
+        <Card className="qm-section-card">
           <EmptyState
             icon="bar-chart"
-            title="Henüz deneme yok"
-            description="Denemelerini ekle, netlerini ve hatalarını takip et."
+            title="Deneme yok"
             action={
               <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>
-                İlk Denemeni Ekle
+                Deneme Ekle
               </Button>
             }
           />
         </Card>
       ) : (
-        <div className="qm-deneme-grid">
+        <div className="qm-deneme-grid qm-stagger">
           {groups.map((g) => {
             const totalErrs = ERROR_TYPE_ORDER.reduce((sum, et) => sum + g.errorTypes[et], 0);
             return (
               <Card
                 key={g.deneme.id}
                 interactive
-                className="qm-deneme-card"
+                className="qm-deneme-card qm-section-card qm-press"
                 onClick={() => navigate(`#/vault/deneme/${g.deneme.id}`)}
               >
                 <div className="qm-deneme-card-head">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
                       <Badge tone="primary">{g.deneme.exam}</Badge>
                       {g.totalNet !== null && (
                         <Badge tone="success" className="tabular">
@@ -146,13 +147,13 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
                       )}
                       {g.stuck > 0 && (
                         <Badge tone="danger" className="tabular">
-                          {g.stuck} açık hata
+                          {g.stuck} hata
                         </Badge>
                       )}
                     </div>
                     <h3 className="qm-deneme-name">{g.deneme.name}</h3>
                     <div className="qm-deneme-meta">
-                      {[g.deneme.publisher, formatTrDate(g.deneme.date, 'short'), `${g.total} kayıtlı soru`]
+                      {[g.deneme.publisher, formatTrDate(g.deneme.date, 'short'), `${g.total} soru`]
                         .filter(Boolean)
                         .join(' · ')}
                     </div>
@@ -180,16 +181,6 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
 
                 <div className="qm-deneme-actions" onClick={(e) => e.stopPropagation()}>
                   <Button
-                    variant="secondary"
-                    size="sm"
-                    icon="vault"
-                    onClick={() =>
-                      navigate(`#/vault?f=${encodeFilter({ denemeIds: [g.deneme.id] })}`)
-                    }
-                  >
-                    Hatalarına Dön
-                  </Button>
-                  <Button
                     variant="primary"
                     size="sm"
                     icon="play"
@@ -198,7 +189,17 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
                       navigate(`#/review/session?o=${encodeDeckOptions(errorDeckForDeneme(g.deneme.id))}`)
                     }
                   >
-                    Hatalarını Çalış
+                    Çalış
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="vault"
+                    onClick={() =>
+                      navigate(`#/vault?f=${encodeFilter({ denemeIds: [g.deneme.id] })}`)
+                    }
+                  >
+                    Sorular
                   </Button>
                   <Button
                     variant="ghost"
@@ -209,7 +210,7 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
                       navigate(`#/books/new?f=${encodeFilter({ denemeIds: [g.deneme.id] })}`)
                     }
                   >
-                    Deneme Hata Fasikülü
+                    Fasikül
                   </Button>
                 </div>
               </Card>
@@ -222,7 +223,7 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Yeni Deneme Ekle"
+        title="Yeni Deneme"
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>
@@ -245,15 +246,15 @@ export function DenemeList({ groups, trends }: DenemeListProps) {
             label="Deneme Adı"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Örn: Özdebir TYT TG-4"
+            placeholder="Özdebir TYT TG-4"
             autoFocus
           />
           <TextField
-            label="Yayınevi (opsiyonel)"
+            label="Yayınevi"
             value={publisher}
             onChange={(e) => setPublisher(e.target.value)}
             list="qm-vault-publishers"
-            placeholder="Örn: Özdebir, 3D, Orijinal..."
+            placeholder="Özdebir, 3D, Orijinal"
           />
           <datalist id="qm-vault-publishers">
             {PUBLISHERS.map((p) => (

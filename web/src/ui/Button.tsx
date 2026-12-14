@@ -24,6 +24,7 @@ export function Button({
 }: ButtonProps) {
   const classes = [
     'qm-btn',
+    'qm-press',
     `qm-btn-${variant}`,
     `qm-btn-${size}`,
     fullWidth ? 'qm-btn-full' : '',

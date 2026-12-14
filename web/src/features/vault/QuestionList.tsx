@@ -62,7 +62,7 @@ export function QuestionList({
 
   return (
     <>
-      <div className="qm-qlist">
+      <div className="qm-qlist qm-stagger">
         {slice.map((q) => {
           const subj = subjectById(q.subjectId);
           const topic = topicById(q.topicId);
@@ -78,7 +78,7 @@ export function QuestionList({
               key={q.id}
               role="button"
               tabIndex={0}
-              className={`qm-qrow ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}`}
+              className={`qm-qrow qm-press ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}`}
               onClick={(e) => {
                 if (selectMode || e.shiftKey) {
                   onToggleSelect(q.id, e.shiftKey);
@@ -117,17 +117,14 @@ export function QuestionList({
                     {q.exam} · {subj?.short ?? q.subjectId}
                   </Badge>
                   <Badge tone={INTENT_TONES[q.intent]}>{INTENT_LABELS[q.intent]}</Badge>
-                  {leech && <Badge tone="danger">Kronik Hata</Badge>}
+                  {leech && <Badge tone="danger">Kronik</Badge>}
                   {blindSpot && <Badge tone="violet">Kör Nokta</Badge>}
                 </div>
-                <div className="qm-qrow-title">{topic?.name ?? 'Konu belirtilmedi'}</div>
+                <div className="qm-qrow-title">{topic?.name ?? 'Konu yok'}</div>
                 <div className="qm-qrow-sub">
-                  {[
-                    denemeName ? `${denemeName}${q.questionNo != null ? ` S.${q.questionNo}` : ''}` : q.source,
-                    q.note.trim(),
-                  ]
-                    .filter(Boolean)
-                    .join(' — ') || formatRelativeDays(q.createdAt, now)}
+                  {denemeName
+                    ? `${denemeName}${q.questionNo != null ? ` S.${q.questionNo}` : ''}`
+                    : q.source || formatRelativeDays(q.createdAt, now)}
                 </div>
               </div>
 
@@ -166,7 +163,7 @@ export function QuestionList({
             size="sm"
             onClick={() => setVisibleCount((c) => Math.min(questions.length, c + PAGE_STEP))}
           >
-            Daha fazla göster ({questions.length - visibleCount} kaldı)
+            Daha Fazla ({questions.length - visibleCount})
           </Button>
         </div>
       )}

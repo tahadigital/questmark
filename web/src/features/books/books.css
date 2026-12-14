@@ -542,3 +542,155 @@
   flex-direction: column;
   gap: 10px;
 }
+
+
+/* ===== v5 Odak Redesign — Books & Step-by-Step Focus Wizard ===== */
+
+.qm-books-page {
+  color: var(--section-ink, var(--text));
+}
+
+.qm-books-page .qm-section-card {
+  background: var(--section-surface, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 18%, var(--border)) !important;
+}
+
+.qm-books-focus-page {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-top: var(--space-3);
+}
+
+.qm-books-focus-layer {
+  overflow-y: auto;
+}
+
+.qm-books-focus-inner {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+}
+
+.qm-recipe-icon {
+  background: var(--section-soft, var(--primary-soft));
+  color: var(--section-accent, var(--primary));
+}
+
+.qm-recipe-cta {
+  color: var(--section-accent, var(--primary));
+}
+
+.qm-wizard-title {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 800;
+  color: var(--section-ink, var(--text));
+}
+
+.qm-wizard-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.qm-wizard-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid color-mix(in srgb, var(--section-accent, var(--border)) 20%, var(--border));
+  background: var(--section-surface, var(--surface));
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease),
+    color calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease),
+    border-color calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease);
+}
+
+.qm-wizard-step-btn.active {
+  background: var(--section-accent, var(--primary));
+  border-color: var(--section-accent, var(--primary));
+  color: var(--section-accent-ink, #fff);
+}
+
+.qm-wizard-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.qm-wizard-step-pane {
+  width: 100%;
+}
+
+.qm-wizard-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.qm-wizard-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--space-3);
+}
+
+.qm-wizard-step-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: var(--space-1);
+}
+
+.qm-wizard-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.qm-picker-row {
+  background: var(--section-surface, var(--surface));
+}
+
+.qm-picker-row.checked {
+  border-color: var(--section-accent, var(--primary));
+  background: color-mix(in srgb, var(--section-soft, var(--primary-soft)) 65%, var(--section-surface, var(--surface)));
+}
+
+.qm-picker-box.checked {
+  background: var(--section-accent, var(--primary));
+  border-color: var(--section-accent, var(--primary));
+}
+
+.qm-cover-option {
+  background: var(--section-surface, var(--surface));
+}
+
+.qm-cover-option.active {
+  border-color: var(--section-accent, var(--primary));
+  background: var(--section-soft, var(--primary-soft));
+}
+
+.qm-book-preview {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 20%, var(--border));
+}

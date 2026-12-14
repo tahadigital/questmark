@@ -12,7 +12,17 @@ import { downscale, getImageDimensions } from '../../core/image/imageUtils';
 import { consumeIncomingShare, subscribeIncomingShare } from '../../core/incomingShare';
 import { platform } from '../../core/platform';
 import type { ErrorType } from '../../core/types';
-import { Badge, Button, Card, Icon, IconButton, Modal, VoiceNoteControl } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  FocusExit,
+  Icon,
+  IconButton,
+  InfoTip,
+  Modal,
+  VoiceNoteControl,
+} from '../../ui';
 import { setPendingPdfFile } from '../scanner/pendingPdf';
 import { CropEditor } from './CropEditor';
 import { advanceStickyMeta, MetaForm, recordRecentSubject, useStickyMeta } from './MetaForm';
@@ -23,6 +33,15 @@ interface DraftImage {
   blob: Blob;
   name?: string;
 }
+
+type CaptureStep = 'capture' | 'crop' | 'meta' | 'saved';
+
+const STEP_LIST: { id: CaptureStep; label: string }[] = [
+  { id: 'capture', label: 'Çek' },
+  { id: 'crop', label: 'Kırp' },
+  { id: 'meta', label: 'Bilgi' },
+  { id: 'saved', label: 'Kaydet' },
+];
 
 export interface CaptureScreenProps {
   scanDocId?: string;
@@ -37,9 +56,6 @@ function makeDraftImage(blob: Blob, name?: string): DraftImage {
   };
 }
 
-/**
- * StrictMode-safe object URL renderer for draft question/solution images.
- */
 function DraftBlobImg({
   blob,
   alt,
@@ -55,7 +71,7 @@ function DraftBlobImg({
     const objectUrl = URL.createObjectURL(blob);
     setUrl(objectUrl);
     return () => {
-      URL.revokeObjectURL(objectUrl);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 500);
     };
   }, [blob]);
 
@@ -68,7 +84,6 @@ async function normalizeImageForStorage(blob: Blob): Promise<{
   dims?: { width: number; height: number };
 }> {
   try {
-    // Keep crisp compact B&W PNGs as PNG; otherwise normalize to JPEG q0.85 max 2000px (§4.6)
     const dims = await getImageDimensions(blob);
     if (dims && Math.max(dims.width, dims.height) <= 2000 && blob.type === 'image/png' && blob.size < 1_500_000) {
       return { blob, dims };
@@ -83,6 +98,7 @@ async function normalizeImageForStorage(blob: Blob): Promise<{
 
 export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Element {
   const [meta, setMeta] = useStickyMeta();
+  const [step, setStep] = useState<CaptureStep>('capture');
   const [errorTypes, setErrorTypes] = useState<ErrorType[]>([]);
   const [bookmarked, setBookmarked] = useState(false);
 
@@ -90,9 +106,10 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
   const [activeIdx, setActiveIdx] = useState(0);
   const [solutionImages, setSolutionImages] = useState<DraftImage[]>([]);
   const [draftAudioBlobId, setDraftAudioBlobId] = useState<string | null>(null);
-  const [cropTarget, setCropTarget] = useState<{ kind: 'question' | 'solution'; index: number } | null>(null);
+  const [solCropIndex, setSolCropIndex] = useState<number | null>(null);
 
   const [dragOver, setDragOver] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
   const [savingMode, setSavingMode] = useState<'save' | 'next' | null>(null);
   const [batchCount, setBatchCount] = useState(0);
 
@@ -101,13 +118,17 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
   const solCameraInputRef = useRef<HTMLInputElement | null>(null);
   const solGalleryInputRef = useRef<HTMLInputElement | null>(null);
   const unsavedAudioRef = useRef<string | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
 
-  const trackAndMake = useCallback((blob: Blob, name?: string) => {
-    return makeDraftImage(blob, name);
+  const triggerShutterFlash = useCallback(() => {
+    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    setShutterFlash(true);
+    flashTimerRef.current = window.setTimeout(() => setShutterFlash(false), 320);
   }, []);
 
   useEffect(() => {
     return () => {
+      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
       const dangling = unsavedAudioRef.current;
       if (dangling) {
         void deleteBlobIfUnreferenced(dangling);
@@ -127,21 +148,21 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         const blobId = p.outBlobId ?? p.rawBlobId;
         const stored = await getBlob(blobId);
         if (!active || !stored) return;
-        const item = trackAndMake(stored.data, `${doc.title} s.${idx + 1}`);
+        const item = makeDraftImage(stored.data, `${doc.title} s.${idx + 1}`);
         setQuestionImages([item]);
         setActiveIdx(0);
+        setStep('crop');
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [scanDocId, page, trackAndMake]);
+  }, [scanDocId, page]);
 
   const addFiles = useCallback(
     (files: File[], target: 'question' | 'solution' = 'question') => {
       if (files.length === 0) return;
 
-      // Dropping or picking a PDF routes directly to PDF Importer (§6.1 / A6)
       const pdf = files.find(
         (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
       );
@@ -152,25 +173,29 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         return;
       }
 
-      const imgs = files.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name));
+      const imgs = files.filter(
+        (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name),
+      );
       if (imgs.length === 0) {
-        toast('Lütfen bir görsel veya PDF dosyası seçin.', 'error');
+        toast('Görsel veya PDF seçin', 'error');
         return;
       }
 
-      const drafts = imgs.map((f) => trackAndMake(f, f.name));
+      const drafts = imgs.map((f) => makeDraftImage(f, f.name));
       if (target === 'question') {
+        triggerShutterFlash();
         setQuestionImages((prev) => {
           const next = [...prev, ...drafts];
           setActiveIdx(next.length - 1);
           return next;
         });
+        setStep('crop');
       } else {
         setSolutionImages((prev) => [...prev, ...drafts]);
       }
       platform.haptic('light');
     },
-    [trackAndMake],
+    [triggerShutterFlash],
   );
 
   // Desktop clipboard paste (Ctrl/Cmd+V)
@@ -191,24 +216,19 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
       if (files.length > 0) {
         e.preventDefault();
         addFiles(files, 'question');
-        toast('Panodan görsel yapıştırıldı', 'success');
+        toast('Panodan yapıştırıldı', 'success');
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [addFiles]);
 
-  // Incoming OS / Native Share-Target images (Android ACTION_SEND, macOS share, or CustomEvent)
+  // Incoming OS Share-Target images
   const drainIncomingImages = useCallback(() => {
     const shared = consumeIncomingShare('image');
     if (shared.length > 0) {
       addFiles(shared, 'question');
-      toast(
-        shared.length === 1
-          ? 'Paylaşılan görsel yüklendi'
-          : `${shared.length} paylaşılan görsel yüklendi`,
-        'success',
-      );
+      toast('Paylaşılan görsel yüklendi', 'success');
     }
   }, [addFiles]);
 
@@ -224,7 +244,12 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
   const removeQuestionImage = (idx: number) => {
     setQuestionImages((prev) => {
       const next = prev.filter((_, i) => i !== idx);
-      setActiveIdx((cur) => Math.max(0, Math.min(cur, next.length - 1)));
+      if (next.length === 0) {
+        setActiveIdx(0);
+        setStep('capture');
+      } else {
+        setActiveIdx((cur) => Math.max(0, Math.min(cur, next.length - 1)));
+      }
       return next;
     });
   };
@@ -241,7 +266,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
     if (prevId && prevId !== stored.id) {
       await deleteBlobIfUnreferenced(prevId);
     }
-    toast('Sesli çözüm notu eklendi', 'success');
+    toast('Ses eklendi', 'success');
   };
 
   const handleDeleteDraftAudio = async () => {
@@ -251,16 +276,17 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
     if (prevId) {
       await deleteBlobIfUnreferenced(prevId);
     }
-    toast('Sesli çözüm notu kaldırıldı', 'info');
+    toast('Ses silindi', 'info');
   };
 
   const handleSave = async (andNew: boolean) => {
     if (questionImages.length === 0) {
-      toast('Önce en az bir soru fotoğrafı ekle.', 'error');
+      toast('Önce fotoğraf ekle', 'error');
+      setStep('capture');
       return;
     }
     if (!meta.subjectId) {
-      toast('Lütfen bir ders seç.', 'error');
+      toast('Ders seçin', 'error');
       return;
     }
 
@@ -317,7 +343,6 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
       recordRecentSubject(meta.subjectId);
       platform.haptic('success');
 
-      // Reset drafts (audio blob is now referenced by created question — do not delete it)
       unsavedAudioRef.current = null;
       setDraftAudioBlobId(null);
       setQuestionImages([]);
@@ -325,20 +350,20 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
       setActiveIdx(0);
       setErrorTypes([]);
       setBookmarked(false);
+      setBatchCount((c) => c + 1);
 
       if (andNew) {
         const savedNo = meta.questionNo;
         const nextMeta = advanceStickyMeta(meta, 1);
         setMeta(nextMeta);
-        setBatchCount((c) => c + 1);
+        setStep('capture');
         toast(
           savedNo != null
             ? `Soru ${savedNo} kaydedildi — Soru ${nextMeta.questionNo} hazır`
-            : 'Soru kaydedildi — sıradaki soru için hazır',
+            : 'Kaydedildi — sıradaki hazır',
           'success',
         );
       } else {
-        // Keep sticky exam/subject/deneme, clear per-question fields
         setMeta({
           ...meta,
           correctAnswer: null,
@@ -348,30 +373,87 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
           tags: [],
           difficulty: null,
         });
-        toast('Soru kasaya kaydedildi', 'success', {
-          label: 'Hemen tekrar et',
-          run: () => navigate('#/review'),
-        });
+        setStep('saved');
+        toast('Soru kasaya kaydedildi', 'success');
       }
     } catch (err) {
       console.error('[CaptureScreen] save failed:', err);
-      toast('Soru kaydedilirken hata oluştu.', 'error');
+      toast('Kaydedilemedi', 'error');
     } finally {
       setSavingMode(null);
     }
   };
 
   const activeImage = questionImages[activeIdx] ?? null;
-  const activeCropBlob =
-    cropTarget?.kind === 'question'
-      ? questionImages[cropTarget.index]?.blob ?? null
-      : cropTarget?.kind === 'solution'
-        ? solutionImages[cropTarget.index]?.blob ?? null
-        : null;
+  const currentStepIdx = STEP_LIST.findIndex((s) => s.id === step);
+  const solCropBlob = solCropIndex !== null ? solutionImages[solCropIndex]?.blob ?? null : null;
+
+  const extraMediaDetails = (
+    <div className="qm-capture-extra-media">
+      <div className="qm-field">
+        <div className="qm-solution-header">
+          <span className="qm-field-label">Çözüm Fotoğrafı</span>
+          <div className="qm-solution-btns">
+            <IconButton
+              icon="camera"
+              label="Çözüm çek"
+              surface
+              onClick={() => solCameraInputRef.current?.click()}
+            />
+            <IconButton
+              icon="image"
+              label="Çözüm seç"
+              surface
+              onClick={() => solGalleryInputRef.current?.click()}
+            />
+          </div>
+        </div>
+
+        {solutionImages.length > 0 && (
+          <div className="qm-solution-thumbs">
+            {solutionImages.map((img, i) => (
+              <div key={img.id} className="qm-solution-thumb">
+                <DraftBlobImg
+                  blob={img.blob}
+                  alt={`Çözüm ${i + 1}`}
+                  onClick={() => setSolCropIndex(i)}
+                />
+                <div className="qm-solution-thumb-actions">
+                  <button
+                    type="button"
+                    aria-label="Çözümü kırp"
+                    onClick={() => setSolCropIndex(i)}
+                  >
+                    <Icon name="crop" size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Çözümü sil"
+                    onClick={() => removeSolutionImage(i)}
+                  >
+                    <Icon name="x" size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <VoiceNoteControl
+        blobId={draftAudioBlobId}
+        onSaveAudio={handleSaveDraftAudio}
+        onDeleteAudio={handleDeleteDraftAudio}
+        title="Sesli Not"
+        compact
+      />
+    </div>
+  );
 
   return (
     <div
-      className={`qm-page qm-capture-page ${dragOver ? 'is-drag-over' : ''}`}
+      className={`qm-capture-focus-shell ${dragOver ? 'is-drag-over' : ''}`}
+      data-testid="capture-screen"
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -386,34 +468,10 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         addFiles(files, 'question');
       }}
     >
-      <header className="qm-page-header">
-        <div>
-          <h1 className="qm-page-title">Hızlı Soru Ekle</h1>
-          <p className="qm-page-subtitle">
-            Çek, kırp ve kaydet · Ctrl/⌘+V ile yapıştır
-          </p>
-        </div>
-        <div className="qm-capture-header-actions">
-          {batchCount > 0 && (
-            <Badge tone="success" className="tabular">
-              Bu seride {batchCount} soru
-            </Badge>
-          )}
-          <Button size="sm" variant="secondary" icon="scan" onClick={() => navigate('#/scan')}>
-            Belge Tara
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="file-text"
-            onClick={() => navigate('#/scan?mode=pdf')}
-          >
-            PDF Kırp
-          </Button>
-        </div>
-      </header>
+      {/* Shutter Flash Overlay */}
+      {shutterFlash && <div className="qm-shutter-flash" aria-hidden="true" />}
 
-      {/* Hidden native file inputs for camera & gallery (works across Web, Android WebView, macOS WKWebView & E2E) */}
+      {/* Hidden native file inputs — always mounted */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -466,266 +524,305 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         }}
       />
 
-      <div className="qm-capture-grid">
-        {/* LEFT COLUMN: Question photo + Solution photo slot */}
-        <div className="qm-capture-media-col">
-          {/* Rapid source buttons */}
-          <div className="qm-capture-source-bar">
-            <Button
-              variant="primary"
-              size="md"
-              icon="camera"
-              onClick={() => cameraInputRef.current?.click()}
-            >
-              Kamera
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              icon="image"
-              onClick={() => galleryInputRef.current?.click()}
-            >
-              Galeri / Dosya
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              icon="scan"
-              onClick={() => navigate('#/scan')}
-            >
-              Tara
-            </Button>
-          </div>
+      {/* Minimal Focus Topbar with Step Indicator */}
+      <header className="qm-capture-topbar">
+        <FocusExit to="#/review" />
 
-          {/* Primary question image dropzone / preview */}
-          <Card className="qm-capture-preview-card">
-            {activeImage ? (
-              <div className="qm-capture-preview-wrap">
-                <div
-                  className="qm-capture-preview-stage qm-question-img-frame"
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Görseli kırpmak için dokun"
-                  onClick={() => setCropTarget({ kind: 'question', index: activeIdx })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setCropTarget({ kind: 'question', index: activeIdx });
-                    }
-                  }}
-                >
-                  <DraftBlobImg blob={activeImage.blob} alt="Soru görseli önizlemesi" />
-                  <span className="qm-preview-crop-pill">
-                    <Icon name="crop" size={14} />
-                    <span>Kırp / Döndür</span>
-                  </span>
-                </div>
-
-                <div className="qm-preview-actions">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon="crop"
-                    onClick={() => setCropTarget({ kind: 'question', index: activeIdx })}
-                  >
-                    Kırp ve Döndür
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon="plus"
-                    onClick={() => galleryInputRef.current?.click()}
-                  >
-                    Parça Ekle
-                  </Button>
-                  <IconButton
-                    icon="trash"
-                    label="Görseli kaldır"
-                    onClick={() => removeQuestionImage(activeIdx)}
-                  />
-                </div>
-
-                {questionImages.length > 1 && (
-                  <div className="qm-multipart-strip" aria-label="Çok parçalı soru görselleri">
-                    {questionImages.map((img, i) => (
-                      <div
-                        key={img.id}
-                        className={`qm-multipart-thumb ${i === activeIdx ? 'active' : ''}`}
-                      >
-                        <button
-                          type="button"
-                          className="qm-multipart-thumb-btn"
-                          onClick={() => setActiveIdx(i)}
-                        >
-                          <DraftBlobImg blob={img.blob} alt={`Parça ${i + 1}`} />
-                          <span className="qm-multipart-idx">{i + 1}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="qm-multipart-del"
-                          aria-label={`Parça ${i + 1} kaldır`}
-                          onClick={() => removeQuestionImage(i)}
-                        >
-                          <Icon name="x" size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div
-                className="qm-capture-dropzone"
-                role="button"
-                tabIndex={0}
-                onClick={() => galleryInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    galleryInputRef.current?.click();
-                  }
+        <nav className="qm-capture-stepper" aria-label="Adımlar">
+          {STEP_LIST.map((s, idx) => {
+            const done = idx < currentStepIdx;
+            const active = idx === currentStepIdx;
+            const clickable =
+              (s.id === 'capture' && step !== 'saved') ||
+              (s.id === 'crop' && questionImages.length > 0) ||
+              (s.id === 'meta' && questionImages.length > 0);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                disabled={!clickable}
+                className={`qm-step-pill ${active ? 'is-active' : ''} ${done ? 'is-done' : ''}`}
+                onClick={() => {
+                  if (clickable) setStep(s.id);
                 }}
               >
-                <div className="qm-dropzone-icon">
-                  <Icon name="image" size={30} />
-                </div>
-                <div className="qm-dropzone-title">Soru fotoğrafı ekle</div>
-                <p className="qm-dropzone-desc">
-                  Çek, seç, yapıştır (<strong>Ctrl/⌘+V</strong>) veya görsel / <strong>.pdf</strong> bırak.
-                </p>
-              </div>
-            )}
-          </Card>
+                <span className="qm-step-dot">{done ? '✓' : idx + 1}</span>
+                <span className="qm-step-label">{s.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-          {/* Solution Photo Slot (§14-A7: hidden behind card flip in review) */}
-          <Card className="qm-solution-card">
-            <div className="qm-solution-header">
-              <div>
-                <div className="qm-solution-title">Çözüm Fotoğrafı (İsteğe Bağlı)</div>
-                <div className="qm-solution-sub">
-                  Tekrarda kartın arkasında gizli kalır
-                </div>
-              </div>
-              <div className="qm-solution-btns">
+        <InfoTip
+          title="Soru Ekle"
+          text="Fotoğraf çek veya seç, soruyu kırp, dersini belirle ve kaydet. Masaüstünde Ctrl/⌘+V ile yapıştırabilir veya PDF bırakabilirsin."
+        />
+      </header>
+
+      {/* Main Centered Step Stage */}
+      <main className="qm-capture-stage">
+        {/* STEP 1: ÇEK */}
+        {step === 'capture' && (
+          <div key="step-capture" className="qm-capture-step qm-step-enter" data-testid="capture-step-1">
+            <div className="qm-capture-step-head">
+              <h1 className="qm-capture-step-title">Soru Ekle</h1>
+              {batchCount > 0 && (
+                <Badge tone="success" className="tabular">
+                  +{batchCount}
+                </Badge>
+              )}
+            </div>
+
+            <div className="qm-capture-tile-grid qm-stagger">
+              <button
+                type="button"
+                className="qm-capture-big-tile tone-primary qm-press"
+                onClick={() => cameraInputRef.current?.click()}
+                data-testid="capture-camera-btn"
+              >
+                <span className="qm-capture-big-icon">
+                  <Icon name="camera" size={32} />
+                </span>
+                <span className="qm-capture-big-label">Kamera</span>
+              </button>
+
+              <button
+                type="button"
+                className="qm-capture-big-tile tone-secondary qm-press"
+                onClick={() => galleryInputRef.current?.click()}
+                data-testid="capture-gallery-btn"
+              >
+                <span className="qm-capture-big-icon">
+                  <Icon name="image" size={32} />
+                </span>
+                <span className="qm-capture-big-label">Galeri</span>
+              </button>
+            </div>
+
+            <div className="qm-capture-alt-row">
+              <Button size="md" variant="secondary" icon="scan" onClick={() => navigate('#/scan')}>
+                Belge Tara
+              </Button>
+              <Button
+                size="md"
+                variant="secondary"
+                icon="file-text"
+                onClick={() => navigate('#/scan?mode=pdf')}
+              >
+                PDF
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: KIRP */}
+        {step === 'crop' && activeImage && (
+          <div key={`step-crop-${activeImage.id}`} className="qm-capture-step qm-step-enter" data-testid="capture-step-2">
+            <div className="qm-capture-step-head">
+              <h1 className="qm-capture-step-title">Kırp</h1>
+              <div className="qm-capture-step-actions">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => galleryInputRef.current?.click()}
+                >
+                  Parça
+                </Button>
                 <IconButton
-                  icon="camera"
-                  label="Çözüm fotoğrafı çek"
-                  surface
-                  onClick={() => solCameraInputRef.current?.click()}
-                />
-                <IconButton
-                  icon="image"
-                  label="Galeriden çözüm fotoğrafı ekle"
-                  surface
-                  onClick={() => solGalleryInputRef.current?.click()}
+                  icon="trash"
+                  label="Görseli kaldır"
+                  onClick={() => removeQuestionImage(activeIdx)}
                 />
               </div>
             </div>
 
-            {solutionImages.length > 0 && (
-              <div className="qm-solution-thumbs">
-                {solutionImages.map((img, i) => (
-                  <div key={img.id} className="qm-solution-thumb">
-                    <DraftBlobImg
-                      blob={img.blob}
-                      alt={`Çözüm görseli ${i + 1}`}
-                      onClick={() => setCropTarget({ kind: 'solution', index: i })}
-                    />
-                    <div className="qm-solution-thumb-actions">
-                      <button
-                        type="button"
-                        aria-label="Çözümü kırp"
-                        onClick={() => setCropTarget({ kind: 'solution', index: i })}
-                      >
-                        <Icon name="crop" size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Çözümü sil"
-                        onClick={() => removeSolutionImage(i)}
-                      >
-                        <Icon name="x" size={13} />
-                      </button>
-                    </div>
+            {questionImages.length > 1 && (
+              <div className="qm-multipart-strip" aria-label="Parçalar">
+                {questionImages.map((img, i) => (
+                  <div
+                    key={img.id}
+                    className={`qm-multipart-thumb ${i === activeIdx ? 'active' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="qm-multipart-thumb-btn"
+                      onClick={() => setActiveIdx(i)}
+                    >
+                      <DraftBlobImg blob={img.blob} alt={`Parça ${i + 1}`} />
+                      <span className="qm-multipart-idx">{i + 1}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="qm-multipart-del"
+                      aria-label={`Parça ${i + 1} sil`}
+                      onClick={() => removeQuestionImage(i)}
+                    >
+                      <Icon name="x" size={12} />
+                    </button>
                   </div>
                 ))}
               </div>
             )}
-          </Card>
 
-          {/* Optional Feynman Voice Solution Note draft recorder (v2.0) */}
-          <Card className="qm-capture-voice-card">
-            <VoiceNoteControl
-              blobId={draftAudioBlobId}
-              onSaveAudio={handleSaveDraftAudio}
-              onDeleteAudio={handleDeleteDraftAudio}
-              title="Sesli Çözüm Notu (İsteğe Bağlı)"
-              compact
-            />
-          </Card>
-        </div>
-
-        {/* RIGHT COLUMN: Metadata Form + Save Actions */}
-        <div className="qm-capture-form-col">
-          <Card>
-            <MetaForm
-              value={meta}
-              onChange={setMeta}
-              errorTypes={errorTypes}
-              onErrorTypesChange={setErrorTypes}
-              bookmarked={bookmarked}
-              onBookmarkedChange={setBookmarked}
-            />
-          </Card>
-
-          <div className="qm-capture-save-bar">
-            <Button
-              variant="secondary"
-              size="lg"
-              icon="check"
-              loading={savingMode === 'save'}
-              disabled={savingMode !== null || questionImages.length === 0}
-              onClick={() => void handleSave(false)}
-            >
-              Kaydet
-            </Button>
-            <Button
-              variant="primary"
-              size="lg"
-              icon="plus"
-              loading={savingMode === 'next'}
-              disabled={savingMode !== null || questionImages.length === 0}
-              onClick={() => void handleSave(true)}
-            >
-              Kaydet &amp; Yeni Soru
-            </Button>
+            <Card className="qm-capture-card">
+              <CropEditor
+                src={activeImage.blob}
+                confirmLabel="Devam"
+                cancelLabel="Atla"
+                onCancel={() => setStep('meta')}
+                onDone={({ blob }) => {
+                  const updated = makeDraftImage(blob, activeImage.name);
+                  setQuestionImages((prev) =>
+                    prev.map((it, idx) => (idx === activeIdx ? updated : it)),
+                  );
+                  toast('Görsel kırpıldı', 'success');
+                  setStep('meta');
+                }}
+              />
+            </Card>
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* Crop Editor Modal */}
+        {/* STEP 3: BİLGİ */}
+        {step === 'meta' && (
+          <div key="step-meta" className="qm-capture-step qm-step-enter" data-testid="capture-step-3">
+            <div className="qm-capture-step-head">
+              <h1 className="qm-capture-step-title">Bilgi</h1>
+              {activeImage && (
+                <button
+                  type="button"
+                  className="qm-capture-mini-preview qm-press"
+                  onClick={() => setStep('crop')}
+                  aria-label="Kırpmaya dön"
+                >
+                  <DraftBlobImg blob={activeImage.blob} alt="Soru görseli önizlemesi" />
+                  <span>
+                    <Icon name="crop" size={13} />
+                    Kırp
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <Card className="qm-capture-card">
+              <MetaForm
+                value={meta}
+                onChange={setMeta}
+                errorTypes={errorTypes}
+                onErrorTypesChange={setErrorTypes}
+                bookmarked={bookmarked}
+                onBookmarkedChange={setBookmarked}
+                extraDetails={extraMediaDetails}
+                extraDetailsCount={solutionImages.length + (draftAudioBlobId ? 1 : 0)}
+              />
+            </Card>
+
+            <div className="qm-capture-save-bar">
+              <Button
+                variant="secondary"
+                size="lg"
+                icon="plus"
+                loading={savingMode === 'next'}
+                disabled={savingMode !== null || questionImages.length === 0}
+                onClick={() => void handleSave(true)}
+                data-testid="capture-save-next-btn"
+              >
+                Kaydet &amp; Yeni
+              </Button>
+              <Button
+                variant="primary"
+                size="lg"
+                icon="check"
+                loading={savingMode === 'save'}
+                disabled={savingMode !== null || questionImages.length === 0}
+                onClick={() => void handleSave(false)}
+                data-testid="capture-save-btn"
+              >
+                Kaydet
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4: KAYDEDİLDİ (CELEBRATION) */}
+        {step === 'saved' && (
+          <div key="step-saved" className="qm-capture-step qm-capture-saved qm-step-enter" data-testid="capture-step-4">
+            <div className="qm-save-celebrate" aria-hidden="true">
+              <span className="qm-spark s1" />
+              <span className="qm-spark s2" />
+              <span className="qm-spark s3" />
+              <span className="qm-spark s4" />
+              <span className="qm-spark s5" />
+              <span className="qm-spark s6" />
+              <div className="qm-save-check-ring">
+                <Icon name="check" size={38} />
+              </div>
+            </div>
+
+            <h1 className="qm-capture-saved-title">Kaydedildi!</h1>
+            {batchCount > 1 && (
+              <Badge tone="success" className="tabular">
+                {batchCount} soru eklendi
+              </Badge>
+            )}
+
+            <div className="qm-capture-saved-actions">
+              <Button
+                variant="primary"
+                size="lg"
+                icon="plus"
+                fullWidth
+                onClick={() => {
+                  setMeta(advanceStickyMeta(meta, 1));
+                  setStep('capture');
+                }}
+                data-testid="capture-another-btn"
+              >
+                Yeni Soru
+              </Button>
+              <div className="qm-capture-saved-row">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  icon="repeat"
+                  fullWidth
+                  onClick={() => navigate('#/review')}
+                >
+                  Tekrar
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  icon="vault"
+                  fullWidth
+                  onClick={() => navigate('#/vault')}
+                >
+                  Kasa
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Solution Image Crop Modal (only when editing optional solution photo) */}
       <Modal
-        open={cropTarget !== null && activeCropBlob !== null}
-        onClose={() => setCropTarget(null)}
-        title={cropTarget?.kind === 'solution' ? 'Çözüm Görselini Kırp' : 'Soruyu Kırp ve Döndür'}
+        open={solCropIndex !== null && solCropBlob !== null}
+        onClose={() => setSolCropIndex(null)}
+        title="Çözümü Kırp"
       >
-        {activeCropBlob && cropTarget && (
+        {solCropBlob && solCropIndex !== null && (
           <CropEditor
-            src={activeCropBlob}
-            onCancel={() => setCropTarget(null)}
+            src={solCropBlob}
+            onCancel={() => setSolCropIndex(null)}
             onDone={({ blob }) => {
-              const updated = trackAndMake(blob);
-              if (cropTarget.kind === 'question') {
-                setQuestionImages((prev) =>
-                  prev.map((it, idx) => (idx === cropTarget.index ? updated : it)),
-                );
-              } else {
-                setSolutionImages((prev) =>
-                  prev.map((it, idx) => (idx === cropTarget.index ? updated : it)),
-                );
-              }
-              setCropTarget(null);
-              toast('Görsel kırpıldı', 'success');
+              const updated = makeDraftImage(blob);
+              setSolutionImages((prev) =>
+                prev.map((it, idx) => (idx === solCropIndex ? updated : it)),
+              );
+              setSolCropIndex(null);
+              toast('Çözüm kırpıldı', 'success');
             }}
           />
         )}

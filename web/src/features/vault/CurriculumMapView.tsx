@@ -8,7 +8,19 @@ import { useSettings } from '../../core/settings';
 import { EXAM_LIST } from '../../core/taxonomy/labels';
 import { formatTrDate } from '../../core/time';
 import type { DeckOptions, Exam } from '../../core/types';
-import { Badge, Button, Card, Chip, Icon, ProgressBar, type IconName } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  Icon,
+  InfoTip,
+  NavTile,
+  PageHeader,
+  ProgressBar,
+  TileGrid,
+  type IconName,
+} from '../../ui';
 import {
   computeCurriculumMastery,
   computeTargetGap,
@@ -23,8 +35,10 @@ export interface CurriculumMapViewProps {
   embedded?: boolean;
 }
 
+type MapSubView = 'menu' | 'heatmap' | 'plan' | 'targets';
+
 const STATUS_LABELS: Record<TopicMasteryStatus, string> = {
-  untouched: 'Başlanmadı',
+  untouched: 'Yeni',
   weak: 'Zayıf',
   learning: 'Gelişiyor',
   mastered: 'Hakim',
@@ -44,6 +58,7 @@ export function CurriculumMapView({ embedded = false }: CurriculumMapViewProps):
   const reviewLogs = useLiveQuery(() => db.reviewLogs.toArray(), [], []) ?? [];
   const denemeler = useLiveQuery(() => Denemeler.list(), [], []) ?? [];
 
+  const [subView, setSubView] = useState<MapSubView>('menu');
   const [examFilter, setExamFilter] = useState<Exam | 'ALL'>('ALL');
   const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
   const [selectedTopic, setSelectedTopic] = useState<TopicMasteryEntry | null>(null);
@@ -117,362 +132,417 @@ export function CurriculumMapView({ embedded = false }: CurriculumMapViewProps):
     navigate(`#/vault?f=${encoded}`);
   };
 
+  const subTitle =
+    subView === 'heatmap'
+      ? 'Hakimiyet Haritası'
+      : subView === 'plan'
+        ? 'Haftalık Plan'
+        : subView === 'targets'
+          ? 'Net Hedefleri'
+          : 'Müfredat Haritası';
+
+  const subInfo =
+    subView === 'heatmap'
+      ? `${mastery.totals.touchedTopics}/${mastery.totals.totalTopics} konuda soru var. Genel hakimiyet %${mastery.totals.masteryPct}.`
+      : subView === 'plan'
+        ? `Günlük ${targetGap.dailyStudyMinutes} dk bütçene göre 7 günlük otomatik çalışma dağılımı.`
+        : subView === 'targets'
+          ? `Sınav tarihi: ${formatTrDate(targetGap.examDate, 'long')} (${targetGap.daysRemaining} gün kaldı).`
+          : '23 ÖSYM dersi, haftalık çalışma planı ve net hedeflerin tek yerde.';
+
   const inner = (
     <div className="qm-cmap-root" data-testid="curriculum-map-view">
-      {/* 1. Net Hedefi & Geri Sayım Progress Card */}
-      <Card className="qm-target-card" data-testid="target-gap-card">
-        <div className="qm-target-head">
-          <div>
-            <div className="qm-target-eyebrow">
-              <Icon name="target" size={16} />
-              <span>YKS Net Hedefi & Geri Sayım</span>
-            </div>
-            <p className="qm-section-sub">
-              Sınav: {formatTrDate(targetGap.examDate, 'long')} · Günlük{' '}
-              <strong className="tabular">{targetGap.dailyStudyMinutes} dk</strong>
-            </p>
-          </div>
-          <div className="qm-target-head-right">
+      {/* MENU VIEW: Big colorful tiles → one focus per sub-view */}
+      {subView === 'menu' && (
+        <div className="qm-cmap-menu qm-fade-in">
+          <div className="qm-cmap-menu-chips qm-stagger">
             <Badge tone="primary" className="tabular">
-              <Icon name="calendar" size={13} />
-              {targetGap.daysRemaining} gün kaldı
+              %{mastery.totals.masteryPct} hakimiyet
             </Badge>
-            <Button variant="secondary" size="sm" icon="settings" onClick={() => navigate('#/settings')}>
-              Hedefleri Düzenle
+            <Badge tone="neutral" className="tabular">
+              {targetGap.daysRemaining} gün
+            </Badge>
+            <Badge tone="neutral" className="tabular">
+              {targetGap.dailyStudyMinutes} dk/gün
+            </Badge>
+          </div>
+
+          <TileGrid columns={2}>
+            <NavTile
+              icon="map"
+              label="Ders Haritası"
+              tone="indigo"
+              badge={`${mastery.totals.subjectCount}`}
+              onClick={() => setSubView('heatmap')}
+              info="23 ÖSYM dersindeki konu hakimiyet ısı haritası."
+              data-testid="cmap-tile-heatmap"
+            />
+            <NavTile
+              icon="calendar"
+              label="7 Gün Plan"
+              tone="teal"
+              badge="7 gün"
+              onClick={() => setSubView('plan')}
+              info="Günlük çalışma sürene göre otomatik oluşturulan haftalık plan."
+              data-testid="cmap-tile-plan"
+            />
+            <NavTile
+              icon="target"
+              label="Net Hedefi"
+              tone="amber"
+              badge={`${targetGap.daysRemaining}g`}
+              onClick={() => setSubView('targets')}
+              info="TYT ve AYT net hedeflerin ile son deneme ilerlemen."
+              data-testid="cmap-tile-targets"
+            />
+            <NavTile
+              icon="award"
+              label="Altın Kurallar"
+              tone="violet"
+              href="#/vault/rules"
+              info="Sorulardan çıkardığın kritik kurallar ve cep özet PDF."
+            />
+          </TileGrid>
+        </div>
+      )}
+
+      {/* SUB-VIEW 1: Net Hedefleri */}
+      {subView === 'targets' && (
+        <Card className="qm-target-card qm-section-card qm-slide-up" data-testid="target-gap-card">
+          <div className="qm-target-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Badge tone="primary" className="tabular">
+                <Icon name="calendar" size={13} />
+                {targetGap.daysRemaining} gün
+              </Badge>
+              <Badge tone="neutral" className="tabular">
+                {targetGap.dailyStudyMinutes} dk/gün
+              </Badge>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="settings"
+              onClick={() => navigate('#/account/settings/study')}
+            >
+              Düzenle
             </Button>
           </div>
-        </div>
 
-        <div className="qm-target-grid">
-          {([targetGap.tyt, targetGap.ayt] as const).map((g) => {
-            const reached = g.gap !== null && g.gap <= 0;
-            return (
-              <div key={g.exam} className="qm-target-box" data-testid={`target-box-${g.exam.toLowerCase()}`}>
-                <div className="qm-target-box-top">
-                  <div>
-                    <strong className="qm-target-exam-name">{g.exam} Net Hedefi</strong>
-                    <div className="qm-target-deneme-sub">
-                      {g.latestDenemeName
-                        ? `Son: ${g.latestDenemeName} (${formatTrDate(g.latestDenemeDate ?? '', 'short')})`
-                        : 'Henüz net girilmiş deneme yok'}
-                    </div>
-                  </div>
-                  <div className="qm-target-numbers tabular">
-                    <span className="qm-target-current">
-                      {g.currentNet !== null ? g.currentNet.toFixed(2).replace(/\.00$/, '') : '—'}
-                    </span>
-                    <span className="qm-target-slash">/</span>
-                    <span className="qm-target-goal">{g.targetNet} net</span>
-                  </div>
-                </div>
-
-                <ProgressBar
-                  value={g.progressPct}
-                  ariaLabel={`${g.exam} net hedefi ilerlemesi`}
-                />
-
-                <div className="qm-target-box-foot">
-                  <span className="tabular">
-                    {g.gap === null
-                      ? `Hedef: ${g.targetNet} / ${g.maxNet} net`
-                      : reached
-                        ? `Hedefin ${Math.abs(g.gap).toFixed(2).replace(/\.00$/, '')} net üzerindesin!`
-                        : `Hedefe ${g.gap.toFixed(2).replace(/\.00$/, '')} net kaldı (%${g.progressPct})`}
-                  </span>
-                  {g.trendDelta !== null && (
-                    <Badge tone={g.trendDelta >= 0 ? 'success' : 'danger'} className="tabular">
-                      {g.trendDelta >= 0 ? `+${g.trendDelta}` : g.trendDelta} net
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* 2. 7 Günlük Akıllı Çalışma Planı */}
-      <section className="qm-cmap-section" data-testid="weekly-study-plan">
-        <div className="qm-section-head" style={{ flexWrap: 'wrap', marginBottom: 'var(--space-3)' }}>
-          <div>
-            <h2 className="qm-section-title">7 Günlük Çalışma Planı</h2>
-            <p className="qm-section-sub">
-              Günlük <strong className="tabular">{targetGap.dailyStudyMinutes} dk</strong> bütçene göre otomatik dağılım.
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" icon="clipboard" onClick={() => navigate('#/review/exam')}>
-            Mini Deneme Başlat
-          </Button>
-        </div>
-
-        <div className="qm-plan-grid">
-          {weeklyPlan.map((day) => (
-            <Card
-              key={day.dateIso}
-              className={`qm-plan-day-card ${day.dayIndex === 0 ? 'is-today' : ''}`}
-              data-testid="study-plan-day"
-            >
-              <div className="qm-plan-day-head">
-                <div>
-                  <div className="qm-plan-day-title">{day.dayLabel}</div>
-                  <div className="qm-plan-day-date">{formatTrDate(day.dateIso, 'short')}</div>
-                </div>
-                <Badge tone={day.dayIndex === 0 ? 'primary' : 'neutral'} className="tabular">
-                  <Icon name="clock" size={12} />
-                  {day.totalMinutes} dk
-                </Badge>
-              </div>
-
-              <div className="qm-plan-blocks">
-                {day.blocks.map((block) => (
-                  <div key={block.id} className={`qm-plan-block is-${block.kind}`}>
-                    <div className="qm-plan-block-top">
-                      <span className="qm-plan-block-icon">
-                        <Icon name={BLOCK_ICONS[block.kind]} size={14} />
-                      </span>
-                      <div className="qm-plan-block-text">
-                        <div className="qm-plan-block-title">{block.title}</div>
-                        <div className="qm-plan-block-sub">{block.subtitle}</div>
+          <div className="qm-target-grid qm-stagger">
+            {([targetGap.tyt, targetGap.ayt] as const).map((g) => {
+              const reached = g.gap !== null && g.gap <= 0;
+              return (
+                <div key={g.exam} className="qm-target-box" data-testid={`target-box-${g.exam.toLowerCase()}`}>
+                  <div className="qm-target-box-top">
+                    <div>
+                      <strong className="qm-target-exam-name">{g.exam}</strong>
+                      <div className="qm-target-deneme-sub">
+                        {g.latestDenemeName ? g.latestDenemeName : 'Deneme yok'}
                       </div>
-                      <span className="qm-plan-block-min tabular">{block.minutes} dk</span>
                     </div>
-                    <div className="qm-plan-block-foot">
-                      <Button
-                        variant={day.dayIndex === 0 && block.kind === 'weak_topic' ? 'primary' : 'secondary'}
-                        size="sm"
-                        icon="play"
-                        onClick={() => navigate(block.href)}
-                      >
-                        {block.actionLabel}
-                      </Button>
+                    <div className="qm-target-numbers tabular">
+                      <span className="qm-target-current">
+                        {g.currentNet !== null ? g.currentNet.toFixed(2).replace(/\.00$/, '') : '—'}
+                      </span>
+                      <span className="qm-target-slash">/</span>
+                      <span className="qm-target-goal">{g.targetNet} net</span>
                     </div>
                   </div>
+
+                  <ProgressBar
+                    value={g.progressPct}
+                    ariaLabel={`${g.exam} net hedefi ilerlemesi`}
+                  />
+
+                  <div className="qm-target-box-foot">
+                    <span className="tabular">
+                      {g.gap === null
+                        ? `Hedef ${g.targetNet}`
+                        : reached
+                          ? `+${Math.abs(g.gap).toFixed(1)} net`
+                          : `${g.gap.toFixed(1)} net kaldı`}
+                    </span>
+                    {g.trendDelta !== null && (
+                      <Badge tone={g.trendDelta >= 0 ? 'success' : 'danger'} className="tabular">
+                        {g.trendDelta >= 0 ? `+${g.trendDelta}` : g.trendDelta}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {/* SUB-VIEW 2: 7 Günlük Plan */}
+      {subView === 'plan' && (
+        <section className="qm-cmap-section qm-slide-up" data-testid="weekly-study-plan">
+          <div className="qm-section-head" style={{ marginBottom: 'var(--space-3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Badge tone="primary" className="tabular">
+                {targetGap.dailyStudyMinutes} dk/gün
+              </Badge>
+              <InfoTip text="Zayıf konular, vadesi gelen sorular ve kör nokta kontrollerine göre oluşturulur." />
+            </div>
+            <Button variant="primary" size="sm" icon="clipboard" onClick={() => navigate('#/review/exam')}>
+              Mini Deneme
+            </Button>
+          </div>
+
+          <div className="qm-plan-grid qm-stagger">
+            {weeklyPlan.map((day) => (
+              <Card
+                key={day.dateIso}
+                className={`qm-plan-day-card qm-section-card ${day.dayIndex === 0 ? 'is-today' : ''}`}
+                data-testid="study-plan-day"
+              >
+                <div className="qm-plan-day-head">
+                  <div>
+                    <div className="qm-plan-day-title">{day.dayLabel}</div>
+                    <div className="qm-plan-day-date">{formatTrDate(day.dateIso, 'short')}</div>
+                  </div>
+                  <Badge tone={day.dayIndex === 0 ? 'primary' : 'neutral'} className="tabular">
+                    <Icon name="clock" size={12} />
+                    {day.totalMinutes} dk
+                  </Badge>
+                </div>
+
+                <div className="qm-plan-blocks">
+                  {day.blocks.map((block) => (
+                    <div key={block.id} className={`qm-plan-block is-${block.kind}`}>
+                      <div className="qm-plan-block-top">
+                        <span className="qm-plan-block-icon">
+                          <Icon name={BLOCK_ICONS[block.kind]} size={14} />
+                        </span>
+                        <div className="qm-plan-block-text">
+                          <div className="qm-plan-block-title">{block.title}</div>
+                        </div>
+                        <span className="qm-plan-block-min tabular">{block.minutes} dk</span>
+                      </div>
+                      <div className="qm-plan-block-foot">
+                        <Button
+                          variant={day.dayIndex === 0 && block.kind === 'weak_topic' ? 'primary' : 'secondary'}
+                          size="sm"
+                          icon="play"
+                          onClick={() => navigate(block.href)}
+                        >
+                          Başla
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* SUB-VIEW 3: 23-Ders Harita */}
+      {subView === 'heatmap' && (
+        <section className="qm-cmap-section qm-slide-up" data-testid="curriculum-heatmap">
+          <div className="qm-cmap-controls">
+            <div className="qm-chip-group" role="group" aria-label="Müfredat sınav filtresi">
+              <Chip selected={examFilter === 'ALL'} onClick={() => setExamFilter('ALL')}>
+                Tümü ({mastery.totals.subjectCount})
+              </Chip>
+              {EXAM_LIST.map((ex) => (
+                <Chip key={ex} selected={examFilter === ex} onClick={() => setExamFilter(ex)}>
+                  {ex} ({mastery.byExam[ex].subjectCount})
+                </Chip>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="qm-cmap-legend" aria-label="Hakimiyet renk göstergesi">
+                {(['mastered', 'learning', 'weak', 'untouched'] as const).map((st) => (
+                  <span key={st} className="qm-cmap-legend-item">
+                    <span className={`qm-cmap-swatch is-${st}`} />
+                    <span>{STATUS_LABELS[st]}</span>
+                  </span>
                 ))}
               </div>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. 23-Ders ÖSYM Müfredat Hakimiyet Isı Haritası */}
-      <section className="qm-cmap-section" data-testid="curriculum-heatmap">
-        <div className="qm-section-head" style={{ flexWrap: 'wrap', marginBottom: 'var(--space-3)' }}>
-          <div>
-            <h2 className="qm-section-title">
-              23-Ders Müfredat Hakimiyet Haritası
-            </h2>
-            <p className="qm-section-sub tabular">
-              {mastery.totals.touchedTopics}/{mastery.totals.totalTopics} konuda soru var ·{' '}
-              {mastery.totals.masteredTopics} hakim · {mastery.totals.learningTopics} gelişiyor ·{' '}
-              {mastery.totals.weakTopics} zayıf · Genel hakimiyet %{mastery.totals.masteryPct}
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Button variant="ghost" size="sm" onClick={() => setAllExpanded(true)}>
-              Tümünü Aç
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setAllExpanded(false)}>
-              Tümünü Kapat
-            </Button>
-          </div>
-        </div>
-
-        {/* Filter & Legend Row */}
-        <div className="qm-cmap-controls">
-          <div className="qm-chip-group" role="group" aria-label="Müfredat sınav filtresi">
-            <Chip selected={examFilter === 'ALL'} onClick={() => setExamFilter('ALL')}>
-              Tümü ({mastery.totals.subjectCount})
-            </Chip>
-            {EXAM_LIST.map((ex) => (
-              <Chip key={ex} selected={examFilter === ex} onClick={() => setExamFilter(ex)}>
-                {ex} ({mastery.byExam[ex].subjectCount})
-              </Chip>
-            ))}
-          </div>
-
-          <div className="qm-cmap-legend" aria-label="Hakimiyet renk göstergesi">
-            {(['mastered', 'learning', 'weak', 'untouched'] as const).map((st) => (
-              <span key={st} className="qm-cmap-legend-item">
-                <span className={`qm-cmap-swatch is-${st}`} />
-                <span>{STATUS_LABELS[st]}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Selected Topic Drill-Down Banner */}
-        {selectedTopic && (
-          <Card className="qm-topic-drill-card" data-testid="selected-topic-drill">
-            <div className="qm-topic-drill-top">
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Badge tone="primary">{selectedTopic.exam}</Badge>
-                  <Badge
-                    tone={
-                      selectedTopic.status === 'mastered'
-                        ? 'success'
-                        : selectedTopic.status === 'weak'
-                          ? 'danger'
-                          : selectedTopic.status === 'learning'
-                            ? 'warning'
-                            : 'neutral'
-                    }
-                  >
-                    {STATUS_LABELS[selectedTopic.status]}
-                  </Badge>
-                  <span className="tabular" style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
-                    {selectedTopic.totalQuestions} soru · Hakimiyet %{selectedTopic.masteryPct}
-                    {selectedTopic.dueCount > 0 ? ` · ${selectedTopic.dueCount} vadesi gelen` : ''}
-                  </span>
-                </div>
-                <h3 style={{ margin: '6px 0 0', fontSize: 'var(--fs-m)' }}>{selectedTopic.name}</h3>
-              </div>
-
-              <div className="qm-topic-drill-actions">
-                {selectedTopic.totalQuestions > 0 ? (
-                  <>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      icon="play"
-                      onClick={() => startTopicReview(selectedTopic)}
-                    >
-                      Konuyu Çalış
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      icon="vault"
-                      onClick={() => openTopicInVault(selectedTopic)}
-                    >
-                      Kasada Gör
-                    </Button>
-                  </>
-                ) : (
-                  <Button variant="primary" size="sm" icon="plus" onClick={() => navigate('#/capture')}>
-                    Bu Konudan Soru Ekle
-                  </Button>
-                )}
-                <Button variant="ghost" size="sm" icon="x" onClick={() => setSelectedTopic(null)}>
-                  Kapat
-                </Button>
-              </div>
+              <Button variant="ghost" size="sm" onClick={() => setAllExpanded(true)}>
+                Aç
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setAllExpanded(false)}>
+                Kapat
+              </Button>
             </div>
-          </Card>
-        )}
+          </div>
 
-        {/* 23 Subject Accordion Cards */}
-        <div className="qm-cmap-subjects">
-          {visibleSubjects.map((entry) => {
-            const expanded = isSubjectExpanded(entry.subject.id, entry.totalQuestions);
-            return (
-              <Card
-                key={entry.subject.id}
-                padded={false}
-                className="qm-cmap-subject-card"
-                data-testid="curriculum-subject-card"
-                data-subject-id={entry.subject.id}
-              >
-                <button
-                  type="button"
-                  className="qm-cmap-subject-head"
-                  aria-expanded={expanded}
-                  onClick={() => toggleSubject(entry.subject.id, expanded)}
+          {selectedTopic && (
+            <Card className="qm-topic-drill-card qm-fade-in" data-testid="selected-topic-drill">
+              <div className="qm-topic-drill-top">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Badge tone="primary">{selectedTopic.exam}</Badge>
+                    <Badge
+                      tone={
+                        selectedTopic.status === 'mastered'
+                          ? 'success'
+                          : selectedTopic.status === 'weak'
+                            ? 'danger'
+                            : selectedTopic.status === 'learning'
+                              ? 'warning'
+                              : 'neutral'
+                      }
+                    >
+                      {STATUS_LABELS[selectedTopic.status]}
+                    </Badge>
+                    <Badge tone="neutral" className="tabular">
+                      {selectedTopic.totalQuestions} soru · %{selectedTopic.masteryPct}
+                    </Badge>
+                  </div>
+                  <h3 style={{ margin: '6px 0 0', fontSize: 'var(--fs-m)' }}>{selectedTopic.name}</h3>
+                </div>
+
+                <div className="qm-topic-drill-actions">
+                  {selectedTopic.totalQuestions > 0 ? (
+                    <>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon="play"
+                        onClick={() => startTopicReview(selectedTopic)}
+                      >
+                        Çalış
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon="vault"
+                        onClick={() => openTopicInVault(selectedTopic)}
+                      >
+                        Kasa
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="primary" size="sm" icon="plus" onClick={() => navigate('#/capture')}>
+                      Soru Ekle
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" icon="x" onClick={() => setSelectedTopic(null)}>
+                    Kapat
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          <div className="qm-cmap-subjects qm-stagger">
+            {visibleSubjects.map((entry) => {
+              const expanded = isSubjectExpanded(entry.subject.id, entry.totalQuestions);
+              return (
+                <Card
+                  key={entry.subject.id}
+                  padded={false}
+                  className="qm-cmap-subject-card qm-section-card"
+                  data-testid="curriculum-subject-card"
+                  data-subject-id={entry.subject.id}
                 >
-                  <div className="qm-cmap-subject-left">
-                    <span
-                      className="qm-subj-dot"
-                      style={{ backgroundColor: entry.subject.color, width: 11, height: 11 }}
-                    />
-                    <div className="qm-cmap-subject-titles">
-                      <div className="qm-cmap-subject-name">
-                        <span className="qm-cmap-exam-tag">{entry.subject.exam}</span>
-                        <span>{entry.subject.name}</span>
-                      </div>
-                      <div className="qm-cmap-subject-meta tabular">
-                        {entry.totalQuestions > 0
-                          ? `${entry.totalQuestions} soru · ${entry.touchedTopics}/${entry.totalTopics} konu`
-                          : `${entry.totalTopics} müfredat konusu · Henüz soru yok`}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="qm-cmap-subject-right">
-                    <div className="qm-cmap-subject-bar-wrap">
-                      <span className="qm-cmap-pct tabular">%{entry.masteryPct}</span>
-                      <div className="qm-cmap-mini-bar" aria-hidden="true">
-                        <span
-                          className="qm-cmap-mini-bar-fill"
-                          style={{
-                            width: `${entry.masteryPct}%`,
-                            backgroundColor: entry.subject.color,
-                          }}
-                        />
+                  <button
+                    type="button"
+                    className="qm-cmap-subject-head"
+                    aria-expanded={expanded}
+                    onClick={() => toggleSubject(entry.subject.id, expanded)}
+                  >
+                    <div className="qm-cmap-subject-left">
+                      <span
+                        className="qm-subj-dot"
+                        style={{ backgroundColor: entry.subject.color, width: 11, height: 11 }}
+                      />
+                      <div className="qm-cmap-subject-titles">
+                        <div className="qm-cmap-subject-name">
+                          <span className="qm-cmap-exam-tag">{entry.subject.exam}</span>
+                          <span>{entry.subject.name}</span>
+                        </div>
+                        <div className="qm-cmap-subject-meta tabular">
+                          {entry.touchedTopics}/{entry.totalTopics} konu
+                        </div>
                       </div>
                     </div>
-                    <span className={`qm-cmap-chevron ${expanded ? 'is-open' : ''}`}>
-                      <Icon name="chevron-down" size={16} />
-                    </span>
-                  </div>
-                </button>
 
-                {expanded && (
-                  <div className="qm-cmap-topic-grid">
-                    {entry.topics.map((topic) => {
-                      const isSelected = selectedTopic?.topicId === topic.topicId;
-                      return (
-                        <button
-                          key={topic.topicId}
-                          type="button"
-                          className={`qm-topic-cell is-${topic.status} ${isSelected ? 'is-selected' : ''}`}
-                          onClick={() =>
-                            setSelectedTopic((prev) =>
-                              prev?.topicId === topic.topicId ? null : topic,
-                            )
-                          }
-                          title={`${topic.name} — ${STATUS_LABELS[topic.status]} (${topic.totalQuestions} soru)`}
-                          data-testid="curriculum-topic-cell"
-                          data-status={topic.status}
-                        >
-                          <span className="qm-topic-cell-name">{topic.name}</span>
-                          <span className="qm-topic-cell-meta tabular">
-                            {topic.totalQuestions > 0
-                              ? `${topic.totalQuestions} soru · %${topic.masteryPct}`
-                              : '—'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      </section>
+                    <div className="qm-cmap-subject-right">
+                      <div className="qm-cmap-subject-bar-wrap">
+                        <span className="qm-cmap-pct tabular">%{entry.masteryPct}</span>
+                        <div className="qm-cmap-mini-bar" aria-hidden="true">
+                          <span
+                            className="qm-cmap-mini-bar-fill"
+                            style={{
+                              width: `${entry.masteryPct}%`,
+                              backgroundColor: entry.subject.color,
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <span className={`qm-cmap-chevron ${expanded ? 'is-open' : ''}`}>
+                        <Icon name="chevron-down" size={16} />
+                      </span>
+                    </div>
+                  </button>
+
+                  {expanded && (
+                    <div className="qm-cmap-topic-grid qm-fade-in">
+                      {entry.topics.map((topic) => {
+                        const isSelected = selectedTopic?.topicId === topic.topicId;
+                        return (
+                          <button
+                            key={topic.topicId}
+                            type="button"
+                            className={`qm-topic-cell qm-press is-${topic.status} ${isSelected ? 'is-selected' : ''}`}
+                            onClick={() =>
+                              setSelectedTopic((prev) =>
+                                prev?.topicId === topic.topicId ? null : topic,
+                              )
+                            }
+                            title={`${topic.name} — ${STATUS_LABELS[topic.status]}`}
+                            data-testid="curriculum-topic-cell"
+                            data-status={topic.status}
+                          >
+                            <span className="qm-topic-cell-name">{topic.name}</span>
+                            <span className="qm-topic-cell-meta tabular">
+                              {topic.totalQuestions > 0
+                                ? `${topic.totalQuestions} · %${topic.masteryPct}`
+                                : '—'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 
   if (embedded) return inner;
 
   return (
-    <div className="qm-page">
-      <header className="qm-page-header" style={{ flexWrap: 'wrap' }}>
-        <div>
-          <h1 className="qm-page-title">Müfredat Hakimiyet Haritası</h1>
-          <p className="qm-page-subtitle">
-            23 ÖSYM dersi · net hedefleri · haftalık plan
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="secondary" size="sm" icon="award" onClick={() => navigate('#/vault/rules')}>
-            Altın Kurallar
-          </Button>
-          <Button variant="secondary" size="sm" icon="arrow-left" onClick={() => navigate('#/vault')}>
-            Kasaya Dön
-          </Button>
-        </div>
-      </header>
+    <div className="qm-page qm-vault-page">
+      <PageHeader
+        title={subTitle}
+        info={subInfo}
+        back={subView === 'menu' ? '#/hub' : undefined}
+        actions={
+          subView !== 'menu' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="arrow-left"
+              onClick={() => setSubView('menu')}
+            >
+              Menü
+            </Button>
+          ) : undefined
+        }
+      />
       {inner}
     </div>
   );

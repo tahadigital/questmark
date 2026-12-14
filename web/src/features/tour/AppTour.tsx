@@ -16,86 +16,48 @@ export interface TourStep {
 
 export const TOUR_STEPS: readonly TourStep[] = [
   {
-    id: 'streak',
-    icon: 'flame',
-    badgeLabel: 'Günlük Seri',
-    title: 'Tekrar & Günlük Seri',
-    description:
-      'Her gün en az bir aktivite yaparak serini büyüt; 10, 30, 50, 100, 150 ve 200. günlerde özel rozet animasyonları aç.',
+    id: 'review',
+    icon: 'repeat',
+    badgeLabel: 'Tekrar',
+    title: 'Tekrar',
+    description: 'Sorularını akıllı sırayla tekrar et ve günlük serini büyüt.',
     selectors: [
+      '[data-tour="review"]',
       '[data-testid="home-streak-pill"]',
       '[data-tour="streak"]',
-      '.qm-home-header',
-      '[data-tour="review"]',
     ],
   },
   {
-    id: 'curriculum',
-    icon: 'book-open',
-    badgeLabel: 'Maarif & Klasik',
-    title: 'Konular & Testler',
-    description:
-      'YKS yılına göre Maarif Modeli veya Klasik müfredatından eksik konularını işaretle, her konuda Basit Tekrar ve Zor Sorular çöz.',
-    selectors: [
-      '[data-tour="curriculum"]',
-      '[data-testid="rail-tool-curriculum"]',
-      '[data-testid="mobile-pill-curriculum"]',
-      '[data-testid="home-quick-curriculum"]',
-    ],
-  },
-  {
-    id: 'planner',
-    icon: 'calendar',
-    badgeLabel: 'Plan & Sayaç',
-    title: 'Program & Kronometre',
-    description:
-      'Kendi haftalık çalışma programını kur, günlük uyumunu takip et ve ders kronometresiyle hangi derse kaç saat çalıştığını gör.',
-    selectors: [
-      '[data-tour="planner"]',
-      '[data-testid="rail-tool-planner"]',
-      '[data-testid="mobile-pill-planner"]',
-      '[data-testid="home-quick-planner"]',
-    ],
+    id: 'vault',
+    icon: 'vault',
+    badgeLabel: 'Kasa',
+    title: 'Soru Kasası',
+    description: 'Tüm sorularını, analizlerini ve denemelerini burada yönet.',
+    selectors: ['[data-tour="vault"]'],
   },
   {
     id: 'capture',
-    icon: 'camera',
-    badgeLabel: 'FSRS Kasa',
-    title: 'Soru Kasası & Hızlı Ekle',
-    description:
-      "Yapamadığın soruları fotoğrafla veya PDF'ten kırp, FSRS akıllı tekrarla unutmadan önce önüne gelsin.",
-    selectors: [
-      '[data-tour="capture"]',
-      '.qm-nav-fab',
-      '[data-tour="vault"]',
-    ],
+    icon: 'plus',
+    badgeLabel: 'Ekle',
+    title: 'Hızlı Ekle',
+    description: 'Fotoğraf çek, tara veya PDF ile anında soru ekle.',
+    selectors: ['[data-tour="capture"]', '.qm-nav-fab'],
   },
   {
-    id: 'play',
-    icon: 'gamepad',
-    badgeLabel: 'Hızlı Mini Oyunlar',
-    title: 'Instants & Mini Oyunlar',
-    description:
-      'Boş 2 dakikanda hızlı doğru-yanlış, tuzak avı ve eşleştirme oyunlarıyla bilgini tazele.',
-    selectors: [
-      '[data-tour="play"]',
-      '[data-testid="rail-tool-play-arcade"]',
-      '[data-testid="mobile-pill-play"]',
-    ],
+    id: 'hub',
+    icon: 'compass',
+    badgeLabel: 'Araçlar',
+    title: 'Araçlar',
+    description: 'Program, kronometre, oyunlar, YKS araçları ve topluluk burada.',
+    selectors: ['[data-tour="hub"]'],
   },
   {
-    id: 'community',
-    icon: 'users',
-    badgeLabel: 'Topluluk & Blog',
-    title: 'Topluluk & Blog',
-    description:
-      'Diğer YKS adaylarının strateji yazılarını, notlarını ve ücretsiz PDF paylaşımlarını keşfet.',
-    selectors: [
-      '[data-tour="community"]',
-      '[data-testid="community-banner"]',
-      '[data-testid="rail-tool-community-beta"]',
-      '[data-testid="mobile-pill-community"]',
-    ],
+    id: 'account',
+    icon: 'award',
+    badgeLabel: 'Hesap',
+    title: 'Hesap',
+    description: 'Aktiviteni, rozetlerini, kişiselleştirmeyi ve ayarları aç.',
+    selectors: ['[data-tour="account"]'],
   },
 ] as const;
 
@@ -380,11 +342,11 @@ export function AppTour({ open: controlledOpen, onClose }: AppTourProps) {
           </span>
           <button
             type="button"
-            className="qm-tour-skip-btn"
+            className="qm-tour-skip-btn qm-press"
             data-testid="tour-skip-btn"
             onClick={closeTour}
           >
-            Turu Atla
+            Atla
           </button>
         </div>
 
@@ -426,7 +388,7 @@ export function AppTour({ open: controlledOpen, onClose }: AppTourProps) {
               data-testid="tour-next-btn"
               onClick={handleNext}
             >
-              {isLast ? 'Turu Bitir' : 'İleri'}
+              {isLast ? 'Bitir' : 'İleri'}
             </Button>
           </div>
         </div>

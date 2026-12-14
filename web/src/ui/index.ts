@@ -16,9 +16,19 @@ export { ChipGroup, type ChipGroupProps, type ChipOption } from './ChipGroup';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FilterSheet, type FilterSection, type FilterSheetProps } from './FilterSheet';
+export { FocusExit, type FocusExitProps } from './FocusExit';
 export { Icon, type IconName, type IconProps } from './Icon';
 export { IconButton, type IconButtonProps } from './IconButton';
+export { InfoTip, type InfoTipProps } from './InfoTip';
 export { Modal, type ModalProps } from './Modal';
+export {
+  NavTile,
+  TileGrid,
+  type NavTileProps,
+  type NavTileTone,
+  type TileGridProps,
+} from './NavTile';
+export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { QuestionThumb, type QuestionThumbProps } from './QuestionThumb';
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './SegmentedControl';

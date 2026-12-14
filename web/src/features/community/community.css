@@ -7,6 +7,12 @@
   gap: var(--space-4);
 }
 
+.qm-comm-title-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Liquid Glass Hero Header */
 .qm-comm-hero {
   position: relative;
@@ -313,7 +319,7 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-l);
-  background: var(--surface);
+  background: var(--section-surface, var(--surface));
   border: 1px solid var(--border);
   box-shadow: var(--shadow-1);
 }
@@ -987,6 +993,10 @@
     width: 100%;
     justify-content: space-between;
   }
+}
+
+[data-motion="off"] .qm-comm-skel-line {
+  animation: none !important;
 }
 
 @media (prefers-reduced-transparency: reduce) {

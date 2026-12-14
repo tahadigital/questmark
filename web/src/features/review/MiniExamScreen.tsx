@@ -26,10 +26,13 @@ import {
   Chip,
   ConfirmDialog,
   EmptyState,
+  FocusExit,
   Icon,
   IconButton,
+  InfoTip,
   QuestionThumb,
   SegmentedControl,
+  Sheet,
   Switch,
 } from '../../ui';
 import {
@@ -108,7 +111,7 @@ function ActiveQuestionImage({
       ) : (
         <div className="qm-card-img-placeholder">
           <Icon name="image" size={32} />
-          <span>Soru görseli yükleniyor…</span>
+          <span>Yükleniyor…</span>
         </div>
       )}
 
@@ -176,6 +179,7 @@ export function MiniExamScreen({
     initialCount && initialCount > 0 ? Math.min(50, Math.round(initialCount)) : 10,
   );
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
+  const [subjectsExpanded, setSubjectsExpanded] = useState<boolean>(false);
   const [timerMode, setTimerMode] = useState<TimerMode>('osym');
   const [onlyWithAnswerKey, setOnlyWithAnswerKey] = useState<boolean>(true);
   const [usePreselected, setUsePreselected] = useState<boolean>(
@@ -207,6 +211,7 @@ export function MiniExamScreen({
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [dimPaper, setDimPaper] = useState<boolean>(false);
   const [zoomed, setZoomed] = useState<boolean>(false);
+  const [toolsOpen, setToolsOpen] = useState<boolean>(false);
   const [finishConfirmOpen, setFinishConfirmOpen] = useState<boolean>(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -219,7 +224,6 @@ export function MiniExamScreen({
   const startedAtRef = useRef<number>(0);
   const submittedRef = useRef<boolean>(false);
 
-  // Resolve preselected questions (preserving order)
   const preselectedQuestions = useMemo(() => {
     if (!usePreselected || !preselectedIds || preselectedIds.length === 0) return [];
     const byId = new Map(allQuestions.map((q) => [q.id, q]));
@@ -228,7 +232,6 @@ export function MiniExamScreen({
       .filter((q): q is Question => Boolean(q));
   }, [allQuestions, preselectedIds, usePreselected]);
 
-  // Count questions per subject for the selected examType
   const subjectCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const q of allQuestions) {
@@ -244,7 +247,6 @@ export function MiniExamScreen({
     return list.filter((s) => (subjectCounts.get(s.id) ?? 0) > 0);
   }, [examType, subjectCounts]);
 
-  // Pool matching current setup filters (ignoring count cap)
   const matchingWithKey = useMemo(
     () =>
       selectMiniExamQuestions(allQuestions, {
@@ -301,14 +303,12 @@ export function MiniExamScreen({
     return Array.from(set).sort((a, b) => a - b);
   }, [initialCount]);
 
-  // Toggle subject chip
   const toggleSubject = (subjectId: string) => {
     setSelectedSubjectIds((prev) =>
       prev.includes(subjectId) ? prev.filter((id) => id !== subjectId) : [...prev, subjectId],
     );
   };
 
-  // Start Mini Exam
   const handleStartExam = () => {
     const picked =
       preselectedQuestions.length > 0
@@ -322,7 +322,7 @@ export function MiniExamScreen({
           });
 
     if (picked.length === 0) {
-      toast('Bu kriterlere uygun soru bulunamadı.', 'error');
+      toast('Uygun soru yok.', 'error');
       return;
     }
 
@@ -339,7 +339,7 @@ export function MiniExamScreen({
     setActiveExamType(resolvedExamType);
     setExamTitle(
       preselectedQuestions.length > 0
-        ? `Seçili Sorular Mini Deneme (${picked.length} Soru)`
+        ? `Seçili Sorular (${picked.length})`
         : buildMiniExamTitle(resolvedExamType, picked.length, selectedSubjectIds),
     );
     setChoices(initialChoices);
@@ -347,6 +347,7 @@ export function MiniExamScreen({
     setTimeLimitSec(limitSec);
     setElapsedSec(0);
     setZoomed(false);
+    setToolsOpen(false);
     setFinishConfirmOpen(false);
     setExitConfirmOpen(false);
     setScoreResult(null);
@@ -357,7 +358,6 @@ export function MiniExamScreen({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Finish & Persist Mini Exam
   const finalizeExam = useCallback(
     async (autoSubmitted = false) => {
       if (submittedRef.current) return;
@@ -386,7 +386,6 @@ export function MiniExamScreen({
           wrongQuestionIds: score.wrongQuestionIds,
         });
 
-        // Gently bump wrong questions' review urgency (`stuckCount`) without mutating FSRS invariants
         for (const wrongId of score.wrongQuestionIds) {
           const fresh = await Questions.get(wrongId);
           if (fresh && fresh.deletedAt === null) {
@@ -402,15 +401,15 @@ export function MiniExamScreen({
         void recordStreakActivity('mini_exam');
 
         if (autoSubmitted) {
-          toast('Süre doldu! Sınav otomatik tamamlandı.', 'info');
+          toast('Süre doldu', 'info');
         } else {
-          toast(`Mini deneme kaydedildi: ${score.net.toFixed(2)} net`, 'success');
+          toast(`Kaydedildi: ${score.net.toFixed(2)} net`, 'success');
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         console.error('[MiniExamScreen] finalize failed:', err);
         submittedRef.current = false;
-        toast('Sınav sonucu kaydedilirken hata oluştu.', 'error');
+        toast('Sonuç kaydedilemedi', 'error');
       } finally {
         setSubmitting(false);
       }
@@ -418,7 +417,6 @@ export function MiniExamScreen({
     [activeExamType, choices, examQuestions, examTitle, timeLimitSec],
   );
 
-  // Countdown / Stopwatch Interval during Active Exam
   useEffect(() => {
     if (stage !== 'active') return;
     const id = window.setInterval(() => {
@@ -468,7 +466,7 @@ export function MiniExamScreen({
     }
   }, [finalizeExam, submitting, unansweredCount]);
 
-  // Keyboard shortcuts during Active Exam: 1-5 / A-E select, Backspace/0 blank, ←/→ navigate, Z zoom
+  // Keyboard shortcuts during Active Exam
   useEffect(() => {
     if (stage !== 'active' || finishConfirmOpen || exitConfirmOpen) return;
 
@@ -526,11 +524,11 @@ export function MiniExamScreen({
 
   const handleDeleteHistory = async (record: MiniExamRecord) => {
     await MiniExams.softDelete(record.id);
-    toast(`"${record.title}" silindi`, 'info');
+    toast('Silindi', 'info');
   };
 
   // =========================================================================
-  // STAGE 2: ACTIVE EXAM
+  // STAGE 2: ACTIVE EXAM (PURE FOCUS MODE)
   // =========================================================================
   if (stage === 'active' && activeQuestion) {
     const remainingSec = timeLimitSec > 0 ? Math.max(0, timeLimitSec - elapsedSec) : 0;
@@ -542,21 +540,14 @@ export function MiniExamScreen({
     const isLast = currentIndex >= examQuestions.length - 1;
 
     return (
-      <div className="qm-page qm-miniexam-page qm-miniexam-active" data-testid="mini-exam-active">
-        {/* Sticky Topbar */}
+      <div className="qm-miniexam-focus-shell" data-testid="mini-exam-active">
+        {/* Minimal Focus Topbar */}
         <header className="qm-miniexam-topbar">
           <div className="qm-miniexam-topbar-left">
-            <IconButton
-              icon="x"
-              label="Sınavdan çık"
-              onClick={() => setExitConfirmOpen(true)}
-            />
-            <div className="qm-miniexam-topbar-meta">
-              <div className="qm-miniexam-topbar-title">{examTitle}</div>
-              <div className="qm-miniexam-topbar-sub tabular">
-                Soru {currentIndex + 1} / {examQuestions.length} · {answeredCount} işaretli
-              </div>
-            </div>
+            <FocusExit onExit={() => setExitConfirmOpen(true)} />
+            <span className="qm-miniexam-counter tabular">
+              {currentIndex + 1}/{examQuestions.length}
+            </span>
           </div>
 
           <div className="qm-miniexam-topbar-right">
@@ -566,13 +557,20 @@ export function MiniExamScreen({
               aria-live="off"
               data-testid="mini-exam-timer"
             >
-              <Icon name="clock" size={15} />
+              <Icon name="clock" size={14} />
               <span>
                 {timeLimitSec > 0
                   ? formatExamClock(remainingSec)
-                  : `Süresiz · ${formatExamClock(elapsedSec)}`}
+                  : formatExamClock(elapsedSec)}
               </span>
             </div>
+
+            <IconButton
+              icon="layers"
+              label="Araçlar"
+              surface={toolsOpen || zoomed || dimPaper}
+              onClick={() => setToolsOpen(true)}
+            />
 
             <Button
               variant="primary"
@@ -581,12 +579,12 @@ export function MiniExamScreen({
               onClick={handleRequestFinish}
               data-testid="mini-exam-finish-btn"
             >
-              Sınavı Bitir
+              Bitir
             </Button>
           </div>
         </header>
 
-        {/* Question Palette Strip */}
+        {/* Compact Palette Strip */}
         <nav
           className="qm-miniexam-palette"
           aria-label="Soru paleti"
@@ -599,8 +597,8 @@ export function MiniExamScreen({
               <button
                 key={q.id}
                 type="button"
-                className={`qm-palette-dot tabular ${isCurrent ? 'is-current' : ''} ${chosen ? 'is-answered' : 'is-blank'}`}
-                aria-label={`Soru ${idx + 1}${chosen ? `, cevap ${chosen}` : ', boş'}`}
+                className={`qm-palette-dot qm-press tabular ${isCurrent ? 'is-current' : ''} ${chosen ? 'is-answered' : 'is-blank'}`}
+                aria-label={`Soru ${idx + 1}${chosen ? `, ${chosen}` : ''}`}
                 aria-current={isCurrent ? 'step' : undefined}
                 onClick={() => {
                   setCurrentIndex(idx);
@@ -614,97 +612,63 @@ export function MiniExamScreen({
           })}
         </nav>
 
-        {/* Active Question Card */}
-        <Card className="qm-miniexam-qcard">
-          <div className="qm-miniexam-qhead">
-            <div className="qm-card-meta-chips">
-              <Badge tone="primary" className="tabular">
-                Soru {currentIndex + 1}
-              </Badge>
-              <Badge
-                style={
-                  subj
-                    ? { backgroundColor: `${subj.color}1c`, color: subj.color }
-                    : undefined
-                }
-              >
-                {activeQuestion.exam} · {subj?.name ?? activeQuestion.subjectId}
-              </Badge>
-              {topic && (
-                <Badge tone="neutral" className="qm-topic-chip">
-                  {topic.name}
+        {/* Active Question Card with slide transition */}
+        <div className="qm-miniexam-stage">
+          <Card
+            key={`${activeQuestion.id}-${currentIndex}`}
+            className="qm-miniexam-qcard qm-exam-slide"
+          >
+            <div className="qm-miniexam-qhead">
+              <div className="qm-card-meta-chips">
+                <Badge
+                  style={
+                    subj
+                      ? { backgroundColor: `${subj.color}20`, color: subj.color }
+                      : undefined
+                  }
+                >
+                  {activeQuestion.exam} · {subj?.short ?? activeQuestion.subjectId}
                 </Badge>
-              )}
-              {activeQuestion.correctAnswer === null && (
-                <Badge tone="warning">Cevap anahtarsız</Badge>
-              )}
-            </div>
-
-            <div className="qm-miniexam-qtools">
-              <IconButton
-                icon={zoomed ? 'x' : 'search'}
-                size={17}
-                label={zoomed ? 'Yakınlaştırmayı kapat (Z)' : 'Soruyu yakınlaştır (Z)'}
-                surface={zoomed}
-                onClick={() => setZoomed((z) => !z)}
-              />
-              <IconButton
-                icon={dimPaper ? 'sun' : 'moon'}
-                size={17}
-                label={dimPaper ? 'Normal sayfa' : 'Sayfayı karart'}
-                surface={dimPaper}
-                onClick={() => setDimPaper((d) => !d)}
-              />
-            </div>
-          </div>
-
-          <ActiveQuestionImage
-            question={activeQuestion}
-            dimPaper={dimPaper}
-            zoomed={zoomed}
-            onToggleZoom={() => setZoomed((z) => !z)}
-          />
-
-          {/* A-B-C-D-E Optical Bubble Row */}
-          <div className="qm-miniexam-optic-box">
-            <div className="qm-miniexam-optic-head">
-              <span className="qm-field-label">Optik Cevap İşaretleme</span>
-              <span className="qm-miniexam-optic-hint">
-                {currentChoice ? (
-                  <>
-                    Seçilen: <strong>{currentChoice}</strong> · Boş bırakmak için tekrar dokun
-                  </>
-                ) : (
-                  'Boş bırakabilir veya A–E şıklarından birini seçebilirsin'
+                {topic && (
+                  <Badge tone="neutral" className="qm-topic-chip">
+                    {topic.name}
+                  </Badge>
                 )}
-              </span>
+              </div>
             </div>
 
+            <ActiveQuestionImage
+              question={activeQuestion}
+              dimPaper={dimPaper}
+              zoomed={zoomed}
+              onToggleZoom={() => setZoomed((z) => !z)}
+            />
+
+            {/* A-B-C-D-E Optical Bubble Row */}
             <div
               className="qm-optic-bubble-row"
               role="group"
               aria-label="Optik şık seçimi"
               data-testid="mini-exam-choices"
             >
-              {CHOICE_LIST.map((ch, idx) => {
+              {CHOICE_LIST.map((ch) => {
                 const selected = currentChoice === ch;
                 return (
                   <button
                     key={ch}
                     type="button"
                     aria-pressed={selected}
-                    className={`qm-optic-bubble ${selected ? 'is-selected' : ''}`}
+                    className={`qm-optic-bubble qm-press ${selected ? 'is-selected' : ''}`}
                     onClick={() => toggleChoice(ch)}
                     data-testid={`mini-exam-choice-${ch}`}
                   >
                     <span className="qm-optic-letter">{ch}</span>
-                    <span className="qm-optic-kbd">{idx + 1}</span>
                   </button>
                 );
               })}
             </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
 
         {/* Bottom Prev / Next Bar */}
         <footer className="qm-miniexam-nav-bar">
@@ -722,10 +686,9 @@ export function MiniExamScreen({
             Önceki
           </Button>
 
-          <div className="qm-miniexam-nav-status tabular">
-            <span>{answeredCount}/{examQuestions.length} dolu</span>
-            {unansweredCount > 0 && <span>· {unansweredCount} boş</span>}
-          </div>
+          <span className="qm-miniexam-nav-status tabular">
+            {answeredCount}/{examQuestions.length}
+          </span>
 
           {isLast ? (
             <Button
@@ -736,7 +699,7 @@ export function MiniExamScreen({
               onClick={handleRequestFinish}
               data-testid="mini-exam-finish-bottom-btn"
             >
-              Sınavı Bitir
+              Bitir
             </Button>
           ) : (
             <Button
@@ -754,40 +717,50 @@ export function MiniExamScreen({
           )}
         </footer>
 
-        <div className="qm-kbd-legend" aria-hidden="true">
-          <span>
-            <kbd className="qm-kbd">1-5</kbd> / <kbd className="qm-kbd">A-E</kbd> Şık işaretle
-          </span>
-          <span>
-            <kbd className="qm-kbd">0</kbd> Boş bırak
-          </span>
-          <span>
-            <kbd className="qm-kbd">←</kbd> <kbd className="qm-kbd">→</kbd> Soru değiştir
-          </span>
-          <span>
-            <kbd className="qm-kbd">Z</kbd> Yakınlaştır
-          </span>
-        </div>
+        <Sheet open={toolsOpen} onClose={() => setToolsOpen(false)} title="Araçlar">
+          <div className="qm-session-tools-grid">
+            <button
+              type="button"
+              className={`qm-tool-tile qm-press ${zoomed ? 'active' : ''}`}
+              onClick={() => {
+                setZoomed((z) => !z);
+                setToolsOpen(false);
+              }}
+            >
+              <Icon name="zoom-in" size={20} />
+              <span>{zoomed ? 'Küçült' : 'Büyüt'}</span>
+            </button>
+            <button
+              type="button"
+              className={`qm-tool-tile qm-press ${dimPaper ? 'active' : ''}`}
+              onClick={() => {
+                setDimPaper((d) => !d);
+                setToolsOpen(false);
+              }}
+            >
+              <Icon name={dimPaper ? 'sun' : 'moon'} size={20} />
+              <span>{dimPaper ? 'Aydınlat' : 'Karart'}</span>
+            </button>
+          </div>
+        </Sheet>
 
-        {/* Unanswered Finish Confirmation Dialog */}
         <ConfirmDialog
           open={finishConfirmOpen}
-          title="Sınavı bitirmek istiyor musun?"
-          description={`${answeredCount} soruyu işaretledin, ${unansweredCount} soru boş kaldı. Boş sorular netten düşmez; sınavı şimdi tamamlayıp ÖSYM netini hesaplamak ister misin?`}
-          confirmLabel="Sınavı Bitir"
-          cancelLabel="Sınava Devam Et"
+          title="Sınavı bitir?"
+          description={`${answeredCount} dolu, ${unansweredCount} boş soru var.`}
+          confirmLabel="Bitir"
+          cancelLabel="Devam"
           loading={submitting}
           onConfirm={() => void finalizeExam(false)}
           onCancel={() => setFinishConfirmOpen(false)}
         />
 
-        {/* Abort Exam Confirmation Dialog */}
         <ConfirmDialog
           open={exitConfirmOpen}
-          title="Mini denemeden çıkılsın mı?"
-          description="Sınavı bitirmeden çıkarsan bu deneme kaydedilmeyecek."
+          title="Sınavdan çık?"
+          description="Çıkarsan bu deneme kaydedilmez."
           confirmLabel="Çık"
-          cancelLabel="Devam Et"
+          cancelLabel="Devam"
           danger
           onConfirm={() => {
             setExitConfirmOpen(false);
@@ -800,7 +773,7 @@ export function MiniExamScreen({
   }
 
   // =========================================================================
-  // STAGE 3: SCORECARD / RESULTS
+  // STAGE 3: CELEBRATORY SCORECARD / RESULTS
   // =========================================================================
   if (stage === 'results' && scoreResult) {
     const questionMap = new Map(examQuestions.map((q) => [q.id, q]));
@@ -808,33 +781,33 @@ export function MiniExamScreen({
       if (reviewFilter === 'all') return true;
       return item.status === reviewFilter;
     });
-    const avgSecPerQ =
-      examQuestions.length > 0 ? Math.round(elapsedSec / examQuestions.length) : 0;
 
     return (
-      <div className="qm-page qm-miniexam-page qm-miniexam-results" data-testid="mini-exam-results">
-        <header className="qm-page-header">
-          <div>
-            <h1 className="qm-page-title">Mini Deneme Karnesi</h1>
-            <p className="qm-page-subtitle">
-              {savedRecord?.title ?? examTitle} · {MINI_EXAM_TYPE_LABELS[activeExamType]}
-            </p>
+      <div className="qm-page qm-miniexam-page qm-miniexam-results qm-fade-in" data-testid="mini-exam-results">
+        <header className="qm-focus-header">
+          <FocusExit to="#/review" />
+          <div className="qm-focus-title-row">
+            <h1 className="qm-focus-title">Karne</h1>
+            <InfoTip
+              title={savedRecord?.title ?? examTitle}
+              text={`${MINI_EXAM_TYPE_LABELS[activeExamType]} · ÖSYM net hesabı: Doğru − Yanlış/4 · Süre ${formatExamClock(elapsedSec)}`}
+            />
           </div>
-          <Button variant="secondary" size="sm" icon="arrow-left" onClick={() => setStage('setup')}>
-            Kuruluma Dön
+          <Button variant="ghost" size="sm" onClick={() => setStage('setup')}>
+            Yeni
           </Button>
         </header>
 
-        {/* Hero Net Scorecard */}
-        <Card className="qm-miniexam-score-hero">
+        {/* Celebratory Hero Net Scorecard */}
+        <Card className="qm-miniexam-score-hero qm-pop-in">
           <div className="qm-miniexam-net-block">
-            <span className="qm-miniexam-net-kicker">ÖSYM NET (D − Y/4)</span>
+            <span className="qm-miniexam-net-kicker">NET</span>
             <div className="qm-miniexam-net-value tabular" data-testid="mini-exam-net">
               {scoreResult.net.toFixed(2)}
             </div>
-            <div className="qm-miniexam-net-sub tabular">
-              {scoreResult.gradedTotal} cevap anahtarlı soruda %{scoreResult.accuracyPct} isabet
-            </div>
+            <Badge tone="primary" className="tabular">
+              %{scoreResult.accuracyPct} · {formatExamClock(elapsedSec)}
+            </Badge>
           </div>
 
           <div className="qm-miniexam-kpi-row">
@@ -852,15 +825,6 @@ export function MiniExamScreen({
             </div>
           </div>
 
-          <div className="qm-miniexam-time-strip tabular">
-            <span>
-              <Icon name="clock" size={14} /> Süre: <strong>{formatExamClock(elapsedSec)}</strong>
-              {timeLimitSec > 0 ? ` / ${formatExamClock(timeLimitSec)}` : ' (Süresiz)'}
-            </span>
-            <span>Soru başı ort. {avgSecPerQ} sn</span>
-          </div>
-
-          {/* 1-tap Action CTAs */}
           <div className="qm-miniexam-result-ctas">
             {scoreResult.wrongQuestionIds.length > 0 && (
               <>
@@ -873,7 +837,7 @@ export function MiniExamScreen({
                   }
                   data-testid="mini-exam-review-wrong"
                 >
-                  Yanlışlarımı Tekrar Et ({scoreResult.wrongQuestionIds.length})
+                  Yanlışları Çalış ({scoreResult.wrongQuestionIds.length})
                 </Button>
                 <Button
                   variant="secondary"
@@ -884,7 +848,7 @@ export function MiniExamScreen({
                   }
                   data-testid="mini-exam-print-wrong"
                 >
-                  Yanlışlardan Fasikül Bas
+                  Fasikül
                 </Button>
               </>
             )}
@@ -898,19 +862,16 @@ export function MiniExamScreen({
               }}
               data-testid="mini-exam-new"
             >
-              Yeni Mini Deneme
+              Yeni Deneme
             </Button>
           </div>
         </Card>
 
         {/* Per-Subject Breakdown */}
         {scoreResult.bySubject.length > 0 && (
-          <Card className="qm-miniexam-section-card" data-testid="mini-exam-subject-breakdown">
+          <Card className="qm-miniexam-section-card qm-slide-up" data-testid="mini-exam-subject-breakdown">
             <div className="qm-review-section-head">
-              <h2 className="qm-review-section-title">Ders Bazlı Dağılım</h2>
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
-                {scoreResult.bySubject.length} ders
-              </span>
+              <h2 className="qm-review-section-title">Dersler</h2>
             </div>
 
             <div className="qm-miniexam-subj-list">
@@ -932,7 +893,7 @@ export function MiniExamScreen({
                         <span className="c-err">{row.wrong}Y</span>
                         <span className="c-blank">{row.blank}B</span>
                         <Badge tone={row.net > 0 ? 'success' : row.net < 0 ? 'danger' : 'neutral'}>
-                          {row.net.toFixed(2)} net
+                          {row.net.toFixed(2)}
                         </Badge>
                       </span>
                     </div>
@@ -972,10 +933,10 @@ export function MiniExamScreen({
           </Card>
         )}
 
-        {/* Full Answer Key & Review List */}
+        {/* Answer Key & Review List */}
         <Card className="qm-miniexam-section-card" data-testid="mini-exam-answer-list">
           <div className="qm-miniexam-review-head">
-            <h2 className="qm-review-section-title">Cevap Anahtarı ve Soru İncelemesi</h2>
+            <h2 className="qm-review-section-title">Cevaplar</h2>
             <div className="qm-chip-group">
               <Chip selected={reviewFilter === 'all'} onClick={() => setReviewFilter('all')}>
                 Tümü ({scoreResult.items.length})
@@ -985,36 +946,33 @@ export function MiniExamScreen({
                 selected={reviewFilter === 'wrong'}
                 onClick={() => setReviewFilter('wrong')}
               >
-                Yanlışlar ({scoreResult.wrongCount})
+                Yanlış ({scoreResult.wrongCount})
               </Chip>
               <Chip
                 selected={reviewFilter === 'blank'}
                 onClick={() => setReviewFilter('blank')}
               >
-                Boşlar ({scoreResult.blankCount})
+                Boş ({scoreResult.blankCount})
               </Chip>
               <Chip
                 tone="success"
                 selected={reviewFilter === 'correct'}
                 onClick={() => setReviewFilter('correct')}
               >
-                Doğrular ({scoreResult.correctCount})
+                Doğru ({scoreResult.correctCount})
               </Chip>
             </div>
           </div>
 
           {filteredItems.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 'var(--fs-s)', color: 'var(--text-2)' }}>
-              Bu filtrede soru bulunmuyor.
-            </p>
+            <div className="qm-empty-inline">Kayıt yok</div>
           ) : (
-            <div className="qm-miniexam-answer-rows">
+            <div className="qm-miniexam-answer-rows qm-stagger">
               {filteredItems.map((item) => {
                 const q = questionMap.get(item.questionId);
                 if (!q) return null;
                 const qNum = examQuestions.findIndex((x) => x.id === q.id) + 1;
                 const subj = subjectById(q.subjectId);
-                const topic = topicById(q.topicId);
                 const statusBadge =
                   item.status === 'correct'
                     ? { tone: 'success' as const, label: 'Doğru' }
@@ -1034,41 +992,23 @@ export function MiniExamScreen({
                     <div className="qm-miniexam-ans-info">
                       <div className="qm-miniexam-ans-title-row">
                         <strong className="tabular">#{qNum}</strong>
-                        <span>
-                          {q.exam} · {subj?.name ?? q.subjectId}
-                        </span>
+                        <span>{subj?.short ?? q.subjectId}</span>
                         <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
                       </div>
-                      {topic && (
-                        <div className="qm-miniexam-ans-topic">{topic.name}</div>
-                      )}
                       <div className="qm-miniexam-ans-choices tabular">
-                        <span>
-                          Senin cevabın:{' '}
-                          <strong className={item.status === 'wrong' ? 'c-err' : ''}>
-                            {item.chosen ?? 'Boş'}
-                          </strong>
-                        </span>
-                        <span>·</span>
-                        <span>
-                          Doğru cevap:{' '}
-                          <strong className="c-ok">{item.correctAnswer ?? '—'}</strong>
-                        </span>
+                        <strong className={item.status === 'wrong' ? 'c-err' : ''}>
+                          {item.chosen ?? '—'}
+                        </strong>
+                        <span>/</span>
+                        <strong className="c-ok">{item.correctAnswer ?? '—'}</strong>
                       </div>
-                      {(q.goldenRule?.trim() || q.note.trim()) && (
-                        <p className="qm-miniexam-ans-note">
-                          {q.goldenRule?.trim()
-                            ? `Altın Kural: ${q.goldenRule.trim()}`
-                            : q.note.trim()}
-                        </p>
-                      )}
                     </div>
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => navigate(`#/vault/q/${q.id}`)}
                     >
-                      İncele
+                      Aç
                     </Button>
                   </div>
                 );
@@ -1081,31 +1021,30 @@ export function MiniExamScreen({
   }
 
   // =========================================================================
-  // STAGE 1: SETUP + PAST MINI EXAMS HISTORY
+  // STAGE 1: SETUP + PAST MINI EXAMS
   // =========================================================================
   return (
-    <div className="qm-page qm-miniexam-page" data-testid="mini-exam-setup">
-      <header className="qm-page-header">
-        <div>
-          <h1 className="qm-page-title">ÖSYM Mini Deneme Simülasyonu</h1>
-          <p className="qm-page-subtitle">
-            Hatalarından süreli deneme çöz, netini ölç.
-          </p>
+    <div className="qm-page qm-miniexam-page qm-fade-in" data-testid="mini-exam-setup">
+      <header className="qm-focus-header">
+        <FocusExit to="#/review" />
+        <div className="qm-focus-title-row">
+          <h1 className="qm-focus-title">Mini Deneme</h1>
+          <InfoTip
+            title="Mini Deneme"
+            text="Kasandaki sorulardan süreli ÖSYM denemesi oluşturur ve D − Y/4 netini hesaplar."
+          />
         </div>
-        <Button variant="secondary" size="sm" icon="arrow-left" onClick={() => navigate('#/review')}>
-          Tekrara Dön
-        </Button>
+        <span className="qm-focus-spacer" aria-hidden="true" />
       </header>
 
       {allQuestions.length === 0 ? (
         <Card>
           <EmptyState
             icon="clipboard"
-            title="Soru Gerekiyor"
-            description="Mini deneme için önce kasana soru ekle."
+            title="Soru Yok"
             action={
               <Button variant="primary" icon="camera" onClick={() => navigate('#/capture')}>
-                Hızlı Soru Ekle
+                Soru Ekle
               </Button>
             }
           />
@@ -1116,19 +1055,15 @@ export function MiniExamScreen({
           <Card className="qm-miniexam-config-card">
             {preselectedQuestions.length > 0 ? (
               <div className="qm-miniexam-preselected-banner">
-                <div>
-                  <strong>{preselectedQuestions.length} seçili soru hazır</strong>
-                  <p>Belirlediğin özel soru listesiyle doğrudan mini deneme başlatabilirsin.</p>
-                </div>
+                <strong>{preselectedQuestions.length} seçili soru</strong>
                 <Button size="sm" variant="ghost" onClick={() => setUsePreselected(false)}>
-                  Filtrelere Geç
+                  Filtrele
                 </Button>
               </div>
             ) : (
               <>
-                {/* 1. Exam Type */}
                 <div className="qm-field">
-                  <span className="qm-field-label">Sınav Türü</span>
+                  <span className="qm-field-label">Sınav</span>
                   <SegmentedControl<MiniExamType>
                     fullWidth
                     value={examType}
@@ -1141,9 +1076,8 @@ export function MiniExamScreen({
                   />
                 </div>
 
-                {/* 2. Question Count Chips */}
                 <div className="qm-field">
-                  <span className="qm-field-label">Soru Sayısı</span>
+                  <span className="qm-field-label">Soru</span>
                   <div className="qm-chip-group" role="radiogroup" aria-label="Soru sayısı">
                     {countChoices.map((cnt) => (
                       <Chip
@@ -1152,108 +1086,106 @@ export function MiniExamScreen({
                         onClick={() => setQuestionCount(cnt)}
                         data-testid={`mini-exam-count-${cnt}`}
                       >
-                        {cnt} Soru
+                        {cnt}
                       </Chip>
                     ))}
                   </div>
                 </div>
 
-                {/* 3. Optional Subject Filter Chips */}
                 {availableSubjects.length > 0 && (
                   <div className="qm-field">
                     <div className="qm-field-label-row">
-                      <span className="qm-field-label">Ders Filtresi (İsteğe Bağlı)</span>
+                      <button
+                        type="button"
+                        className="qm-inline-toggle"
+                        aria-expanded={subjectsExpanded}
+                        onClick={() => setSubjectsExpanded((o) => !o)}
+                      >
+                        <span>
+                          Dersler{selectedSubjectIds.length > 0 ? ` (${selectedSubjectIds.length})` : ''}
+                        </span>
+                        <Icon
+                          name="chevron-down"
+                          size={15}
+                          className={subjectsExpanded ? 'qm-rot-180' : ''}
+                        />
+                      </button>
                       {selectedSubjectIds.length > 0 && (
                         <button
                           type="button"
                           className="qm-inline-link"
                           onClick={() => setSelectedSubjectIds([])}
                         >
-                          Tüm Dersler
+                          Temizle
                         </button>
                       )}
                     </div>
-                    <div className="qm-chip-group">
-                      <Chip
-                        selected={selectedSubjectIds.length === 0}
-                        onClick={() => setSelectedSubjectIds([])}
-                      >
-                        Tümü
-                      </Chip>
-                      {availableSubjects.map((subj) => {
-                        const cnt = subjectCounts.get(subj.id) ?? 0;
-                        const active = selectedSubjectIds.includes(subj.id);
-                        return (
-                          <Chip
-                            key={subj.id}
-                            selected={active}
-                            onClick={() => toggleSubject(subj.id)}
-                          >
-                            <span
-                              className="qm-subject-dot"
-                              style={{ backgroundColor: subj.color }}
-                              aria-hidden="true"
-                            />
-                            {subj.name} ({cnt})
-                          </Chip>
-                        );
-                      })}
-                    </div>
+                    {subjectsExpanded && (
+                      <div className="qm-chip-group qm-fade-in">
+                        <Chip
+                          selected={selectedSubjectIds.length === 0}
+                          onClick={() => setSelectedSubjectIds([])}
+                        >
+                          Tümü
+                        </Chip>
+                        {availableSubjects.map((subj) => {
+                          const cnt = subjectCounts.get(subj.id) ?? 0;
+                          const active = selectedSubjectIds.includes(subj.id);
+                          return (
+                            <Chip
+                              key={subj.id}
+                              selected={active}
+                              onClick={() => toggleSubject(subj.id)}
+                            >
+                              <span
+                                className="qm-subject-dot"
+                                style={{ backgroundColor: subj.color }}
+                                aria-hidden="true"
+                              />
+                              {subj.short} ({cnt})
+                            </Chip>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {/* Answer Key Toggle */}
                 <Switch
-                  label="Sadece cevap anahtarlı sorular"
-                  description="Net hesabı için doğru şıkkı kayıtlı soruları seçer."
+                  label="Cevap Anahtarlı"
                   checked={onlyWithAnswerKey}
                   onChange={setOnlyWithAnswerKey}
                 />
               </>
             )}
 
-            {/* 4. Timer Mode */}
             <div className="qm-field">
-              <span className="qm-field-label">Süre Modu</span>
+              <span className="qm-field-label">Süre</span>
               <SegmentedControl<TimerMode>
                 fullWidth
                 value={timerMode}
                 ariaLabel="Mini deneme süre modu"
                 onChange={setTimerMode}
                 options={[
-                  { value: 'osym', label: 'ÖSYM Standart Süre' },
+                  { value: 'osym', label: 'ÖSYM' },
                   { value: 'untimed', label: 'Süresiz' },
                 ]}
               />
             </div>
 
-            {/* Live Match & Time Summary Box */}
-            <div className="qm-miniexam-live-summary" data-testid="mini-exam-match-summary">
+            <div className="qm-miniexam-live-summary tabular" data-testid="mini-exam-match-summary">
               <div className="qm-miniexam-live-row">
-                <span className="qm-miniexam-live-label">Hazır Soru</span>
-                <strong className="tabular">
-                  {effectiveQuestionCount} soru{' '}
-                  {preselectedQuestions.length === 0 && (
-                    <span className="qm-miniexam-live-muted">
-                      ({effectivePool.length} eşleşen havuzdan)
-                    </span>
-                  )}
-                </strong>
+                <span className="qm-miniexam-live-label">Hazır</span>
+                <strong>{effectiveQuestionCount} soru</strong>
               </div>
               <div className="qm-miniexam-live-row">
                 <span className="qm-miniexam-live-label">Süre</span>
-                <strong className="tabular">
+                <strong>
                   {timerMode === 'osym'
-                    ? `${formatExamDurationTr(plannedTimeSec)} (${MINI_EXAM_SECONDS_PER_QUESTION[plannedExamType]} sn/soru)`
-                    : 'Süresiz (Kronometre)'}
+                    ? `${formatExamDurationTr(plannedTimeSec)} (${MINI_EXAM_SECONDS_PER_QUESTION[plannedExamType]}sn)`
+                    : 'Süresiz'}
                 </strong>
               </div>
-              {onlyWithAnswerKey && matchingWithKey.length === 0 && matchingAll.length > 0 && (
-                <p className="qm-miniexam-live-warn">
-                  Cevap anahtarı girilmemiş {matchingAll.length} soru var — üstteki anahtarı
-                  kapatarak pratik yapabilirsin.
-                </p>
-              )}
             </div>
 
             <Button
@@ -1265,26 +1197,21 @@ export function MiniExamScreen({
               onClick={handleStartExam}
               data-testid="mini-exam-start-btn"
             >
-              Sınavı Başlat ({effectiveQuestionCount} soru)
+              Başlat ({effectiveQuestionCount})
             </Button>
           </Card>
 
           {/* Past Mini Exams History */}
-          <Card className="qm-miniexam-history-card" data-testid="mini-exam-history">
-            <div className="qm-review-section-head">
-              <h2 className="qm-review-section-title">Geçmiş Mini Denemelerim</h2>
-              <Badge tone="neutral" className="tabular">
-                {recentExams.length}
-              </Badge>
-            </div>
-
-            {recentExams.length === 0 ? (
-              <div className="qm-miniexam-history-empty">
-                <Icon name="clipboard" size={24} />
-                <p>Henüz tamamlanmış mini deneme yok.</p>
+          {recentExams.length > 0 && (
+            <Card className="qm-miniexam-history-card" data-testid="mini-exam-history">
+              <div className="qm-review-section-head">
+                <h2 className="qm-review-section-title">Geçmiş</h2>
+                <Badge tone="neutral" className="tabular">
+                  {recentExams.length}
+                </Badge>
               </div>
-            ) : (
-              <div className="qm-miniexam-history-list">
+
+              <div className="qm-miniexam-history-list qm-stagger">
                 {recentExams.map((rec) => (
                   <div key={rec.id} className="qm-miniexam-history-row" data-testid="mini-exam-history-item">
                     <div className="qm-miniexam-history-main">
@@ -1292,15 +1219,12 @@ export function MiniExamScreen({
                         <Badge tone="primary">{MINI_EXAM_TYPE_LABELS[rec.examType]}</Badge>
                         <span className="qm-miniexam-history-title">{rec.title}</span>
                       </div>
-
                       <div className="qm-miniexam-history-meta tabular">
                         <span>{formatTrDate(rec.createdAt)}</span>
                         <span>·</span>
                         <span className="c-ok">{rec.correctCount}D</span>
                         <span className="c-err">{rec.wrongCount}Y</span>
                         <span className="c-blank">{rec.blankCount}B</span>
-                        <span>·</span>
-                        <span>{formatExamClock(rec.elapsedSec)}</span>
                       </div>
                     </div>
 
@@ -1309,7 +1233,7 @@ export function MiniExamScreen({
                         tone={rec.net > 0 ? 'success' : rec.net < 0 ? 'danger' : 'neutral'}
                         className="tabular qm-miniexam-history-net"
                       >
-                        {rec.net.toFixed(2)} net
+                        {rec.net.toFixed(2)}
                       </Badge>
                       <div className="qm-miniexam-history-actions">
                         {rec.wrongQuestionIds.length > 0 && (
@@ -1321,13 +1245,13 @@ export function MiniExamScreen({
                               launchWrongQuestionsReview(rec.wrongQuestionIds, allQuestions)
                             }
                           >
-                            Yanlışlar ({rec.wrongQuestionIds.length})
+                            {rec.wrongQuestionIds.length}
                           </Button>
                         )}
                         <IconButton
                           icon="trash"
-                          size={16}
-                          label={`${rec.title} denemesini sil`}
+                          size={15}
+                          label="Sil"
                           onClick={() => void handleDeleteHistory(rec)}
                         />
                       </div>
@@ -1335,8 +1259,8 @@ export function MiniExamScreen({
                   </div>
                 ))}
               </div>
-            )}
-          </Card>
+            </Card>
+          )}
         </div>
       )}
     </div>

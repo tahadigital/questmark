@@ -14,8 +14,8 @@ export interface PublisherComboProps {
 export function PublisherCombo({
   value,
   onChange,
-  label = 'Yayınevi / Kaynak',
-  placeholder = 'Yayınevi ara veya yaz (örn. Özdebir, 3D, Bilgi Sarmal)...',
+  label = 'Yayınevi',
+  placeholder = 'Yayınevi ara…',
   id,
 }: PublisherComboProps) {
   const autoId = useId();
@@ -133,7 +133,7 @@ export function PublisherCombo({
           <div className="qm-combo-scroll">
             {filteredGroups.length === 0 ? (
               <div className="qm-combo-empty">
-                <span>Eşleşen hazır yayınevi yok.</span>
+                <span>Bulunamadı</span>
                 {value.trim() && (
                   <button
                     type="button"
@@ -141,7 +141,7 @@ export function PublisherCombo({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSelect(value.trim())}
                   >
-                    &ldquo;{value.trim()}&rdquo; olarak kullan
+                    + &ldquo;{value.trim()}&rdquo;
                   </button>
                 )}
               </div>

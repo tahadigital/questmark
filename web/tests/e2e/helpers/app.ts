@@ -107,23 +107,23 @@ export function attachErrorGuard(page: Page): ErrorGuard {
 }
 
 /**
- * Fresh context flow: open app, step through 3 onboarding slides, click "Örnek verilerle dene".
+ * Fresh context flow: open app, step through 3 onboarding slides, click "Örnek Veri".
  */
 export async function completeOnboardingWithSeed(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByText("Questmark'a Hoş Geldin")).toBeVisible();
-  await expect(page.getByText('1 / 3 · Aktif Tekrar')).toBeVisible();
+  await expect(page.getByTestId('onboarding-year-2027')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('1 / 3')).toBeVisible();
 
   await page.getByRole('button', { name: 'Devam' }).click();
-  await expect(page.getByText('2 / 3 · Kör Nokta')).toBeVisible();
+  await expect(page.getByText('2 / 3')).toBeVisible();
 
   await page.getByRole('button', { name: 'Devam' }).click();
-  await expect(page.getByText('3 / 3 · Yerel & Gizli')).toBeVisible();
+  await expect(page.getByText('3 / 3')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Örnek verilerle dene', exact: true }).click();
+  await page.getByRole('button', { name: /Örnek Veri|Örnek verilerle dene/i }).click();
 
-  // Wait for onboarding modal to close and review presets to appear with seeded cards
-  await expect(page.getByText("Questmark'a Hoş Geldin")).toBeHidden({ timeout: 20_000 });
+  // Wait for onboarding modal to close and review home to render with seeded cards
+  await expect(page.getByTestId('onboarding-finish-direct')).toBeHidden({ timeout: 20_000 });
   await expect(page.getByTestId('preset-due')).toBeVisible({ timeout: 20_000 });
 }
 
@@ -132,19 +132,19 @@ export async function completeOnboardingWithSeed(page: Page): Promise<void> {
  */
 export async function skipOnboardingEmpty(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByText("Questmark'a Hoş Geldin")).toBeVisible();
+  await expect(page.getByTestId('onboarding-year-2027')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Atla' }).click();
-  await expect(page.getByText("Questmark'a Hoş Geldin")).toBeHidden();
+  await expect(page.getByTestId('onboarding-year-2027')).toBeHidden({ timeout: 15_000 });
 }
 
 /**
- * Switch theme cleanly via Settings screen and verify html[data-theme].
+ * Switch theme cleanly via Personalize screen (/account/personalize) and verify html[data-theme].
  */
 export async function setThemeViaSettings(page: Page, mode: 'light' | 'dark'): Promise<void> {
-  await page.goto('/#/settings');
-  await expect(page.getByRole('heading', { name: 'Ayarlar', exact: true })).toBeVisible();
+  await page.goto('/#/account/personalize');
+  await expect(page.getByTestId('personalize-screen')).toBeVisible();
   const label = mode === 'dark' ? 'Karanlık' : 'Aydınlık';
-  await page.getByRole('radio', { name: label }).click();
+  await page.getByTestId('personalize-theme').getByRole('radio', { name: label }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
 }
 

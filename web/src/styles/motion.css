@@ -1,0 +1,332 @@
+/* Questmark Motion System — v5 "Odak" */
+
+:root {
+  --motion: 1;
+}
+
+[data-motion="full"] {
+  --motion: 1;
+}
+
+[data-motion="reduced"] {
+  --motion: 0.5;
+}
+
+[data-motion="off"],
+[data-reduce-motion="true"] {
+  --motion: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]):not([data-motion="reduced"]) {
+    --motion: 0;
+  }
+}
+
+/* Keyframes */
+@keyframes qm-kf-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes qm-kf-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qm-kf-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qm-kf-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qm-kf-page-forward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes qm-kf-page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes qm-kf-sheet-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qm-kf-sheet-right {
+  from {
+    opacity: 0.5;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes qm-kf-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qm-kf-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qm-kf-focus-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qm-kf-splash-mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.74) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes qm-kf-splash-word {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+    letter-spacing: 0.04em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: -0.025em;
+  }
+}
+
+@keyframes qm-kf-splash-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+/* Public motion utility classes */
+.qm-fade-in {
+  animation: qm-kf-fade-in calc(var(--dur-2) * var(--motion)) var(--ease) backwards;
+}
+
+.qm-pop-in {
+  animation: qm-kf-pop-in calc(var(--dur-3) * var(--motion)) var(--ease-spring) backwards;
+}
+
+.qm-slide-up {
+  animation: qm-kf-slide-up calc(var(--dur-3) * var(--motion)) var(--ease) backwards;
+}
+
+.qm-stagger > * {
+  animation: qm-kf-slide-up calc(var(--dur-3) * var(--motion)) var(--ease) backwards;
+}
+
+.qm-stagger > *:nth-child(1) {
+  animation-delay: calc(0ms * var(--motion));
+}
+.qm-stagger > *:nth-child(2) {
+  animation-delay: calc(35ms * var(--motion));
+}
+.qm-stagger > *:nth-child(3) {
+  animation-delay: calc(70ms * var(--motion));
+}
+.qm-stagger > *:nth-child(4) {
+  animation-delay: calc(105ms * var(--motion));
+}
+.qm-stagger > *:nth-child(5) {
+  animation-delay: calc(140ms * var(--motion));
+}
+.qm-stagger > *:nth-child(6) {
+  animation-delay: calc(175ms * var(--motion));
+}
+.qm-stagger > *:nth-child(7) {
+  animation-delay: calc(210ms * var(--motion));
+}
+.qm-stagger > *:nth-child(8) {
+  animation-delay: calc(245ms * var(--motion));
+}
+.qm-stagger > *:nth-child(9) {
+  animation-delay: calc(280ms * var(--motion));
+}
+.qm-stagger > *:nth-child(10) {
+  animation-delay: calc(315ms * var(--motion));
+}
+.qm-stagger > *:nth-child(11) {
+  animation-delay: calc(350ms * var(--motion));
+}
+.qm-stagger > *:nth-child(n + 12) {
+  animation-delay: calc(385ms * var(--motion));
+}
+
+.qm-press {
+  transition:
+    transform calc(var(--dur-1) * var(--motion)) var(--ease-spring),
+    background calc(var(--dur-1) * var(--motion)) var(--ease),
+    border-color calc(var(--dur-1) * var(--motion)) var(--ease),
+    box-shadow calc(var(--dur-1) * var(--motion)) var(--ease);
+}
+
+.qm-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Route page transitions — backwards fill mode + no will-change so position:fixed children (.qm-focus-layer) escape to viewport */
+.qm-page-transition {
+  animation: qm-kf-page-enter calc(var(--dur-3) * var(--motion)) var(--ease) backwards;
+}
+
+.qm-page-transition.is-forward {
+  animation-name: qm-kf-page-forward;
+  animation-duration: calc(240ms * var(--motion));
+}
+
+.qm-page-transition.is-back {
+  animation-name: qm-kf-page-back;
+  animation-duration: calc(240ms * var(--motion));
+}
+
+/* Launch Splash Overlay */
+.qm-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(
+      circle at 50% 35%,
+      var(--section-glow, var(--ambient-emerald)),
+      transparent 65%
+    ),
+    var(--section-bg, var(--bg));
+  color: var(--section-ink, var(--text));
+  pointer-events: none;
+}
+
+.qm-splash-mark {
+  animation: qm-kf-splash-mark calc(480ms * var(--motion)) var(--ease-spring) both;
+  filter: drop-shadow(0 12px 24px color-mix(in srgb, var(--primary) 28%, transparent));
+}
+
+.qm-splash-word {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--section-ink, var(--text));
+  animation: qm-kf-splash-word calc(420ms * var(--motion)) var(--ease) calc(110ms * var(--motion))
+    both;
+}
+
+.qm-splash.is-leaving {
+  animation: qm-kf-splash-out calc(260ms * var(--motion)) var(--ease) forwards;
+}
+
+/* Motion OFF: completely suppress animations & transitions */
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after,
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+[data-motion="off"] .qm-press:active:not(:disabled) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]):not([data-motion="reduced"]) *,
+  :root:not([data-motion="full"]):not([data-motion="reduced"]) *::before,
+  :root:not([data-motion="full"]):not([data-motion="reduced"]) *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

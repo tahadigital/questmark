@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScores } from '../../core/db/repos';
 import { platform } from '../../core/platform';
 import { formatDuration } from '../../core/time';
-import { Badge, Button, Card, Chip, Icon } from '../../ui';
+import { Badge, Button, Card, Chip, FocusExit, Icon, InfoTip } from '../../ui';
 import { MATCH_DECKS, type MatchDeck } from './knowledgeBank';
 import {
   computeMatchRoundScore,
@@ -185,12 +185,10 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
   );
 
   return (
-    <div className="qm-play-stage" data-testid="memory-match-screen">
+    <div className="qm-play-stage qm-play-enter" data-testid="memory-match-screen">
       {/* Top Bar */}
       <div className="qm-play-topbar">
-        <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-          Oyunlar
-        </Button>
+        <FocusExit onExit={onBack} label="Oyunlardan çık" />
 
         <div className="qm-play-hud-pills">
           <span className="qm-play-hud-pill tabular" data-testid="match-timer">
@@ -198,19 +196,22 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
             <span>{formatDuration(elapsedSec * 1000)}</span>
           </span>
           <span className="qm-play-hud-pill tabular" data-testid="match-progress">
-            {matchedIds.size} / {round.pairs.length}
+            {matchedIds.size}/{round.pairs.length}
           </span>
           <span className="qm-play-hud-pill tabular">Hata: {mistakes}</span>
         </div>
 
-        <Button
-          variant="glass"
-          size="sm"
-          icon="refresh"
-          onClick={() => startDeckRound(activeDeck)}
-        >
-          Karıştır
-        </Button>
+        <div className="qm-play-topbar-right">
+          <InfoTip text="Sol ve sağ sütundaki doğru eşleri sırayla dokunarak birleştir." />
+          <Button
+            variant="glass"
+            size="sm"
+            icon="refresh"
+            onClick={() => startDeckRound(activeDeck)}
+          >
+            Karıştır
+          </Button>
+        </div>
       </div>
 
       {/* 5-Deck Picker Chips */}
@@ -231,20 +232,17 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
       </div>
 
       {finished ? (
-        <Card glass className="qm-play-summary-card" data-testid="memory-match-summary">
+        <Card glass className="qm-play-summary-card qm-pop-in" data-testid="memory-match-summary">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-emerald">
+            <div className="qm-play-summary-icon qm-tone-emerald qm-play-trophy-pop">
               <Icon name="trophy" size={26} />
             </div>
             <div>
-              <h2 className="qm-play-summary-title">{activeDeck.title} Tamamlandı!</h2>
-              <p className="qm-play-summary-sub">
-                5 çifti {formatDuration(elapsedSec * 1000)} sürede {mistakes} hata ile eşleştirdin.
-              </p>
+              <h2 className="qm-play-summary-title">{activeDeck.title}</h2>
             </div>
           </div>
 
-          <div className="qm-play-kpi-grid">
+          <div className="qm-play-kpi-grid qm-stagger">
             <div className="qm-play-kpi">
               <span className="qm-play-kpi-label">Puan</span>
               <strong className="qm-play-kpi-val tabular">{liveStats.score}</strong>
@@ -254,7 +252,7 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
               <strong className="qm-play-kpi-val tabular">%{liveStats.accuracy}</strong>
             </div>
             <div className="qm-play-kpi">
-              <span className="qm-play-kpi-label">En İyi Seri</span>
+              <span className="qm-play-kpi-label">Seri</span>
               <strong className="qm-play-kpi-val tabular qm-accent-ink">{bestStreak}</strong>
             </div>
             <div className="qm-play-kpi">
@@ -280,7 +278,7 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
                 icon="play"
                 onClick={() => startDeckRound(activeDeck, seenPairIds)}
               >
-                Kalan {unseenCount} Çiftle Devam Et
+                Devam Et
               </Button>
             ) : (
               <Button
@@ -288,22 +286,19 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
                 icon="refresh"
                 onClick={() => startDeckRound(activeDeck)}
               >
-                Desteyi Tekrar Oyna
+                Tekrar Oyna
               </Button>
             )}
             <Button variant="glass" icon="gamepad" onClick={onBack}>
-              Oyunlara Dön
+              Oyunlar
             </Button>
           </div>
         </Card>
       ) : (
         <>
-          {/* Deck subtitle + last match feedback */}
+          {/* Deck title + last match feedback */}
           <div className="qm-match-banner">
-            <div>
-              <h2 className="qm-match-deck-title">{activeDeck.title}</h2>
-              <p className="qm-match-deck-sub">{activeDeck.subtitle}</p>
-            </div>
+            <h2 className="qm-match-deck-title">{activeDeck.title}</h2>
             {lastHint && (
               <Badge tone="success" className="qm-match-last-pill">
                 <Icon name="check" size={12} />

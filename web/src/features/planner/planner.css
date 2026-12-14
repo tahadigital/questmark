@@ -26,6 +26,120 @@
   gap: var(--space-2);
 }
 
+.qm-planner-header-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.qm-planner-title-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-sw-hero-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Full-screen Focus Layer for Running Stopwatch */
+.qm-sw-focus-layer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--section-bg, var(--bg));
+  color: var(--section-ink, var(--text));
+}
+
+.qm-sw-focus-top {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.qm-sw-focus-content {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+}
+
+.qm-sw-focus-subject {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--primary)) 32%, transparent);
+}
+
+.qm-sw-ring-wrap {
+  position: relative;
+  width: min(272px, 76vw);
+  height: min(272px, 76vw);
+  display: grid;
+  place-items: center;
+}
+
+.qm-sw-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.qm-sw-ring-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--section-accent, var(--primary)) 18%, var(--border));
+  stroke-width: 10;
+}
+
+.qm-sw-ring-fill {
+  fill: none;
+  stroke: var(--section-accent, var(--primary));
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset calc(260ms * var(--motion, 1)) linear,
+    stroke calc(240ms * var(--motion, 1)) var(--ease);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--section-accent, var(--primary)) 45%, transparent));
+}
+
+.qm-sw-ring-fill.is-ready {
+  stroke: var(--success);
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--success) 48%, transparent));
+}
+
+.qm-sw-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--space-4);
+}
+
+.qm-sw-focus-clock {
+  font-size: clamp(36px, 9.5vw, 52px);
+}
+
+[data-motion="off"] .qm-planner-live-dot,
+[data-motion="off"] .qm-planner-tab-indicator,
+[data-motion="off"] .qm-sw-ring-fill,
+[data-motion="off"] .qm-compliance-ring-fill,
+[data-motion="off"] .qm-week-bar-fill,
+[data-motion="off"] .qm-sw-bar-fill {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* Live running stopwatch pill in header */
 .qm-planner-live-pill {
   display: inline-flex;
@@ -271,10 +385,11 @@
 
 .qm-compliance-ring-fill {
   fill: none;
-  stroke: var(--primary);
+  stroke: var(--section-accent, var(--primary));
   stroke-width: 7;
   stroke-linecap: round;
-  transition: stroke-dashoffset 320ms var(--ease), stroke 240ms var(--ease);
+  transition: stroke-dashoffset calc(320ms * var(--motion, 1)) var(--ease),
+    stroke calc(240ms * var(--motion, 1)) var(--ease);
 }
 
 .qm-compliance-ring-fill.is-complete {
@@ -1140,8 +1255,8 @@
 }
 
 .qm-sw-total-tile.is-active {
-  background: color-mix(in srgb, var(--primary-soft) 58%, var(--glass-bg-subtle));
-  border-color: color-mix(in srgb, var(--primary) 34%, transparent);
+  background: color-mix(in srgb, var(--section-soft, var(--primary-soft)) 78%, var(--section-surface, var(--glass-bg-subtle)));
+  border-color: color-mix(in srgb, var(--section-accent, var(--primary)) 40%, transparent);
 }
 
 .qm-sw-total-label {

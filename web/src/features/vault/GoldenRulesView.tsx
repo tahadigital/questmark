@@ -18,7 +18,18 @@ import { topicById } from '../../core/taxonomy/topics';
 import { formatTrDate } from '../../core/time';
 import type { BookConfig, Exam, Question } from '../../core/types';
 import { DEFAULT_BOOK_CONFIG } from '../../pdf/layout';
-import { Badge, Button, Card, Chip, EmptyState, Icon, Select, TextArea } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  Icon,
+  PageHeader,
+  Select,
+  Sheet,
+  TextArea,
+} from '../../ui';
 import { slugifyFilename } from '../books/recipes';
 import './vault.css';
 
@@ -35,9 +46,9 @@ const SOURCE_BADGE_TONE: Record<GoldenRuleSource, 'warning' | 'primary' | 'viole
 };
 
 const SOURCE_SHORT_LABEL: Record<GoldenRuleSource, string> = {
-  question: 'Kişisel Altın Kural',
-  ai_cache: 'AI Rehber',
-  ai_note: 'Sokratik Özet',
+  question: 'Kişisel',
+  ai_cache: 'AI',
+  ai_note: 'Özet',
 };
 
 interface RuleGroup {
@@ -57,6 +68,7 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
   const [examFilter, setExamFilter] = useState<Exam | 'ALL'>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<string>('');
   const [sourceFilter, setSourceFilter] = useState<GoldenRuleSource | 'ALL'>('ALL');
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -125,15 +137,12 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
       });
   }, [filteredRules]);
 
-  const stats = useMemo(() => {
-    const uniqueSubjects = new Set(allRules.map((r) => r.subjectId)).size;
-    const personal = allRules.filter((r) => r.source === 'question').length;
-    const aiDerived = allRules.length - personal;
-    return { total: allRules.length, uniqueSubjects, personal, aiDerived };
-  }, [allRules]);
+  const activeFilterCount =
+    (examFilter !== 'ALL' ? 1 : 0) +
+    (subjectFilter ? 1 : 0) +
+    (sourceFilter !== 'ALL' ? 1 : 0);
 
-  const hasActiveFilters =
-    Boolean(search.trim()) || examFilter !== 'ALL' || Boolean(subjectFilter) || sourceFilter !== 'ALL';
+  const hasActiveFilters = Boolean(search.trim()) || activeFilterCount > 0;
 
   const clearFilters = () => {
     setSearch('');
@@ -155,7 +164,7 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
       await Questions.update(questionId, { goldenRule: trimmed });
       setEditingKey(null);
       setEditDraft('');
-      toast(trimmed ? 'Altın kural güncellendi' : 'Kişisel altın kural temizlendi', 'success');
+      toast(trimmed ? 'Altın kural güncellendi' : 'Kural temizlendi', 'success');
     } catch (err) {
       toast(
         `Kaydedilemedi: ${err instanceof Error ? err.message : String(err)}`,
@@ -179,7 +188,7 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
     }
 
     if (targetQuestions.length === 0) {
-      toast('Cep özet PDF için en az 1 altın kural gerekli', 'error');
+      toast('En az 1 altın kural gerekli', 'error');
       return;
     }
 
@@ -221,10 +230,10 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
       const res = await generateBookPdf(targetQuestions, config);
       const filename = slugifyFilename('son-48-saat-cep-ozet-altin-kurallar');
       await platform.saveFile(filename, res.blob, 'application/pdf');
-      toast(`Son 48 Saat Cep Özet PDF hazır (${res.pageCount} sayfa)`, 'success');
+      toast(`Cep Özet PDF hazır (${res.pageCount} sayfa)`, 'success');
     } catch (err) {
       toast(
-        `Cep Özet PDF oluşturulamadı: ${err instanceof Error ? err.message : String(err)}`,
+        `PDF oluşturulamadı: ${err instanceof Error ? err.message : String(err)}`,
         'error',
       );
     } finally {
@@ -234,184 +243,94 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
 
   const inner = (
     <div className="qm-rules-root" data-testid="golden-rules-view">
-      {/* Compact Stats + 1-Tap Pocket PDF Hero Strip */}
-      <Card className="qm-rules-hero">
-        <div className="qm-rules-hero-main">
-          <div className="qm-rules-hero-badges">
-            <Badge tone="warning" className="tabular">
-              <Icon name="award" size={13} />
-              {stats.total} Altın Kural
-            </Badge>
-            <Badge tone="neutral" className="tabular">
-              {stats.uniqueSubjects} Ders
-            </Badge>
-            {stats.personal > 0 && (
-              <Badge tone="neutral" className="tabular">
-                {stats.personal} Kişisel
-              </Badge>
-            )}
-            {stats.aiDerived > 0 && (
-              <Badge tone="primary" className="tabular">
-                {stats.aiDerived} AI / Sokratik
-              </Badge>
-            )}
-          </div>
-          <p className="qm-rules-hero-desc">
-            Sınav öncesi kritik kuralların ve A5 cep özetin.
-          </p>
+      {/* Search + ONE Filter Button */}
+      <div className="qm-vault-toolbar">
+        <div className="qm-vault-search-wrap">
+          <span className="qm-vault-search-icon">
+            <Icon name="search" size={18} />
+          </span>
+          <input
+            type="search"
+            className="qm-vault-search-input"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Kural, formül, konu ara..."
+            aria-label="Altın kurallarda ara"
+            data-testid="golden-rules-search"
+          />
+          {search && (
+            <button
+              type="button"
+              className="qm-vault-search-clear"
+              aria-label="Temizle"
+              onClick={() => setSearch('')}
+            >
+              <Icon name="x" size={15} />
+            </button>
+          )}
         </div>
-        <div className="qm-rules-hero-actions">
-          <Button
-            variant="primary"
-            size="md"
-            icon="download"
-            loading={exportingPdf}
-            disabled={filteredRules.length === 0}
-            onClick={() => void handleExportPocketPdf()}
-            data-testid="export-pocket-rules-pdf"
-          >
-            Son 48 Saat Cep Özet PDF
+
+        <Button
+          variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+          size="md"
+          icon="filter"
+          onClick={() => setFilterOpen(true)}
+          className="qm-press"
+        >
+          Filtre
+          {activeFilterCount > 0 && (
+            <Badge tone="neutral" style={{ marginLeft: 2 }}>
+              {activeFilterCount}
+            </Badge>
+          )}
+        </Button>
+      </div>
+
+      {/* Active Filter Chips */}
+      {hasActiveFilters && (
+        <div className="qm-active-chips qm-fade-in">
+          {examFilter !== 'ALL' && (
+            <Chip selected onRemove={() => setExamFilter('ALL')}>
+              {examFilter}
+            </Chip>
+          )}
+          {subjectFilter && (
+            <Chip selected onRemove={() => setSubjectFilter('')}>
+              {subjectById(subjectFilter)?.short ?? subjectFilter}
+            </Chip>
+          )}
+          {sourceFilter !== 'ALL' && (
+            <Chip selected onRemove={() => setSourceFilter('ALL')}>
+              {SOURCE_SHORT_LABEL[sourceFilter]}
+            </Chip>
+          )}
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            Temizle
           </Button>
         </div>
-      </Card>
+      )}
 
-      {/* Search & Filter Toolbar */}
-      <Card className="qm-rules-filters-card">
-        <div className="qm-rules-search-row">
-          <div className="qm-vault-search-wrap">
-            <span className="qm-vault-search-icon">
-              <Icon name="search" size={18} />
-            </span>
-            <input
-              type="search"
-              className="qm-vault-search-input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Altın kural, formül, konu, ders veya etiket ara (ör. isik, türev, EKOK)..."
-              aria-label="Altın kurallarda ara"
-              data-testid="golden-rules-search"
-            />
-            {search && (
-              <button
-                type="button"
-                className="qm-vault-search-clear"
-                aria-label="Aramayı temizle"
-                onClick={() => setSearch('')}
-              >
-                <Icon name="x" size={15} />
-              </button>
-            )}
-          </div>
-
-          <div className="qm-rules-subject-select">
-            <Select
-              aria-label="Derse göre filtrele"
-              value={subjectFilter}
-              placeholder="Tüm Dersler"
-              options={subjectOptions}
-              onChange={setSubjectFilter}
-            />
-          </div>
-        </div>
-
-        <div className="qm-rules-chips-row">
-          <div className="qm-chip-group" role="group" aria-label="Sınav filtresi">
-            <Chip
-              selected={examFilter === 'ALL'}
-              onClick={() => {
-                setExamFilter('ALL');
-                setSubjectFilter('');
-              }}
-            >
-              Tümü ({allRules.length})
-            </Chip>
-            {EXAM_LIST.map((ex) => {
-              const cnt = allRules.filter((r) => r.exam === ex).length;
-              return (
-                <Chip
-                  key={ex}
-                  selected={examFilter === ex}
-                  onClick={() => {
-                    setExamFilter(ex);
-                    setSubjectFilter('');
-                  }}
-                >
-                  {ex} ({cnt})
-                </Chip>
-              );
-            })}
-          </div>
-
-          <div className="qm-chip-group" role="group" aria-label="Kaynak filtresi">
-            <Chip
-              selected={sourceFilter === 'ALL'}
-              tone="neutral"
-              onClick={() => setSourceFilter('ALL')}
-            >
-              Tüm Kaynaklar
-            </Chip>
-            <Chip
-              selected={sourceFilter === 'question'}
-              tone="warning"
-              onClick={() => setSourceFilter('question')}
-            >
-              Kişisel
-            </Chip>
-            <Chip
-              selected={sourceFilter === 'ai_cache'}
-              tone="info"
-              onClick={() => setSourceFilter('ai_cache')}
-            >
-              AI Rehber
-            </Chip>
-            <Chip
-              selected={sourceFilter === 'ai_note'}
-              tone="violet"
-              onClick={() => setSourceFilter('ai_note')}
-            >
-              Sokratik Özet
-            </Chip>
-          </div>
-        </div>
-
-        {hasActiveFilters && (
-          <div className="qm-rules-filter-summary">
-            <span className="tabular">
-              {filteredRules.length} / {allRules.length} kural gösteriliyor
-            </span>
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Filtreleri Temizle
-            </Button>
-          </div>
-        )}
-      </Card>
-
-      {/* Grouped Editorial Rule Cards */}
+      {/* Grouped Rule Cards */}
       {groupedRules.length === 0 ? (
-        <Card>
+        <Card className="qm-section-card">
           <EmptyState
             icon={hasActiveFilters ? 'search' : 'award'}
-            title={hasActiveFilters ? 'Eşleşen altın kural bulunamadı' : 'Henüz altın kural eklenmemiş'}
-            description={
-              hasActiveFilters
-                ? 'Filtreleri temizleyerek diğer kuralları gör.'
-                : 'Soru detayından Altın Kural ekleyerek formül defterini oluştur.'
-            }
+            title={hasActiveFilters ? 'Kural bulunamadı' : 'Henüz kural yok'}
             action={
               hasActiveFilters ? (
                 <Button variant="secondary" onClick={clearFilters}>
-                  Filtreleri Temizle
+                  Temizle
                 </Button>
               ) : (
                 <Button variant="primary" icon="vault" onClick={() => navigate('#/vault')}>
-                  Soru Kasasına Git
+                  Kasaya Git
                 </Button>
               )
             }
           />
         </Card>
       ) : (
-        <div className="qm-rules-groups">
+        <div className="qm-rules-groups qm-stagger">
           {groupedRules.map((group) => (
             <section key={group.subjectId} className="qm-rules-group">
               <div className="qm-rules-group-head">
@@ -425,11 +344,11 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
                   </h2>
                 </div>
                 <Badge tone="neutral" className="tabular">
-                  {group.items.length} kural
+                  {group.items.length}
                 </Badge>
               </div>
 
-              <div className="qm-rules-grid">
+              <div className="qm-rules-grid qm-stagger">
                 {group.items.map((item) => {
                   const topic = topicById(item.topicId);
                   const isEditing = editingKey === item.id;
@@ -460,10 +379,10 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
                         {isEditing ? (
                           <div className="qm-rule-edit-box">
                             <TextArea
-                              label="Altın Kuralı Düzenle"
+                              label="Kural"
                               value={editDraft}
                               onChange={(e) => setEditDraft(e.target.value)}
-                              placeholder="1-2 cümlelik net kural veya formül..."
+                              placeholder="Kritik kural..."
                               rows={3}
                               data-testid="inline-golden-rule-input"
                             />
@@ -504,11 +423,6 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
                               </span>
                             )}
                             <span>{formatTrDate(item.updatedAt, 'short')}</span>
-                            {item.tags.slice(0, 3).map((tag) => (
-                              <span key={tag} className="qm-rule-tag">
-                                #{tag}
-                              </span>
-                            ))}
                           </div>
 
                           <div className="qm-rule-actions">
@@ -529,7 +443,7 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
                               icon="external-link"
                               onClick={() => navigate(`#/vault/q/${item.questionId}`)}
                             >
-                              Soruya Git
+                              Soru
                             </Button>
                           </div>
                         </div>
@@ -542,29 +456,119 @@ export function GoldenRulesView({ embedded = false }: GoldenRulesViewProps): JSX
           ))}
         </div>
       )}
+
+      {/* Filter Sheet */}
+      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filtrele">
+        <div className="qm-sheet-stack">
+          <div className="qm-sheet-section">
+            <div className="qm-field-label">Sınav</div>
+            <div className="qm-chip-group" role="group" aria-label="Sınav filtresi">
+              <Chip
+                selected={examFilter === 'ALL'}
+                onClick={() => {
+                  setExamFilter('ALL');
+                  setSubjectFilter('');
+                }}
+              >
+                Tümü ({allRules.length})
+              </Chip>
+              {EXAM_LIST.map((ex) => {
+                const cnt = allRules.filter((r) => r.exam === ex).length;
+                return (
+                  <Chip
+                    key={ex}
+                    selected={examFilter === ex}
+                    onClick={() => {
+                      setExamFilter(ex);
+                      setSubjectFilter('');
+                    }}
+                  >
+                    {ex} ({cnt})
+                  </Chip>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="qm-sheet-section">
+            <Select
+              label="Ders"
+              value={subjectFilter}
+              placeholder="Tüm Dersler"
+              options={subjectOptions}
+              onChange={setSubjectFilter}
+            />
+          </div>
+
+          <div className="qm-sheet-section">
+            <div className="qm-field-label">Kaynak</div>
+            <div className="qm-chip-group" role="group" aria-label="Kaynak filtresi">
+              <Chip
+                selected={sourceFilter === 'ALL'}
+                tone="neutral"
+                onClick={() => setSourceFilter('ALL')}
+              >
+                Tümü
+              </Chip>
+              <Chip
+                selected={sourceFilter === 'question'}
+                tone="warning"
+                onClick={() => setSourceFilter('question')}
+              >
+                Kişisel
+              </Chip>
+              <Chip
+                selected={sourceFilter === 'ai_cache'}
+                tone="info"
+                onClick={() => setSourceFilter('ai_cache')}
+              >
+                AI
+              </Chip>
+              <Chip
+                selected={sourceFilter === 'ai_note'}
+                tone="violet"
+                onClick={() => setSourceFilter('ai_note')}
+              >
+                Özet
+              </Chip>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <Button variant="ghost" onClick={clearFilters}>
+              Temizle
+            </Button>
+            <Button variant="primary" onClick={() => setFilterOpen(false)}>
+              Uygula ({filteredRules.length})
+            </Button>
+          </div>
+        </div>
+      </Sheet>
     </div>
   );
 
   if (embedded) return inner;
 
   return (
-    <div className="qm-page">
-      <header className="qm-page-header" style={{ flexWrap: 'wrap' }}>
-        <div>
-          <h1 className="qm-page-title">Altın Kurallar & Formül Defteri</h1>
-          <p className="qm-page-subtitle">
-            Kritik kurallar, tuzaklar ve A5 cep özeti
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="secondary" size="sm" icon="map" onClick={() => navigate('#/vault/map')}>
-            Müfredat Haritası
+    <div className="qm-page qm-vault-page">
+      <PageHeader
+        title="Altın Kurallar"
+        back="#/hub"
+        info="Sorulardan çıkardığın kritik kurallar, tuzaklar ve A5 cep özet PDF çıktısı."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            icon="download"
+            loading={exportingPdf}
+            disabled={filteredRules.length === 0}
+            onClick={() => void handleExportPocketPdf()}
+            data-testid="export-pocket-rules-pdf"
+          >
+            Cep PDF
           </Button>
-          <Button variant="secondary" size="sm" icon="arrow-left" onClick={() => navigate('#/vault')}>
-            Kasaya Dön
-          </Button>
-        </div>
-      </header>
+        }
+      />
       {inner}
     </div>
   );

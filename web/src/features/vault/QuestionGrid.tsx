@@ -61,7 +61,7 @@ export function QuestionGrid({
 
   return (
     <>
-      <div className={`qm-qgrid ${compactCols ? 'compact-cols' : ''}`}>
+      <div className={`qm-qgrid qm-stagger ${compactCols ? 'compact-cols' : ''}`}>
         {slice.map((q) => {
           const topic = topicById(q.topicId);
           const denemeName = q.denemeId ? denemeNames.get(q.denemeId) : null;
@@ -77,7 +77,7 @@ export function QuestionGrid({
               key={q.id}
               role="button"
               tabIndex={0}
-              className={`qm-qcard ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}`}
+              className={`qm-qcard qm-press ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}`}
               onClick={(e) => {
                 if (selectMode || e.shiftKey) {
                   onToggleSelect(q.id, e.shiftKey);
@@ -112,7 +112,7 @@ export function QuestionGrid({
 
               <div className="qm-qcard-body">
                 <div className="qm-qcard-topic">
-                  {topic?.name ?? 'Konu belirtilmedi'}
+                  {topic?.name ?? 'Konu yok'}
                 </div>
                 <div className="qm-qcard-source">
                   {denemeName
@@ -121,7 +121,7 @@ export function QuestionGrid({
                 </div>
 
                 <div className="qm-qcard-badges">
-                  {leech && <Badge tone="danger">Kronik Hata</Badge>}
+                  {leech && <Badge tone="danger">Kronik</Badge>}
                   {blindSpot && <Badge tone="violet">Kör Nokta</Badge>}
                   {u && (
                     <Badge tone={u === 'tam' ? 'success' : u === 'kismen' ? 'warning' : 'violet'}>
@@ -134,7 +134,7 @@ export function QuestionGrid({
                       Kitap
                     </Badge>
                   )}
-                  {isDue && !blindSpot && <Badge tone="warning">Vadesi geldi</Badge>}
+                  {isDue && !blindSpot && <Badge tone="warning">Vade</Badge>}
                   {q.errorTypes.slice(0, 1).map((et) => (
                     <span
                       key={et}
@@ -161,7 +161,7 @@ export function QuestionGrid({
             size="sm"
             onClick={() => setVisibleCount((c) => Math.min(questions.length, c + PAGE_STEP))}
           >
-            Daha fazla göster ({questions.length - visibleCount} kaldı)
+            Daha Fazla ({questions.length - visibleCount})
           </Button>
         </div>
       )}

@@ -15,13 +15,12 @@ export interface FilterBarProps {
 const FILTER_OPTIONS: {
   mode: CleanMode;
   label: string;
-  sub: string;
   icon: IconName;
 }[] = [
-  { mode: 'bw', label: 'Siyah-Beyaz Belge', sub: 'Gölge siler · Baskı netliği', icon: 'file-text' },
-  { mode: 'enhanced', label: 'Sihirli Temizlik', sub: 'Renkli · Gölge dengeler', icon: 'sparkles' },
-  { mode: 'gray', label: 'Gri Tonlama', sub: 'Yüksek kontrast gri', icon: 'layers' },
-  { mode: 'original', label: 'Orijinal', sub: 'Ham fotoğraf', icon: 'image' },
+  { mode: 'bw', label: 'Siyah-Beyaz', icon: 'file-text' },
+  { mode: 'enhanced', label: 'Temizle', icon: 'sparkles' },
+  { mode: 'gray', label: 'Gri', icon: 'layers' },
+  { mode: 'original', label: 'Orijinal', icon: 'image' },
 ];
 
 export function FilterBar({
@@ -47,16 +46,13 @@ export function FilterBar({
               aria-checked={active}
               disabled={busy}
               data-testid={`filter-${opt.mode}`}
-              className={`qm-filter-pill ${active ? 'active' : ''}`}
+              className={`qm-filter-pill qm-press ${active ? 'active' : ''}`}
               onClick={() => onModeChange(opt.mode)}
             >
               <span className="qm-filter-pill-icon">
-                <Icon name={opt.icon} size={18} />
+                <Icon name={opt.icon} size={17} />
               </span>
-              <span className="qm-filter-pill-text">
-                <strong>{opt.label}</strong>
-                <span>{opt.sub}</span>
-              </span>
+              <strong>{opt.label}</strong>
             </button>
           );
         })}
@@ -66,19 +62,19 @@ export function FilterBar({
         {onRotate && (
           <button
             type="button"
-            className="qm-chip"
+            className="qm-chip qm-press"
             disabled={busy}
             onClick={onRotate}
           >
             <Icon name="rotate-cw" size={14} />
-            <span>90° Döndür</span>
+            <span>90°</span>
           </button>
         )}
 
         {onHighQualityChange && (
           <div className="qm-filter-switch">
             <Switch
-              label="Yüksek kalite (2480px)"
+              label="HD"
               checked={highQuality}
               disabled={busy}
               onChange={onHighQualityChange}
@@ -89,7 +85,7 @@ export function FilterBar({
         {onDimPaperChange && (
           <div className="qm-filter-switch">
             <Switch
-              label="Önizlemeyi karart"
+              label="Karart"
               checked={dimPaper}
               onChange={onDimPaperChange}
             />

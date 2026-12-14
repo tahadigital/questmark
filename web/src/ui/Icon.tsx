@@ -80,7 +80,12 @@ export type IconName =
   | 'bell-off'
   | 'compass'
   | 'help-circle'
-  | 'book-open';
+  | 'book-open'
+  | 'info'
+  | 'user'
+  | 'palette'
+  | 'sliders'
+  | 'activity';
 
 const PATHS: Record<IconName, string> = {
   repeat: 'M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
@@ -164,6 +169,12 @@ const PATHS: Record<IconName, string> = {
   compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z',
   'help-circle': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01',
   'book-open': 'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  palette:
+    'M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2v-.5a1.5 1.5 0 0 1 1.5-1.5H17a5 5 0 0 0 5-5 10 10 0 0 0-10-10zM7.5 10.5h.01M10.5 7.5h.01M14.5 7.5h.01M17 11h.01',
+  sliders: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
 };
 
 export interface IconProps extends SVGProps<SVGSVGElement> {

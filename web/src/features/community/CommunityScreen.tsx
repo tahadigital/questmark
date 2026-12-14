@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from 'react';
+import { navigate } from '../../app/router';
 import {
   COMMUNITY_CATEGORIES,
   COMMUNITY_CATEGORY_LABELS,
@@ -31,10 +32,14 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  InfoTip,
   Modal,
+  NavTile,
+  PageHeader,
   Select,
   TextArea,
   TextField,
+  TileGrid,
   type BadgeTone,
   type SelectOption,
 } from '../../ui';
@@ -70,7 +75,7 @@ import {
 import './community.css';
 
 export interface CommunityScreenProps {
-  initialCategory?: CommunityCategory;
+  initialCategory?: CommunityCategory | 'all';
 }
 
 const PAGE_LIMIT = 20;
@@ -126,10 +131,11 @@ function buildSubjectOptions(examType: CommunityExam): SelectOption[] {
 export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
   const settings = useSettings();
 
-  // Filter & search state
-  const [categoryFilter, setCategoryFilter] = useState<CommunityCategory | 'all'>(
-    initialCategory ?? 'all',
+  // Filter & search state: null = big-tile category menu
+  const [activeCategory, setActiveCategory] = useState<CommunityCategory | 'all' | null>(
+    initialCategory ?? null,
   );
+  const categoryFilter: CommunityCategory | 'all' = activeCategory ?? 'all';
   const [examFilter, setExamFilter] = useState<CommunityExam | 'all'>('all');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -152,7 +158,9 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [authorName, setAuthorName] = useState(settings.communityNickname ?? '');
   const [authorTouched, setAuthorTouched] = useState(false);
-  const [postCategory, setPostCategory] = useState<CommunityCategory>(initialCategory ?? 'blog');
+  const [postCategory, setPostCategory] = useState<CommunityCategory>(
+    initialCategory && initialCategory !== 'all' ? initialCategory : 'blog',
+  );
   const [postExam, setPostExam] = useState<CommunityExam>('Genel');
   const [postSubject, setPostSubject] = useState('Genel');
   const [postTitle, setPostTitle] = useState('');
@@ -177,14 +185,43 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
 
   // Track latest request to avoid race conditions
   const activeAbortRef = useRef<AbortController | null>(null);
+  const skipNextInitialLoadRef = useRef(false);
 
-  // Sync initialCategory prop when route query changes
+  // Sync initialCategory prop & hash changes when navigating between menu and category views
   useEffect(() => {
     if (initialCategory) {
-      setCategoryFilter(initialCategory);
-      setPostCategory(initialCategory);
+      setActiveCategory(initialCategory);
+      if (initialCategory !== 'all') {
+        setPostCategory(initialCategory);
+      }
+    } else if (typeof window !== 'undefined' && !window.location.hash.includes('view=all')) {
+      setActiveCategory(null);
     }
   }, [initialCategory]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHash = () => {
+      const h = window.location.hash;
+      if (h === '#/community' || h === '#/community/') {
+        setActiveCategory(null);
+      } else if (h.startsWith('#/community') && h.includes('view=all')) {
+        setActiveCategory('all');
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const openCategory = useCallback((cat: CommunityCategory | 'all') => {
+    setActiveCategory(cat);
+    if (cat === 'all') {
+      navigate('#/community?view=all');
+    } else {
+      setPostCategory(cat);
+      navigate(`#/community?category=${cat}`);
+    }
+  }, []);
 
   // Sync saved nickname into composer before user edits
   useEffect(() => {
@@ -284,17 +321,21 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
   );
 
   useEffect(() => {
+    if (activeCategory === null) return;
+    if (skipNextInitialLoadRef.current) {
+      skipNextInitialLoadRef.current = false;
+      setLoading(false);
+      return;
+    }
     void loadFeed('initial', 0);
     return () => {
       activeAbortRef.current?.abort();
     };
-  }, [loadFeed]);
+  }, [loadFeed, activeCategory]);
 
-  const hasActiveFilters =
-    categoryFilter !== 'all' || examFilter !== 'all' || searchInput.trim().length > 0;
+  const hasActiveFilters = examFilter !== 'all' || searchInput.trim().length > 0;
 
   const handleClearFilters = () => {
-    setCategoryFilter('all');
     setExamFilter('all');
     setSearchInput('');
     setDebouncedSearch('');
@@ -304,7 +345,7 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
     setComposerOpen((prev) => {
       const next = !prev;
       if (next) {
-        if (categoryFilter !== 'all') setPostCategory(categoryFilter);
+        if (activeCategory && activeCategory !== 'all') setPostCategory(activeCategory);
         if (examFilter !== 'all') setPostExam(examFilter);
         setComposerError(null);
       }
@@ -409,6 +450,10 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
       setPosts((prev) => [created.post, ...prev.filter((p) => p.id !== created.post.id)]);
       setTotal((prev) => prev + 1);
       setFeedError(null);
+      if (activeCategory === null) {
+        skipNextInitialLoadRef.current = true;
+        openCategory(postCategory);
+      }
 
       // Reset composer fields
       setPostTitle('');
@@ -692,33 +737,323 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
   };
 
   const canLoadMore = posts.length < total && !loading;
+  const activeTitle =
+    activeCategory === null
+      ? 'Topluluk'
+      : activeCategory === 'all'
+        ? 'Tüm Paylaşımlar'
+        : COMMUNITY_CATEGORY_LABELS[activeCategory];
+
+  const composerSection = composerOpen ? (
+    <Card glass className="qm-comm-composer qm-fade-in" data-testid="community-composer">
+      <div className="qm-comm-composer-head">
+        <div className="qm-comm-title-inline">
+          <h2 className="qm-comm-composer-title">Yeni Paylaşım</h2>
+          <InfoTip text="Hesap gerekmez. Silme anahtarı yalnızca bu cihazda saklanır." />
+        </div>
+        <IconButton
+          icon="x"
+          label="Paylaşım formunu kapat"
+          onClick={() => setComposerOpen(false)}
+        />
+      </div>
+
+      <form className="qm-comm-form" onSubmit={handleSubmitPost} noValidate>
+        <div className="qm-comm-field-block">
+          <span className="qm-field-label">Kategori</span>
+          <div className="qm-chip-group" role="group" aria-label="Paylaşım kategorisi">
+            {COMMUNITY_CATEGORIES.map((cat) => (
+              <Chip
+                key={cat}
+                selected={postCategory === cat}
+                onClick={() => setPostCategory(cat)}
+              >
+                {COMMUNITY_CATEGORY_LABELS[cat]}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="qm-comm-field-block">
+          <span className="qm-field-label">Sınav</span>
+          <div className="qm-chip-group" role="group" aria-label="Sınav türü">
+            {COMMUNITY_EXAMS.map((exam) => (
+              <Chip
+                key={exam}
+                selected={postExam === exam}
+                onClick={() => setPostExam(exam)}
+              >
+                {exam}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="qm-comm-form-row">
+          <TextField
+            label="Takma Ad"
+            placeholder="Anonim Öğrenci"
+            value={authorName}
+            maxLength={COMMUNITY_AUTHOR_MAX}
+            onChange={(e) => {
+              setAuthorTouched(true);
+              setAuthorName(e.target.value);
+            }}
+          />
+          <Select
+            label="Ders"
+            options={subjectOptions}
+            value={postSubject}
+            onChange={setPostSubject}
+          />
+        </div>
+
+        <div className="qm-comm-field-block">
+          <div className="qm-comm-field-head">
+            <label htmlFor="qm-comm-title-input" className="qm-field-label">
+              Başlık
+            </label>
+            <span
+              className={`qm-comm-char-count tabular ${
+                postTitle.trim().length > COMMUNITY_TITLE_MAX ? 'is-over' : ''
+              }`}
+            >
+              {postTitle.trim().length}/{COMMUNITY_TITLE_MAX}
+            </span>
+          </div>
+          <TextField
+            id="qm-comm-title-input"
+            placeholder="Başlık yaz"
+            value={postTitle}
+            maxLength={COMMUNITY_TITLE_MAX}
+            required
+            onChange={(e) => setPostTitle(e.target.value)}
+          />
+        </div>
+
+        <div className="qm-comm-field-block">
+          <div className="qm-comm-field-head">
+            <label htmlFor="qm-comm-body-input" className="qm-field-label">
+              İçerik
+            </label>
+            <span
+              className={`qm-comm-char-count tabular ${
+                postBody.trim().length > COMMUNITY_BODY_MAX ? 'is-over' : ''
+              }`}
+            >
+              {postBody.trim().length}/{COMMUNITY_BODY_MAX}
+            </span>
+          </div>
+          <TextArea
+            id="qm-comm-body-input"
+            rows={5}
+            placeholder={BODY_PLACEHOLDERS[postCategory]}
+            value={postBody}
+            maxLength={COMMUNITY_BODY_MAX}
+            required
+            onChange={(e) => setPostBody(e.target.value)}
+          />
+        </div>
+
+        {/* File Picker & Dropzone */}
+        <div className="qm-comm-field-block">
+          <div className="qm-comm-field-head">
+            <span className="qm-field-label">Dosya</span>
+            <InfoTip text="PDF en fazla 5 MB · PNG, JPEG veya WebP görsel en fazla 3 MB." />
+          </div>
+          {!selectedFile ? (
+            <div
+              className={`qm-comm-dropzone ${isDragging ? 'is-dragging' : ''}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/pdf,image/png,image/jpeg,image/webp"
+                className="qm-comm-file-input"
+                onChange={(e) => handlePickFile(e.target.files?.[0] ?? null)}
+                aria-label="PDF veya görsel seç"
+              />
+              <span className="qm-comm-dropzone-icon">
+                <Icon name="paperclip" size={18} />
+              </span>
+              <span className="qm-comm-dropzone-title">PDF veya görsel seç</span>
+            </div>
+          ) : (
+            <div className="qm-comm-file-preview" data-testid="community-file-preview">
+              <div className="qm-comm-file-preview-main">
+                {filePreviewUrl ? (
+                  <img
+                    src={filePreviewUrl}
+                    alt={selectedFile.name}
+                    className="qm-comm-file-thumb"
+                  />
+                ) : (
+                  <span className="qm-comm-file-badge">PDF</span>
+                )}
+                <div className="qm-comm-file-meta">
+                  <span className="qm-comm-file-name">{selectedFile.name}</span>
+                  <span className="qm-comm-file-size tabular">
+                    {formatFileSize(selectedFile.size)}
+                  </span>
+                </div>
+              </div>
+              <IconButton
+                icon="x"
+                label="Dosyayı kaldır"
+                onClick={() => handlePickFile(null)}
+              />
+            </div>
+          )}
+          {fileError && (
+            <span className="qm-field-error" role="alert">
+              {fileError}
+            </span>
+          )}
+        </div>
+
+        {composerError && (
+          <div className="qm-comm-error-banner" role="alert">
+            <span>{composerError}</span>
+          </div>
+        )}
+
+        <div className="qm-comm-composer-footer">
+          <Button
+            variant="ghost"
+            onClick={() => setComposerOpen(false)}
+            disabled={submittingPost}
+          >
+            Vazgeç
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            icon="send"
+            loading={submittingPost}
+            data-testid="community-submit-post"
+          >
+            {submittingPost ? 'Gönderiliyor…' : 'Paylaş'}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  ) : null;
+
+  if (activeCategory === null) {
+    return (
+      <div className="qm-page qm-community-page" data-testid="community-screen">
+        <PageHeader
+          title="Topluluk"
+          info="Hesap açmadan not, soru, PDF ve strateji paylaş. Silme anahtarı yalnızca bu cihazda saklanır."
+          back="#/hub"
+          actions={
+            <div className="qm-comm-hero-actions">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={composerOpen ? 'x' : 'plus'}
+                onClick={handleOpenComposer}
+                data-testid="community-new-post-btn"
+              >
+                {composerOpen ? 'Kapat' : 'Paylaş'}
+              </Button>
+              <a
+                href={COMMUNITY_WEB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="qm-comm-web-link qm-press"
+                onClick={(e) => handleExternalLinkClick(e, COMMUNITY_WEB_URL)}
+              >
+                <Icon name="external-link" size={14} />
+                <span>Web</span>
+              </a>
+            </div>
+          }
+        />
+
+        {composerSection}
+
+        <TileGrid columns={2}>
+          <NavTile
+            icon="globe"
+            label="Tümü"
+            tone="violet"
+            info="Tüm topluluk paylaşımlarını tek akışta gör."
+            onClick={() => openCategory('all')}
+            data-testid="community-tile-all"
+          />
+          <NavTile
+            icon="book-open"
+            label="Blog"
+            tone="teal"
+            info="Çalışma deneyimleri ve öğrenci yazıları."
+            onClick={() => openCategory('blog')}
+            data-testid="community-tile-blog"
+          />
+          <NavTile
+            icon="help-circle"
+            label="Soru"
+            tone="sky"
+            info="Takıldığın soruları paylaş, çözüm tartış."
+            onClick={() => openCategory('soru')}
+            data-testid="community-tile-soru"
+          />
+          <NavTile
+            icon="file-text"
+            label="PDF Not"
+            tone="amber"
+            info="Ücretsiz özet PDF ve ders notları."
+            onClick={() => openCategory('pdf')}
+            data-testid="community-tile-pdf"
+          />
+          <NavTile
+            icon="compass"
+            label="Strateji"
+            tone="rose"
+            info="Süre yönetimi, turlama ve deneme taktikleri."
+            onClick={() => openCategory('strateji')}
+            data-testid="community-tile-strateji"
+          />
+        </TileGrid>
+      </div>
+    );
+  }
 
   return (
     <div className="qm-page qm-community-page" data-testid="community-screen">
-      {/* Editorial Liquid Glass Header */}
-      <Card glass className="qm-comm-hero">
-        <div className="qm-comm-hero-top">
-          <div className="qm-comm-hero-copy">
-            <span className="qm-comm-beta-badge">
-              <Icon name="users" size={14} />
-              <span>Topluluk &amp; Not Havuzu · BETA</span>
-            </span>
-            <h1 className="qm-comm-hero-title">Not &amp; Soru Havuzu</h1>
-            <p className="qm-comm-hero-desc">
-              Hesap açmadan not, soru ve PDF paylaş.
-            </p>
-          </div>
+      <PageHeader
+        title={activeTitle}
+        info="Hesap açmadan not, soru ve PDF paylaş."
+        back="#/community"
+        actions={
           <div className="qm-comm-hero-actions">
             <Button
               variant="primary"
+              size="sm"
               icon={composerOpen ? 'x' : 'plus'}
               onClick={handleOpenComposer}
               data-testid="community-new-post-btn"
             >
-              {composerOpen ? 'Formu Kapat' : 'Yeni Paylaşım Oluştur'}
+              {composerOpen ? 'Kapat' : 'Paylaş'}
             </Button>
             <Button
               variant="glass"
+              size="sm"
               icon="refresh"
               loading={refreshing}
               onClick={() => void loadFeed('refresh', 0)}
@@ -726,256 +1061,18 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
             >
               Yenile
             </Button>
-            <a
-              href={COMMUNITY_WEB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="qm-comm-web-link"
-              onClick={(e) => handleExternalLinkClick(e, COMMUNITY_WEB_URL)}
-            >
-              <Icon name="external-link" size={15} />
-              <span>Web&apos;de Aç</span>
-            </a>
           </div>
-        </div>
-      </Card>
+        }
+      />
 
-      {/* Expandable Liquid Glass Composer */}
-      {composerOpen && (
-        <Card glass className="qm-comm-composer" data-testid="community-composer">
-          <div className="qm-comm-composer-head">
-            <div>
-              <h2 className="qm-comm-composer-title">Yeni Paylaşım Oluştur</h2>
-              <p className="qm-comm-composer-sub">
-                Hesap gerekmez · Silme anahtarı yalnızca bu cihazda saklanır.
-              </p>
-            </div>
-            <IconButton
-              icon="x"
-              label="Paylaşım formunu kapat"
-              onClick={() => setComposerOpen(false)}
-            />
-          </div>
-
-          <form className="qm-comm-form" onSubmit={handleSubmitPost} noValidate>
-            <div className="qm-comm-field-block">
-              <span className="qm-field-label">Kategori</span>
-              <div className="qm-chip-group" role="group" aria-label="Paylaşım kategorisi">
-                {COMMUNITY_CATEGORIES.map((cat) => (
-                  <Chip
-                    key={cat}
-                    selected={postCategory === cat}
-                    onClick={() => setPostCategory(cat)}
-                  >
-                    {COMMUNITY_CATEGORY_LABELS[cat]}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-
-            <div className="qm-comm-field-block">
-              <span className="qm-field-label">Sınav</span>
-              <div className="qm-chip-group" role="group" aria-label="Sınav türü">
-                {COMMUNITY_EXAMS.map((exam) => (
-                  <Chip
-                    key={exam}
-                    selected={postExam === exam}
-                    onClick={() => setPostExam(exam)}
-                  >
-                    {exam}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-
-            <div className="qm-comm-form-row">
-              <TextField
-                label="Takma Ad (İsteğe bağlı)"
-                placeholder="Anonim Öğrenci"
-                value={authorName}
-                maxLength={COMMUNITY_AUTHOR_MAX}
-                onChange={(e) => {
-                  setAuthorTouched(true);
-                  setAuthorName(e.target.value);
-                }}
-              />
-              <Select
-                label="Ders"
-                options={subjectOptions}
-                value={postSubject}
-                onChange={setPostSubject}
-              />
-            </div>
-
-            <div className="qm-comm-field-block">
-              <div className="qm-comm-field-head">
-                <label htmlFor="qm-comm-title-input" className="qm-field-label">
-                  Başlık
-                </label>
-                <span
-                  className={`qm-comm-char-count tabular ${
-                    postTitle.trim().length > COMMUNITY_TITLE_MAX ? 'is-over' : ''
-                  }`}
-                >
-                  {postTitle.trim().length}/{COMMUNITY_TITLE_MAX}
-                </span>
-              </div>
-              <TextField
-                id="qm-comm-title-input"
-                placeholder="Örn. TYT Paragraf süre taktiğim veya AYT Türev ekstremum notu"
-                value={postTitle}
-                maxLength={COMMUNITY_TITLE_MAX}
-                required
-                onChange={(e) => setPostTitle(e.target.value)}
-              />
-            </div>
-
-            <div className="qm-comm-field-block">
-              <div className="qm-comm-field-head">
-                <label htmlFor="qm-comm-body-input" className="qm-field-label">
-                  İçerik
-                </label>
-                <span
-                  className={`qm-comm-char-count tabular ${
-                    postBody.trim().length > COMMUNITY_BODY_MAX ? 'is-over' : ''
-                  }`}
-                >
-                  {postBody.trim().length}/{COMMUNITY_BODY_MAX}
-                </span>
-              </div>
-              <TextArea
-                id="qm-comm-body-input"
-                rows={5}
-                placeholder={BODY_PLACEHOLDERS[postCategory]}
-                value={postBody}
-                maxLength={COMMUNITY_BODY_MAX}
-                required
-                onChange={(e) => setPostBody(e.target.value)}
-              />
-            </div>
-
-            {/* File Picker & Dropzone */}
-            <div className="qm-comm-field-block">
-              <span className="qm-field-label">PDF Ders Notu veya Soru Görseli (İsteğe bağlı)</span>
-              {!selectedFile ? (
-                <div
-                  className={`qm-comm-dropzone ${isDragging ? 'is-dragging' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => fileInputRef.current?.click()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      fileInputRef.current?.click();
-                    }
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/pdf,image/png,image/jpeg,image/webp"
-                    className="qm-comm-file-input"
-                    onChange={(e) => handlePickFile(e.target.files?.[0] ?? null)}
-                    aria-label="PDF veya görsel seç"
-                  />
-                  <span className="qm-comm-dropzone-icon">
-                    <Icon name="paperclip" size={18} />
-                  </span>
-                  <span className="qm-comm-dropzone-title">
-                    Dosya seç veya buraya sürükleyip bırak
-                  </span>
-                  <span className="qm-comm-dropzone-hint">
-                    PDF en fazla 5 MB · PNG, JPEG veya WebP görsel en fazla 3 MB
-                  </span>
-                </div>
-              ) : (
-                <div className="qm-comm-file-preview" data-testid="community-file-preview">
-                  <div className="qm-comm-file-preview-main">
-                    {filePreviewUrl ? (
-                      <img
-                        src={filePreviewUrl}
-                        alt={selectedFile.name}
-                        className="qm-comm-file-thumb"
-                      />
-                    ) : (
-                      <span className="qm-comm-file-badge">PDF</span>
-                    )}
-                    <div className="qm-comm-file-meta">
-                      <span className="qm-comm-file-name">{selectedFile.name}</span>
-                      <span className="qm-comm-file-size tabular">
-                        {formatFileSize(selectedFile.size)}
-                      </span>
-                    </div>
-                  </div>
-                  <IconButton
-                    icon="x"
-                    label="Dosyayı kaldır"
-                    onClick={() => handlePickFile(null)}
-                  />
-                </div>
-              )}
-              {fileError && (
-                <span className="qm-field-error" role="alert">
-                  {fileError}
-                </span>
-              )}
-            </div>
-
-            {composerError && (
-              <div className="qm-comm-error-banner" role="alert">
-                <span>{composerError}</span>
-              </div>
-            )}
-
-            <div className="qm-comm-composer-footer">
-              <Button
-                variant="ghost"
-                onClick={() => setComposerOpen(false)}
-                disabled={submittingPost}
-              >
-                Vazgeç
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                icon="send"
-                loading={submittingPost}
-                data-testid="community-submit-post"
-              >
-                {submittingPost ? 'Yayınlanıyor…' : 'Paylaş'}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
+      {composerSection}
 
       {/* Filter Bar */}
       <section className="qm-comm-filters" aria-label="Topluluk filtreleri">
-        <div className="qm-comm-filter-row" role="group" aria-label="Kategori filtresi">
-          <Chip selected={categoryFilter === 'all'} onClick={() => setCategoryFilter('all')}>
-            Tümü
-          </Chip>
-          {COMMUNITY_CATEGORIES.map((cat) => (
-            <Chip
-              key={cat}
-              selected={categoryFilter === cat}
-              onClick={() => setCategoryFilter(cat)}
-            >
-              {COMMUNITY_CATEGORY_LABELS[cat]}
-            </Chip>
-          ))}
-        </div>
-
         <div className="qm-comm-filter-row">
           <div className="qm-chip-group" role="group" aria-label="Sınav filtresi">
             <Chip selected={examFilter === 'all'} onClick={() => setExamFilter('all')}>
-              Tüm Sınavlar
+              Tümü
             </Chip>
             {COMMUNITY_EXAMS.map((exam) => (
               <Chip key={exam} selected={examFilter === exam} onClick={() => setExamFilter(exam)}>
@@ -993,7 +1090,7 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
               className="qm-comm-search-input"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Başlık, ders, içerik veya yazar ara…"
+              placeholder="Ara…"
               aria-label="Toplulukta ara"
               data-testid="community-search-input"
             />
@@ -1015,11 +1112,11 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
 
         <div className="qm-comm-filter-meta">
           <span className="tabular">
-            {loading ? 'Paylaşımlar yükleniyor…' : `${total} paylaşım`}
+            {loading ? 'Yükleniyor…' : `${total} paylaşım`}
           </span>
           {hasActiveFilters && (
             <button type="button" className="qm-comm-clear-btn" onClick={handleClearFilters}>
-              Filtreleri Temizle
+              Temizle
             </button>
           )}
         </div>
@@ -1057,8 +1154,7 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
         <Card data-testid="community-offline-state">
           <EmptyState
             icon="globe"
-            title="Topluluk akışına şu an ulaşılamıyor"
-            description="Bağlantını kontrol edip tekrar dene. Yerel soru kasan çevrimdışı çalışır."
+            title="Bağlantı yok"
             action={
               <Button
                 variant="primary"
@@ -1075,24 +1171,15 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
         <Card>
           <EmptyState
             icon="message"
-            title={
-              hasActiveFilters
-                ? 'Filtrelerine uyan paylaşım bulunamadı'
-                : 'Henüz paylaşım yok'
-            }
-            description={
-              hasActiveFilters
-                ? 'Aramayı veya filtreleri temizleyip tüm paylaşımları gör.'
-                : 'İlk notu, soruyu veya PDF’i paylaş.'
-            }
+            title={hasActiveFilters ? 'Sonuç yok' : 'Henüz paylaşım yok'}
             action={
               hasActiveFilters ? (
                 <Button variant="secondary" onClick={handleClearFilters}>
-                  Filtreleri Temizle
+                  Temizle
                 </Button>
               ) : (
                 <Button variant="primary" icon="plus" onClick={handleOpenComposer}>
-                  İlk Paylaşımı Oluştur
+                  Paylaş
                 </Button>
               )
             }
@@ -1100,7 +1187,7 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
         </Card>
       ) : (
         /* Feed Cards */
-        <div className="qm-comm-feed">
+        <div className="qm-comm-feed qm-stagger">
           {posts.map((post) => {
             const isOwned = ownedIds.has(post.id);
             const isLiked = likedIds.has(post.id);
@@ -1233,15 +1320,13 @@ export function CommunityScreen({ initialCategory }: CommunityScreenProps) {
 
                     <button
                       type="button"
-                      className={`qm-comm-action-btn ${commentState?.open ? 'is-active' : ''}`}
+                      className={`qm-comm-action-btn qm-press ${commentState?.open ? 'is-active' : ''}`}
                       onClick={() => handleToggleComments(post.id)}
                       aria-expanded={Boolean(commentState?.open)}
                       data-testid="community-comments-toggle"
                     >
                       <Icon name="message" size={15} />
-                      <span>
-                        {post.category === 'soru' ? 'Çözüm Tartışması' : 'Yorumlar'}
-                      </span>
+                      <span>{post.category === 'soru' ? 'Çözüm' : 'Yorum'}</span>
                       <span className="tabular">({post.commentCount})</span>
                     </button>
                   </div>

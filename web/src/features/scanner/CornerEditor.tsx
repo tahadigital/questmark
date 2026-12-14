@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Point, Quad } from '../../core/types';
 import { isConvexQuad } from '../../cv';
-import { Badge, Button, Icon } from '../../ui';
+import { Badge, Button, InfoTip } from '../../ui';
 
 export interface CornerEditorProps {
   rawBlob: Blob;
@@ -60,17 +60,22 @@ export function CornerEditor({
 
   useEffect(() => {
     const url = URL.createObjectURL(rawBlob);
+    let active = true;
     setImgUrl(url);
     const img = new Image();
-    img.onload = () => setImgEl(img);
+    img.onload = () => {
+      if (active) setImgEl(img);
+    };
     img.src = url;
     return () => {
-      URL.revokeObjectURL(url);
+      active = false;
+      img.onload = null;
+      img.onerror = null;
       setImgEl(null);
+      window.setTimeout(() => URL.revokeObjectURL(url), 500);
     };
   }, [rawBlob]);
 
-  // Render 2.5x magnifier loupe while dragging a corner
   useEffect(() => {
     const canvas = loupeCanvasRef.current;
     if (!canvas || !imgEl || !loupePt) return;
@@ -91,7 +96,7 @@ export function CornerEditor({
     ctx.fillRect(0, 0, size, size);
     ctx.drawImage(imgEl, px - sample / 2, py - sample / 2, sample, sample, 0, 0, size, size);
 
-    ctx.strokeStyle = '#2F7A6B';
+    ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(size / 2, 0);
@@ -189,7 +194,6 @@ export function CornerEditor({
   const normPts = corners.map(pct);
   const svgPoints = normPts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
 
-  // Even-odd mask path: full rectangle minus inner quad
   const maskPath = `M 0 0 H 100 V 100 H 0 Z M ${normPts[0].x} ${normPts[0].y} L ${normPts[1].x} ${normPts[1].y} L ${normPts[2].x} ${normPts[2].y} L ${normPts[3].x} ${normPts[3].y} Z`;
 
   const midpoints = ([0, 1, 2, 3] as const).map((i) => {
@@ -208,23 +212,26 @@ export function CornerEditor({
       <div className="qm-corner-status-row">
         <div className="qm-corner-badges">
           {!convex ? (
-            <Badge tone="danger">Köşeler kesişiyor — düzeltin</Badge>
+            <Badge tone="danger">Kesişiyor</Badge>
           ) : isFallback ? (
-            <Badge tone="warning">Belge kenarı zayıf — manuel ayarlayın</Badge>
+            <Badge tone="warning">Manuel</Badge>
           ) : (
             <Badge tone="success">
-              Belge kenarı algılandı
-              {confidence != null ? ` (%${Math.round(confidence * 100)})` : ''}
+              Algılandı{confidence != null ? ` %${Math.round(confidence * 100)}` : ''}
             </Badge>
           )}
+          <InfoTip
+            title="Köşeler"
+            text="4 köşeyi belgenin sınırlarına sürükle, ardından Düzelt ile perspektifi düzelt."
+          />
         </div>
 
         <div className="qm-corner-tools">
           <Button size="sm" variant="ghost" icon="sparkles" onClick={onAutoDetect}>
-            Otomatik
+            Oto
           </Button>
           <Button size="sm" variant="ghost" icon="scan" onClick={onFullPage}>
-            Tam Sayfa
+            Tam
           </Button>
           <Button size="sm" variant="ghost" icon="rotate-cw" onClick={onRotate}>
             90°
@@ -249,18 +256,17 @@ export function CornerEditor({
             preserveAspectRatio="none"
             aria-hidden="true"
           >
-            <path d={maskPath} fill="rgba(17, 19, 21, 0.5)" fillRule="evenodd" />
+            <path d={maskPath} fill="rgba(17, 19, 21, 0.52)" fillRule="evenodd" />
             <polygon
               points={svgPoints}
               fill="none"
-              stroke={convex ? '#2F7A6B' : '#CC5546'}
+              stroke={convex ? '#f59e0b' : '#cc5546'}
               strokeWidth="0.7"
               vectorEffect="non-scaling-stroke"
               style={{ strokeWidth: 2.5 }}
             />
           </svg>
 
-          {/* Edge midpoint drag handles */}
           {midpoints.map((m) => (
             <button
               key={`edge-${m.idx}`}
@@ -270,11 +276,10 @@ export function CornerEditor({
               aria-label={`Kenar ${m.idx + 1} taşı`}
               onPointerDown={startDrag({ kind: 'edge', idx: m.idx })}
             >
-              <span className="qm-edge-handle-bar" />
+              <span className="qm-edge-handle-bar qm-corner-pop" />
             </button>
           ))}
 
-          {/* 4 Corner handles (48px touch hit area) */}
           {([0, 1, 2, 3] as const).map((idx) => {
             const p = normPts[idx];
             const isActive = activeDrag?.kind === 'corner' && activeDrag.idx === idx;
@@ -288,12 +293,11 @@ export function CornerEditor({
                 data-testid={`corner-handle-${idx}`}
                 onPointerDown={startDrag({ kind: 'corner', idx })}
               >
-                <span className="qm-corner-handle-ring" />
+                <span className="qm-corner-handle-ring qm-corner-pop" />
               </button>
             );
           })}
 
-          {/* Zoomed 2.5x Loupe Preview */}
           {loupePt && (
             <div
               className={`qm-loupe ${loupePt.x < srcW * 0.5 ? 'qm-loupe-right' : 'qm-loupe-left'}`}
@@ -306,19 +310,17 @@ export function CornerEditor({
       </div>
 
       <div className="qm-corner-apply-row">
-        <span className="qm-corner-tip">
-          <Icon name="scan" size={15} />
-          <span>4 köşeyi sayfa sınırlarına oturtup düzeltin</span>
-        </span>
         <Button
           variant="primary"
-          size="md"
+          size="lg"
           icon="check"
+          fullWidth
           loading={processing}
           disabled={!convex || processing}
           onClick={onApply}
+          data-testid="corner-apply-btn"
         >
-          Düzelt ve Uygula
+          Düzelt
         </Button>
       </div>
     </div>

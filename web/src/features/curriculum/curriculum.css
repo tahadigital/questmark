@@ -4,6 +4,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: clip;
 }
 
@@ -1323,5 +1326,220 @@
   .qm-quiz-summary-actions .qm-btn {
     width: 100%;
     flex: none;
+  }
+}
+
+
+/* ===== v5 Odak Redesign — Curriculum Subject Tiles & Full-Screen Focus Quiz ===== */
+
+.qm-curriculum-page {
+  color: var(--section-ink, var(--text));
+}
+
+.qm-curriculum-page .qm-section-card {
+  background: var(--section-surface, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 18%, var(--border)) !important;
+}
+
+.qm-curr-hero {
+  background:
+    radial-gradient(480px circle at 6% -10%, color-mix(in srgb, var(--section-accent, var(--violet)) 16%, transparent), transparent 64%),
+    var(--section-surface, var(--surface)) !important;
+}
+
+.qm-curr-stage-bar {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 20%, var(--border));
+}
+
+.qm-curr-stage-tab.active {
+  background: var(--section-accent, var(--primary));
+  color: var(--section-accent-ink, #fff);
+  border-color: var(--section-accent, var(--primary));
+}
+
+.qm-curr-stage-tab.is-missing.active {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+}
+
+.qm-curr-search-input {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 22%, var(--border));
+}
+
+/* Big Colorful Subject Picker Tiles */
+.qm-curr-subj-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (min-width: 720px) {
+  .qm-curr-subj-tile-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.qm-curr-subj-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  border: 1.5px solid color-mix(in srgb, var(--subj-color, var(--section-accent)) 32%, var(--border));
+  background: color-mix(in srgb, var(--subj-color, var(--section-accent)) 9%, var(--section-surface, var(--surface)));
+  color: var(--section-ink, var(--text));
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease),
+    box-shadow calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease),
+    border-color calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease);
+}
+
+.qm-curr-subj-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+  border-color: var(--subj-color, var(--section-accent));
+}
+
+.qm-curr-subj-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qm-curr-subj-tile-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--subj-color, var(--section-accent)) 22%, transparent);
+}
+
+.qm-curr-subj-tile-name {
+  font-size: var(--fs-m);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--section-ink, var(--text));
+  overflow-wrap: anywhere;
+}
+
+.qm-curr-subj-tile-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--subj-color, var(--section-accent)) 18%, var(--surface-2));
+  overflow: hidden;
+  margin-top: auto;
+}
+
+.qm-curr-subj-tile-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width calc(var(--dur-2, 260ms) * var(--motion, 1)) var(--ease);
+}
+
+.qm-topic-card {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 16%, var(--border));
+}
+
+.qm-topic-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Full-Screen Focus Layer for Topic Quiz */
+.qm-quiz-focus {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--section-bg, var(--bg));
+}
+
+.qm-quiz-focus-shell {
+  width: 100%;
+  max-width: 680px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-quiz-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.qm-quiz-focus-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.qm-quiz-focus-tags {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.qm-quiz-focus-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.qm-quiz-focus-foot {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.qm-quiz-stem-card {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 24%, var(--border));
+}
+
+.qm-quiz-choice {
+  background: var(--section-surface, var(--surface));
+  border-color: color-mix(in srgb, var(--section-accent, var(--border)) 20%, var(--border));
+}
+
+/* Ensure 5-stage bar fits cleanly without clipping on 412px phones */
+@media (max-width: 520px) {
+  .qm-curr-stage-bar {
+    gap: 3px;
+    padding: 3px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+  }
+
+  .qm-curr-stage-tab {
+    flex: 1 1 auto;
+    flex-shrink: 1;
+    min-width: 0;
+    padding: 6px 6px;
+    gap: 3px;
+    font-size: 11.5px;
+    min-height: 36px;
   }
 }

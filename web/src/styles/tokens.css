@@ -1,69 +1,81 @@
-/* Questmark Design Tokens — Editorial Liquid Glass v3.0 */
+/* Questmark Design Tokens — v5 "Odak" High-Contrast & Section Color System */
 
 :root {
-  /* Light — warm paper, eye-friendly */
-  --bg: #F6F5F1;
-  --surface: #FFFFFF;
-  --surface-2: #EFEDE7;
-  --surface-3: #E6E3DB;
-  --border: #DEDAD0;
-  --text: #1E2227;
-  --text-2: #4E5561;
-  --text-3: #7C838E;
-  --primary: #2F7A6B;
-  --primary-ink: #FFFFFF;
-  --primary-soft: #DCEDE8;
-  --accent: #C98A1E;
-  --accent-soft: #F6EAD2;
-  --success: #3A9468;
-  --success-soft: #DEF2E8;
-  --danger: #CC5546;
-  --danger-soft: #F9E3DF;
-  --info: #4F74CF;
-  --info-soft: #E3EBFA;
-  --muted: #8A8F98;
-  --violet: #9A5EB8;
-  --violet-soft: #EFE3F5;
+  /* Light — warm tinted paper, zero sterile white */
+  --bg: #EEEBE2;
+  --surface: #FAF8F3;
+  --surface-2: #E5E1D5;
+  --surface-3: #D8D3C4;
+  --border: #C7C1B2;
+  --text: #11161C;
+  --text-2: #36404D;
+  --text-3: #576270;
 
-  /* Editorial Liquid Glass — Light (Warm Paper Refraction) */
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-strong: rgba(255, 255, 255, 0.88);
-  --glass-bg-subtle: rgba(246, 245, 241, 0.62);
-  --glass-border: rgba(30, 34, 39, 0.09);
-  --glass-border-outer: rgba(30, 34, 39, 0.09);
+  /* Default primary (teal) */
+  --primary: #0F766E;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #C8EDE5;
+  --accent: #C8760A;
+  --accent-soft: #FBE6BF;
+  --success: #15803D;
+  --success-soft: #CEF3DC;
+  --danger: #C82E29;
+  --danger-soft: #FBDCD9;
+  --info: #2563EB;
+  --info-soft: #D9E6FD;
+  --muted: #66707F;
+  --violet: #7C3AED;
+  --violet-soft: #E9DEFD;
+
+  /* Default Section Color Tokens (review / teal fallback) */
+  --section-bg: #E2F2EE;
+  --section-surface: #F4FBF9;
+  --section-accent: #0D7A6F;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #C4EAE0;
+  --section-ink: #0B2A26;
+  --section-border: #AED8CD;
+  --section-glow: rgba(13, 122, 111, 0.16);
+
+  /* Editorial Liquid Glass — Light */
+  --glass-bg: color-mix(in srgb, var(--section-surface) 82%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--section-surface) 92%, transparent);
+  --glass-bg-subtle: color-mix(in srgb, var(--section-bg) 72%, transparent);
+  --glass-border: color-mix(in srgb, var(--section-ink) 14%, transparent);
+  --glass-border-outer: color-mix(in srgb, var(--section-ink) 14%, transparent);
   --glass-border-strong: rgba(255, 255, 255, 0.85);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(30, 34, 39, 0.04);
-  --glass-shadow: 0 8px 28px rgba(30, 34, 39, 0.08), 0 1px 3px rgba(30, 34, 39, 0.05);
-  --glass-shadow-float: 0 14px 36px rgba(30, 34, 39, 0.14), 0 2px 6px rgba(30, 34, 39, 0.06);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.78), inset 0 -1px 0 rgba(17, 22, 28, 0.05);
+  --glass-shadow: 0 8px 26px rgba(17, 22, 28, 0.09), 0 1px 3px rgba(17, 22, 28, 0.06);
+  --glass-shadow-float: 0 14px 36px rgba(17, 22, 28, 0.15), 0 2px 8px rgba(17, 22, 28, 0.08);
   --glass-blur: 18px;
-  --glass-blur-heavy: 20px;
-  --glass-saturate: 160%;
-  --glass-accent-ink: #8E5E0E;
-  --ambient-emerald: rgba(47, 122, 107, 0.10);
-  --ambient-amber: rgba(201, 138, 30, 0.08);
-  --ambient-info: rgba(79, 116, 207, 0.05);
+  --glass-blur-heavy: 22px;
+  --glass-saturate: 165%;
+  --glass-accent-ink: #8C4E04;
+  --ambient-emerald: rgba(15, 118, 110, 0.12);
+  --ambient-amber: rgba(200, 118, 10, 0.09);
+  --ambient-info: rgba(37, 99, 235, 0.07);
 
   /* Semantic */
   --swipe-right: var(--success);
   --swipe-left: var(--danger);
   --swipe-up: var(--info);
   --swipe-down: var(--muted);
-  --u-tam: #3A9468;
-  --u-kismen: #C98A1E;
-  --u-ezber: #9A5EB8;
-  --err-kavram: #CC5546;
-  --err-islem: #D9822B;
-  --err-dikkat: #4F74CF;
-  --err-yorum: #9A5EB8;
-  --err-kalip: #B8654B;
-  --err-sure: #2C9AA8;
-  --err-diger: #8A8F98;
+  --u-tam: #15803D;
+  --u-kismen: #C8760A;
+  --u-ezber: #7C3AED;
+  --err-kavram: #C82E29;
+  --err-islem: #D97706;
+  --err-dikkat: #2563EB;
+  --err-yorum: #7C3AED;
+  --err-kalip: #B45309;
+  --err-sure: #0E7490;
+  --err-diger: #64748B;
 
   /* Elevation & shape */
-  --shadow-1: 0 1px 2px rgb(30 34 39 / 0.06), 0 1px 3px rgb(30 34 39 / 0.08);
-  --shadow-2: 0 6px 24px rgb(30 34 39 / 0.1);
-  --radius-s: 8px;
-  --radius-m: 14px;
+  --shadow-1: 0 1px 3px rgb(17 22 28 / 0.08), 0 2px 6px rgb(17 22 28 / 0.05);
+  --shadow-2: 0 8px 26px rgb(17 22 28 / 0.13);
+  --radius-s: 10px;
+  --radius-m: 16px;
   --radius-l: 22px;
   --radius-pill: 999px;
 
@@ -86,87 +98,337 @@
   --fs-2xl: 34px;
 
   /* Motion */
-  --dur-1: 120ms;
-  --dur-2: 200ms;
+  --motion: 1;
+  --dur-1: 130ms;
+  --dur-2: 220ms;
   --dur-3: 320ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
 
   /* Layout metrics */
   --tap: 48px;
-  --nav-h: 64px;
-  --rail-w: 244px;
+  --nav-h: 66px;
+  --rail-w: 232px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
+/* ===== Dark Theme Base ===== */
 [data-theme="dark"] {
-  /* Dark — low-glare graphite, not pure black */
-  --bg: #111315;
-  --surface: #181B1E;
-  --surface-2: #202428;
-  --surface-3: #2A2F34;
-  --border: #30363C;
-  --text: #E7E5DF;
-  --text-2: #B4B9C0;
-  --text-3: #858C95;
-  --primary: #5DB5A1;
-  --primary-ink: #0D1F1B;
-  --primary-soft: #1D332E;
-  --accent: #E0A63F;
-  --accent-soft: #3A2F1C;
-  --success: #5DB585;
-  --success-soft: #1C3427;
-  --danger: #E2766A;
-  --danger-soft: #3A2120;
-  --info: #7C9BE6;
-  --info-soft: #1E283D;
-  --muted: #8E949C;
-  --violet: #B98AD3;
-  --violet-soft: #2E2138;
+  --bg: #0D1117;
+  --surface: #161C24;
+  --surface-2: #1E2631;
+  --surface-3: #283240;
+  --border: #334050;
+  --text: #F2F5F9;
+  --text-2: #C0CAD6;
+  --text-3: #8D99A8;
+  --primary: #2DD4BF;
+  --primary-ink: #05221E;
+  --primary-soft: #113834;
+  --accent: #F59E0B;
+  --accent-soft: #3D2B0D;
+  --success: #4ADE80;
+  --success-soft: #123622;
+  --danger: #F87171;
+  --danger-soft: #3F1B1D;
+  --info: #60A5FA;
+  --info-soft: #172B49;
+  --muted: #94A3B8;
+  --violet: #A78BFA;
+  --violet-soft: #2A1F47;
 
-  /* Editorial Liquid Glass — Dark (Deep Graphite Refraction) */
-  --glass-bg: rgba(24, 27, 30, 0.72);
-  --glass-bg-strong: rgba(24, 27, 30, 0.88);
-  --glass-bg-subtle: rgba(32, 36, 40, 0.60);
-  --glass-border: rgba(231, 229, 223, 0.11);
-  --glass-border-outer: rgba(231, 229, 223, 0.11);
-  --glass-border-strong: rgba(255, 255, 255, 0.17);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
-  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.28);
-  --glass-shadow-float: 0 18px 46px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.34);
+  /* Default Dark Section Color Tokens (review / teal fallback) */
+  --section-bg: #0B1918;
+  --section-surface: #132524;
+  --section-accent: #2DD4BF;
+  --section-accent-ink: #04211D;
+  --section-soft: #153A36;
+  --section-ink: #E8FAF6;
+  --section-border: #204A45;
+  --section-glow: rgba(45, 212, 191, 0.14);
+
+  /* Editorial Liquid Glass — Dark */
+  --glass-bg: color-mix(in srgb, var(--section-surface) 80%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--section-surface) 92%, transparent);
+  --glass-bg-subtle: color-mix(in srgb, var(--section-bg) 72%, transparent);
+  --glass-border: color-mix(in srgb, var(--section-ink) 14%, transparent);
+  --glass-border-outer: color-mix(in srgb, var(--section-ink) 14%, transparent);
+  --glass-border-strong: rgba(255, 255, 255, 0.18);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --glass-shadow-float: 0 18px 46px rgba(0, 0, 0, 0.58), 0 2px 8px rgba(0, 0, 0, 0.36);
   --glass-blur: 20px;
-  --glass-blur-heavy: 20px;
-  --glass-saturate: 150%;
-  --glass-accent-ink: #E0A63F;
-  --ambient-emerald: rgba(93, 181, 161, 0.12);
-  --ambient-amber: rgba(224, 166, 63, 0.09);
-  --ambient-info: rgba(124, 155, 230, 0.07);
+  --glass-blur-heavy: 22px;
+  --glass-saturate: 155%;
+  --glass-accent-ink: #FBBF24;
+  --ambient-emerald: rgba(45, 212, 191, 0.14);
+  --ambient-amber: rgba(245, 158, 11, 0.11);
+  --ambient-info: rgba(96, 165, 250, 0.09);
 
-  --u-tam: #5DB585;
-  --u-kismen: #E0A63F;
-  --u-ezber: #B98AD3;
-  --err-kavram: #E2766A;
-  --err-islem: #E89B4C;
-  --err-dikkat: #7C9BE6;
-  --err-yorum: #B98AD3;
-  --err-kalip: #D8846A;
-  --err-sure: #53BDC9;
-  --err-diger: #8E949C;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 8px 28px rgb(0 0 0 / 0.45);
+  --u-tam: #4ADE80;
+  --u-kismen: #F59E0B;
+  --u-ezber: #A78BFA;
+  --err-kavram: #F87171;
+  --err-islem: #FB923C;
+  --err-dikkat: #60A5FA;
+  --err-yorum: #A78BFA;
+  --err-kalip: #F97316;
+  --err-sure: #22D3EE;
+  --err-diger: #94A3B8;
+  --shadow-1: 0 2px 4px rgb(0 0 0 / 0.42);
+  --shadow-2: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+
+/* ===== Section Color System — Light ===== */
+[data-section="review"] {
+  --section-bg: #E2F2EE;
+  --section-surface: #F4FBF9;
+  --section-accent: #0D7A6F;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #C4EAE0;
+  --section-ink: #0B2A26;
+  --section-border: #AED8CD;
+  --section-glow: rgba(13, 122, 111, 0.16);
+}
+
+[data-section="vault"] {
+  --section-bg: #E5E8FA;
+  --section-surface: #F4F5FD;
+  --section-accent: #4338CA;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #CFD5FA;
+  --section-ink: #161840;
+  --section-border: #BCC3F0;
+  --section-glow: rgba(67, 56, 202, 0.15);
+}
+
+[data-section="add"] {
+  --section-bg: #FAF0DC;
+  --section-surface: #FDF8EC;
+  --section-accent: #C25E00;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #F7DCB0;
+  --section-ink: #341A04;
+  --section-border: #E8C794;
+  --section-glow: rgba(194, 94, 0, 0.15);
+}
+
+[data-section="tools"] {
+  --section-bg: #EDE5FA;
+  --section-surface: #F7F3FD;
+  --section-accent: #6D28D9;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #DDD0FA;
+  --section-ink: #221042;
+  --section-border: #CBB7F2;
+  --section-glow: rgba(109, 40, 217, 0.15);
+}
+
+[data-section="account"] {
+  --section-bg: #FAE6EA;
+  --section-surface: #FDF4F6;
+  --section-accent: #C81E4B;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #F8CCD7;
+  --section-ink: #380B18;
+  --section-border: #ECB4C3;
+  --section-glow: rgba(200, 30, 75, 0.15);
+}
+
+[data-section="personalize"] {
+  --section-bg: #E2F1FA;
+  --section-surface: #F3F9FD;
+  --section-accent: #0369A1;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #C5E4F8;
+  --section-ink: #0A2538;
+  --section-border: #A8D4EF;
+  --section-glow: rgba(3, 105, 161, 0.15);
+}
+
+[data-section="settings"] {
+  --section-bg: #E6ECF2;
+  --section-surface: #F4F7FA;
+  --section-accent: #335375;
+  --section-accent-ink: #FFFFFF;
+  --section-soft: #CFDCE8;
+  --section-ink: #132130;
+  --section-border: #B8C8D8;
+  --section-glow: rgba(51, 83, 117, 0.14);
+}
+
+/* ===== Section Color System — Dark ===== */
+[data-theme="dark"][data-section="review"],
+[data-theme="dark"] [data-section="review"] {
+  --section-bg: #0B1918;
+  --section-surface: #132524;
+  --section-accent: #2DD4BF;
+  --section-accent-ink: #04211D;
+  --section-soft: #153A36;
+  --section-ink: #E8FAF6;
+  --section-border: #204A45;
+  --section-glow: rgba(45, 212, 191, 0.15);
+}
+
+[data-theme="dark"][data-section="vault"],
+[data-theme="dark"] [data-section="vault"] {
+  --section-bg: #0F1224;
+  --section-surface: #181D36;
+  --section-accent: #818CF8;
+  --section-accent-ink: #0E1030;
+  --section-soft: #232A52;
+  --section-ink: #ECEEFE;
+  --section-border: #2E3768;
+  --section-glow: rgba(129, 140, 248, 0.16);
+}
+
+[data-theme="dark"][data-section="add"],
+[data-theme="dark"] [data-section="add"] {
+  --section-bg: #1B130B;
+  --section-surface: #271C11;
+  --section-accent: #F59E0B;
+  --section-accent-ink: #241403;
+  --section-soft: #422D12;
+  --section-ink: #FEF5E7;
+  --section-border: #553B19;
+  --section-glow: rgba(245, 158, 11, 0.16);
+}
+
+[data-theme="dark"][data-section="tools"],
+[data-theme="dark"] [data-section="tools"] {
+  --section-bg: #151024;
+  --section-surface: #201836;
+  --section-accent: #A78BFA;
+  --section-accent-ink: #170C30;
+  --section-soft: #312354;
+  --section-ink: #F2ECFE;
+  --section-border: #42306E;
+  --section-glow: rgba(167, 139, 250, 0.16);
+}
+
+[data-theme="dark"][data-section="account"],
+[data-theme="dark"] [data-section="account"] {
+  --section-bg: #1D1015;
+  --section-surface: #2A171E;
+  --section-accent: #FB7185;
+  --section-accent-ink: #2B0711;
+  --section-soft: #47202D;
+  --section-ink: #FEECEF;
+  --section-border: #5D2B3B;
+  --section-glow: rgba(251, 113, 133, 0.16);
+}
+
+[data-theme="dark"][data-section="personalize"],
+[data-theme="dark"] [data-section="personalize"] {
+  --section-bg: #0B1622;
+  --section-surface: #132233;
+  --section-accent: #38BDF8;
+  --section-accent-ink: #041C2B;
+  --section-soft: #17344E;
+  --section-ink: #E8F6FE;
+  --section-border: #204869;
+  --section-glow: rgba(56, 189, 248, 0.16);
+}
+
+[data-theme="dark"][data-section="settings"],
+[data-theme="dark"] [data-section="settings"] {
+  --section-bg: #10161E;
+  --section-surface: #19222E;
+  --section-accent: #94B4D4;
+  --section-accent-ink: #0B1520;
+  --section-soft: #253447;
+  --section-ink: #EDF3F9;
+  --section-border: #33465E;
+  --section-glow: rgba(148, 180, 212, 0.14);
+}
+
+/* Neutral backgrounds when user disables colorfulBackgrounds */
+[data-colorful="false"],
+[data-colorful="false"] [data-section] {
+  --section-bg: var(--bg);
+  --section-surface: var(--surface);
+  --section-ink: var(--text);
+  --section-border: var(--border);
+  --section-glow: transparent;
+}
+
+/* ===== Personalization Accent Overrides ===== */
+[data-accent="teal"] {
+  --primary: #0F766E;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #C8EDE5;
+}
+[data-theme="dark"][data-accent="teal"] {
+  --primary: #2DD4BF;
+  --primary-ink: #05221E;
+  --primary-soft: #113834;
+}
+
+[data-accent="indigo"] {
+  --primary: #4338CA;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #D6DCFC;
+}
+[data-theme="dark"][data-accent="indigo"] {
+  --primary: #818CF8;
+  --primary-ink: #0E1030;
+  --primary-soft: #232A52;
+}
+
+[data-accent="amber"] {
+  --primary: #C25E00;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #FBE2BC;
+}
+[data-theme="dark"][data-accent="amber"] {
+  --primary: #F59E0B;
+  --primary-ink: #241403;
+  --primary-soft: #422D12;
+}
+
+[data-accent="violet"] {
+  --primary: #6D28D9;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #E5D9FC;
+}
+[data-theme="dark"][data-accent="violet"] {
+  --primary: #A78BFA;
+  --primary-ink: #170C30;
+  --primary-soft: #312354;
+}
+
+[data-accent="rose"] {
+  --primary: #C81E4B;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #FAD4DF;
+}
+[data-theme="dark"][data-accent="rose"] {
+  --primary: #FB7185;
+  --primary-ink: #2B0711;
+  --primary-soft: #47202D;
+}
+
+/* ===== Personalization Text Size ===== */
+[data-text-size="l"] {
+  --fs-xs: 13px;
+  --fs-s: 15.5px;
+  --fs-m: 18px;
+  --fs-l: 22px;
+  --fs-xl: 28px;
+  --fs-2xl: 36px;
 }
 
 /* Crisp solid fallback when browser lacks backdrop-filter support */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root,
   [data-theme="dark"] {
-    --glass-bg: var(--surface);
-    --glass-bg-strong: var(--surface);
+    --glass-bg: var(--section-surface, var(--surface));
+    --glass-bg-strong: var(--section-surface, var(--surface));
     --glass-bg-subtle: var(--surface-2);
-    --glass-border: var(--border);
+    --glass-border: var(--section-border, var(--border));
   }
 }
 
@@ -174,15 +436,16 @@
 @media (prefers-reduced-transparency: reduce) {
   :root,
   [data-theme="dark"] {
-    --glass-bg: var(--surface);
-    --glass-bg-strong: var(--surface);
+    --glass-bg: var(--section-surface, var(--surface));
+    --glass-bg-strong: var(--section-surface, var(--surface));
     --glass-bg-subtle: var(--surface-2);
-    --glass-border: var(--border);
+    --glass-border: var(--section-border, var(--border));
     --glass-highlight: none;
     --glass-blur: 0px;
     --glass-blur-heavy: 0px;
     --ambient-emerald: transparent;
     --ambient-amber: transparent;
     --ambient-info: transparent;
+    --section-glow: transparent;
   }
 }

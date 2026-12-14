@@ -16,7 +16,7 @@ import {
 import { subjectById } from '../../core/taxonomy/subjects';
 import type { ErrorType, Question, Settings, Understanding } from '../../core/types';
 import { applyReviewOutcome, formatNextInterval, type DeckCard } from '../../scheduler';
-import { Badge, Button, Chip, Icon, TextArea, VoiceNoteControl } from '../../ui';
+import { Badge, Button, Chip, Icon, InfoTip, TextArea, VoiceNoteControl } from '../../ui';
 import { CropEditor } from '../capture/CropEditor';
 
 function SolutionImage({ blobId, dimPaper }: { blobId: string; dimPaper: boolean }) {
@@ -48,9 +48,7 @@ export interface Stage2SheetProps {
 /**
  * Stage 2 Solution & Understanding Quality Reveal (§5.2, §5.5, §5.7):
  * - Reveals Kör Nokta badge ONLY here (after Stage 1).
- * - Shows solution images, correctAnswer, personal note & AI note, inline note editor & quick error tags.
- * - Offers inline solution photo upload via CropEditor + AI guide launcher if no solution exists.
- * - Shows 3 crisp understanding quality buttons with live FSRS interval preview & anti-illusion notice.
+ * - Smooth animated reveal, minimal labels, secondary tools collapsed cleanly.
  */
 export function Stage2Sheet({
   card,
@@ -71,6 +69,7 @@ export function Stage2Sheet({
   const subject = subjectById(question.subjectId);
 
   const [selectedError, setSelectedError] = useState<ErrorType | null>(initialErrorType);
+  const [errorsOpen, setErrorsOpen] = useState(Boolean(initialErrorType));
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(question.note);
   const [savingNote, setSavingNote] = useState(false);
@@ -84,7 +83,6 @@ export function Stage2Sheet({
     question.audioNoteId !== null ||
     question.correctAnswer !== null;
 
-  // Compute live FSRS next-interval previews for each of the 3 understanding levels
   const previews = useMemo(() => {
     const now = Date.now();
     const list: Understanding[] = ['tam', 'kismen', 'ezber'];
@@ -130,7 +128,7 @@ export function Stage2Sheet({
       await Questions.update(question.id, { note: noteDraft });
       onQuestionPatched({ note: noteDraft });
       setEditingNote(false);
-      toast('Not güncellendi', 'success');
+      toast('Not kaydedildi', 'success');
     } finally {
       setSavingNote(false);
     }
@@ -149,7 +147,7 @@ export function Stage2Sheet({
     const nextIds = [...question.solutionImageIds, stored.id];
     await Questions.update(question.id, { solutionImageIds: nextIds });
     onQuestionPatched({ solutionImageIds: nextIds });
-    toast('Çözüm fotoğrafı eklendi', 'success');
+    toast('Çözüm eklendi', 'success');
   };
 
   const handleSaveAudio = async (blob: Blob) => {
@@ -160,7 +158,7 @@ export function Stage2Sheet({
       await deleteBlobIfUnreferenced(prevId);
     }
     onQuestionPatched({ audioNoteId: stored.id });
-    toast('Sesli çözüm notu kaydedildi', 'success');
+    toast('Ses kaydedildi', 'success');
   };
 
   const handleDeleteAudio = async () => {
@@ -170,16 +168,16 @@ export function Stage2Sheet({
       await deleteBlobIfUnreferenced(prevId);
     }
     onQuestionPatched({ audioNoteId: null });
-    toast('Sesli çözüm notu silindi', 'info');
+    toast('Ses silindi', 'info');
   };
 
   const guardrailActive = hintLevel > 0 || solutionAssisted || outcome === 'stuck';
 
   return (
-    <div className="qm-stage2-card" data-testid="stage2-panel">
+    <div className="qm-stage2-card qm-stage2-enter" data-testid="stage2-panel">
       {/* Header with Kör Nokta badge (ONLY shown here after Stage 1!) */}
       <div className="qm-stage2-head">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="qm-stage2-head-left">
           <span className="qm-stage2-kicker">ÇÖZÜM / NOT</span>
           {card.isBlindSpot && (
             <Badge tone="violet" data-testid="blindspot-stage2-badge">
@@ -194,12 +192,12 @@ export function Stage2Sheet({
 
         <button
           type="button"
-          className="qm-stage2-flip-back"
+          className="qm-stage2-flip-back qm-press"
           onClick={onBackToFront}
-          title="Soruya geri bak"
+          title="Soruya dön"
         >
           <Icon name="rotate-cw" size={14} />
-          <span>Soruya bak</span>
+          <span>Soru</span>
         </button>
       </div>
 
@@ -214,20 +212,18 @@ export function Stage2Sheet({
         </div>
       ) : (
         <div className="qm-stage2-body">
-          {/* Correct answer highlight */}
           {question.correctAnswer && (
             <div className="qm-stage2-answer-row">
               <span className="qm-stage2-answer-pill">
                 <Icon name="check" size={15} />
-                Doğru cevap: <strong>{question.correctAnswer}</strong>
+                Cevap: <strong>{question.correctAnswer}</strong>
               </span>
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-3)' }}>
-                {question.exam} · {subject?.name ?? question.subjectId}
+              <span className="qm-stage2-subj-meta">
+                {question.exam} · {subject?.short ?? question.subjectId}
               </span>
             </div>
           )}
 
-          {/* Solution Images */}
           {question.solutionImageIds.length > 0 && (
             <div className="qm-stage2-sol-images">
               {question.solutionImageIds.map((bid) => (
@@ -236,19 +232,18 @@ export function Stage2Sheet({
             </div>
           )}
 
-          {/* Personal Note */}
           {editingNote ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="qm-stage2-note-editor">
               <TextArea
-                label="Kişisel Çözüm Notun"
+                label="Not"
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="Kilit adımı veya dikkat edeceğin noktayı yaz…"
+                placeholder="Kilit adım…"
                 autoFocus
               />
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="qm-stage2-note-actions">
                 <Button variant="primary" size="sm" loading={savingNote} onClick={() => void handleSaveNote()}>
-                  Notu Kaydet
+                  Kaydet
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setEditingNote(false)}>
                   Vazgeç
@@ -259,7 +254,7 @@ export function Stage2Sheet({
             question.note.trim() && (
               <div className="qm-stage2-note-box">
                 <div className="qm-stage2-note-head">
-                  <strong>Notun</strong>
+                  <strong>Not</strong>
                   <button
                     type="button"
                     className="qm-inline-link"
@@ -276,7 +271,6 @@ export function Stage2Sheet({
             )
           )}
 
-          {/* Golden Rule callout */}
           {question.goldenRule?.trim() && (
             <div className="qm-stage2-golden-box">
               <div className="qm-stage2-golden-head">
@@ -287,17 +281,15 @@ export function Stage2Sheet({
             </div>
           )}
 
-          {/* AI Note */}
           {question.aiNote.trim() && (
             <div className="qm-stage2-note-box ai">
               <div className="qm-stage2-note-head">
-                <strong>AI / Takılma Notu</strong>
+                <strong>Rehber Notu</strong>
               </div>
               <p style={{ whiteSpace: 'pre-line' }}>{question.aiNote}</p>
             </div>
           )}
 
-          {/* Feynman Voice Solution Note */}
           <VoiceNoteControl
             blobId={question.audioNoteId}
             onSaveAudio={handleSaveAudio}
@@ -305,116 +297,115 @@ export function Stage2Sheet({
             compact
           />
 
-          {/* Missing solution prompt (§5.2) */}
           {!hasSolutionContent && (
             <div className="qm-stage2-empty-sol">
-              <p>Çözüm eklenmemiş — AI rehberini açabilir veya çözüm fotoğrafı ekleyebilirsin.</p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Button variant="secondary" size="sm" icon="sparkles" onClick={onOpenAiGuide}>
-                  AI Rehberini Aç
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="camera"
-                  onClick={() => void handlePickSolutionPhoto()}
-                >
-                  Çözüm Fotoğrafı Ekle
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Quick action tools row (add note / add photo / AI guide) */}
-          {hasSolutionContent && !editingNote && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {!question.note.trim() && (
-                <Button variant="ghost" size="sm" icon="edit" onClick={() => setEditingNote(true)}>
-                  Not ekle
-                </Button>
-              )}
+              <Button variant="secondary" size="sm" icon="sparkles" onClick={onOpenAiGuide}>
+                AI Rehber
+              </Button>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 icon="camera"
                 onClick={() => void handlePickSolutionPhoto()}
               >
-                Çözüm fotosu ekle
-              </Button>
-              <Button variant="ghost" size="sm" icon="sparkles" onClick={onOpenAiGuide}>
-                AI Rehberi
+                Çözüm Ekle
               </Button>
             </div>
           )}
 
-          {/* Quick Error-Tag Picker */}
-          <div className="qm-stage2-errors">
-            <span className="qm-field-label">Hata etiketi (isteğe bağlı)</span>
-            <div className="qm-chip-group">
-              {ERROR_TYPE_PRIMARY.map((et) => (
-                <Chip
-                  key={et}
-                  tone="danger"
-                  selected={selectedError === et}
-                  onClick={() => setSelectedError((cur) => (cur === et ? null : et))}
-                >
-                  {ERROR_TYPE_LABELS[et]}
-                </Chip>
-              ))}
+          {!editingNote && (
+            <div className="qm-stage2-quick-tools">
+              {hasSolutionContent && !question.note.trim() && (
+                <Button variant="ghost" size="sm" icon="edit" onClick={() => setEditingNote(true)}>
+                  Not
+                </Button>
+              )}
+              {hasSolutionContent && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon="camera"
+                    onClick={() => void handlePickSolutionPhoto()}
+                  >
+                    Foto
+                  </Button>
+                  <Button variant="ghost" size="sm" icon="sparkles" onClick={onOpenAiGuide}>
+                    AI
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="alert"
+                onClick={() => setErrorsOpen((o) => !o)}
+              >
+                Hata{selectedError ? ' · 1' : ''}
+              </Button>
             </div>
-          </div>
+          )}
+
+          {errorsOpen && (
+            <div className="qm-stage2-errors qm-fade-in">
+              <div className="qm-chip-group">
+                {ERROR_TYPE_PRIMARY.map((et) => (
+                  <Chip
+                    key={et}
+                    tone="danger"
+                    selected={selectedError === et}
+                    onClick={() => setSelectedError((cur) => (cur === et ? null : et))}
+                  >
+                    {ERROR_TYPE_LABELS[et]}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Stage 2 Footer: 3 Crisp Understanding Quality Buttons */}
+      {/* Stage 2 Footer: 3 Crisp Understanding Buttons */}
       {!cropBlob && (
         <div className="qm-stage2-footer">
           <div className="qm-stage2-prompt-row">
-            <strong>Bu soruyu ne kadar kavradın?</strong>
+            <strong>Kavrama</strong>
             {guardrailActive && (
-              <span className="qm-guardrail-note">
-                İpucu/takılma koruması: hızlı atlama kapalı
-              </span>
+              <InfoTip
+                title="Koruma Aktif"
+                text="İpucu veya takılma sonrası hızlı aralık atlama kapalı tutulur; kart daha erken tekrar gelir."
+              />
             )}
           </div>
 
           <div className="qm-u-grid">
             <button
               type="button"
-              className="qm-u-btn u-tam"
+              className="qm-u-btn qm-press u-tam"
               data-testid="u-btn-tam"
               onClick={() => onSelectUnderstanding('tam', selectedError)}
             >
-              <span className="qm-u-top">
-                <span className="qm-kbd">1</span>
-                <span className="qm-u-interval tabular">{previews.tam.interval}</span>
-              </span>
+              <span className="qm-u-interval tabular">{previews.tam.interval}</span>
               <span className="qm-u-label">{UNDERSTANDING_LABELS.tam}</span>
             </button>
 
             <button
               type="button"
-              className="qm-u-btn u-kismen"
+              className="qm-u-btn qm-press u-kismen"
               data-testid="u-btn-kismen"
               onClick={() => onSelectUnderstanding('kismen', selectedError)}
             >
-              <span className="qm-u-top">
-                <span className="qm-kbd">2</span>
-                <span className="qm-u-interval tabular">{previews.kismen.interval}</span>
-              </span>
+              <span className="qm-u-interval tabular">{previews.kismen.interval}</span>
               <span className="qm-u-label">{UNDERSTANDING_LABELS.kismen}</span>
             </button>
 
             <button
               type="button"
-              className="qm-u-btn u-ezber"
+              className="qm-u-btn qm-press u-ezber"
               data-testid="u-btn-ezber"
               onClick={() => onSelectUnderstanding('ezber', selectedError)}
             >
-              <span className="qm-u-top">
-                <span className="qm-kbd">3</span>
-                <span className="qm-u-interval tabular">{previews.ezber.interval}</span>
-              </span>
+              <span className="qm-u-interval tabular">{previews.ezber.interval}</span>
               <span className="qm-u-label">{UNDERSTANDING_LABELS.ezber}</span>
             </button>
           </div>
