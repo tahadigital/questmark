@@ -13,6 +13,7 @@ export { Button, type ButtonProps } from './Button';
 export { Card, type CardProps } from './Card';
 export { Chip, type ChipProps, type ChipTone } from './Chip';
 export { ChipGroup, type ChipGroupProps, type ChipOption } from './ChipGroup';
+export { ConfettiBurst, type ConfettiBurstProps } from './ConfettiBurst';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FilterSheet, type FilterSection, type FilterSheetProps } from './FilterSheet';
@@ -30,6 +31,7 @@ export {
 } from './NavTile';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
+export { QuestMascot, type MascotMood, type QuestMascotProps } from './QuestMascot';
 export { QuestionThumb, type QuestionThumbProps } from './QuestionThumb';
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './SegmentedControl';
 export { Select, type SelectOption, type SelectProps } from './Select';
@@ -49,3 +51,4 @@ export {
   type VoicePlayerProps,
   type VoiceRecorderProps,
 } from './VoiceNote';
+export { XpPop, type XpPopProps } from './XpPop';

@@ -107,23 +107,37 @@
   justify-content: center;
   gap: var(--space-3);
   cursor: pointer;
+  transition: transform calc(100ms * var(--motion, 1)) var(--ease),
+    box-shadow calc(100ms * var(--motion, 1)) var(--ease);
 }
 
 .qm-scanner-big-tile.tone-primary {
   background: linear-gradient(
     135deg,
     var(--section-accent, var(--accent)) 0%,
-    color-mix(in srgb, var(--section-accent, var(--accent)) 76%, #7c2d12) 100%
+    color-mix(in srgb, var(--section-accent, var(--accent)) 78%, #7c2d12) 100%
   );
   color: var(--section-accent-ink, #ffffff);
-  box-shadow: 0 14px 28px color-mix(in srgb, var(--section-accent, var(--accent)) 32%, transparent);
+  border-color: color-mix(in srgb, var(--section-accent, var(--accent)) 70%, #000000);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 62%, #000000),
+    0 12px 24px color-mix(in srgb, var(--section-accent, var(--accent)) 28%, transparent);
+}
+
+.qm-scanner-big-tile.tone-primary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 62%, #000000);
 }
 
 .qm-scanner-big-tile.tone-secondary {
   background: var(--section-surface, var(--surface));
   color: var(--section-ink, var(--text));
-  border-color: color-mix(in srgb, var(--section-accent, var(--accent)) 30%, var(--border));
-  box-shadow: var(--shadow-1);
+  border-color: color-mix(in srgb, var(--section-accent, var(--accent)) 36%, var(--border));
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 22%, var(--border));
+}
+
+.qm-scanner-big-tile.tone-secondary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 22%, var(--border));
 }
 
 .qm-scanner-big-icon {
@@ -883,6 +897,14 @@
   justify-content: center;
   gap: var(--space-3);
   cursor: pointer;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 24%, var(--border));
+  transition: transform calc(100ms * var(--motion, 1)) var(--ease),
+    box-shadow calc(100ms * var(--motion, 1)) var(--ease);
+}
+
+.qm-pdf-drop-tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 24%, var(--border));
 }
 
 .qm-pdf-drop-icon {

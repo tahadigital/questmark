@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScores } from '../../core/db/repos';
 import type { GoldenRuleItem } from '../../core/goldenRules';
+import { recordXpEvent, XP_EVENT_AMOUNTS } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { formatDuration } from '../../core/time';
-import { Badge, Button, Card, FocusExit, Icon, InfoTip } from '../../ui';
+import { Badge, Button, Card, ConfettiBurst, FocusExit, Icon, InfoTip, QuestMascot, XpPop } from '../../ui';
 import { MATCH_DECKS, TRAP_STATEMENTS } from './knowledgeBank';
 import {
   buildInstantsFeed,
@@ -59,6 +61,11 @@ export function InstantsGame({
   const [totalSwipes, setTotalSwipes] = useState(0);
   const [finished, setFinished] = useState(false);
   const [durationSec, setDurationSec] = useState(0);
+  const [xpPop, setXpPop] = useState<{ amount: number; combo: number; key: number }>({
+    amount: 0,
+    combo: 0,
+    key: 0,
+  });
 
   const startedAtRef = useRef<number>(Date.now());
   const savedRef = useRef<boolean>(false);
@@ -83,6 +90,9 @@ export function InstantsGame({
         finalSwipes > 0 ? Math.round((finalUnderstood / finalSwipes) * 100) : 100;
       const detail =
         userRules.length > 0 ? 'Kişisel Kurallar + ÖSYM' : 'ÖSYM Instants Karması';
+      playSound('celebrate');
+      triggerHaptic('success');
+      void recordXpEvent('play_round');
       void GameScores.record({
         mode: 'instants',
         score: finalScore,
@@ -137,6 +147,19 @@ export function InstantsGame({
       setMultiplier(scored.multiplier);
       setUnderstoodCount(nextUnderstood);
       setTotalSwipes(nextSwipes);
+
+      if (understood) {
+        playSound(scored.nextStreak >= 3 ? 'combo' : 'correct', { combo: scored.nextStreak });
+        triggerHaptic('success');
+        setXpPop((prev) => ({
+          amount: scored.delta,
+          combo: scored.nextStreak,
+          key: prev.key + 1,
+        }));
+      } else {
+        playSound('wrong');
+        triggerHaptic('error');
+      }
 
       setOutcomes((prev) => {
         const copy = [...prev];
@@ -193,7 +216,10 @@ export function InstantsGame({
     reduceMotion: prefersReduced,
     onSwipe: handleSwipeDecision,
     onTap: () => {
-      if (!finished) setRevealed((r) => !r);
+      if (!finished) {
+        playSound('pop');
+        setRevealed((r) => !r);
+      }
     },
     onHoldChange: setHolding,
   });
@@ -250,19 +276,21 @@ export function InstantsGame({
     const accuracy = totalSwipes > 0 ? Math.round((understoodCount / totalSwipes) * 100) : 100;
     return (
       <div className="qm-play-stage qm-pop-in" data-testid="instants-summary">
+        <ConfettiBurst active />
         <div className="qm-play-topbar">
           <FocusExit onExit={onBack} label="Oyunlara dön" />
-          <Badge tone="success">
-            <Icon name="trophy" size={13} />
-            <span>Tamamlandı</span>
-          </Badge>
+          <div className="qm-play-hud-pills">
+            <Badge tone="warning">+{XP_EVENT_AMOUNTS.play_round} XP</Badge>
+            <Badge tone="success">
+              <Icon name="trophy" size={13} />
+              <span>Tamamlandı</span>
+            </Badge>
+          </div>
         </div>
 
         <Card glass className="qm-play-summary-card">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-emerald qm-play-trophy-pop">
-              <Icon name="sparkles" size={26} />
-            </div>
+            <QuestMascot mood={bestStreak >= 3 ? 'fire' : 'cheer'} size={72} />
             <div>
               <h2 className="qm-play-summary-title">Tur Bitti</h2>
               {replayedTotal > 0 && (
@@ -316,7 +344,10 @@ export function InstantsGame({
           <span className="qm-play-hud-pill tabular">
             {index + 1}/{queue.length}
           </span>
-          <span className="qm-play-hud-pill qm-play-hud-accent tabular" data-testid="instants-streak">
+          <span
+            className={`qm-play-hud-pill qm-play-hud-accent tabular ${streak >= 2 ? 'is-hot' : ''}`}
+            data-testid="instants-streak"
+          >
             <Icon name="flame" size={14} />
             <span>{streak}</span>
             {multiplier > 1 && <strong>×{multiplier}</strong>}
@@ -407,6 +438,7 @@ export function InstantsGame({
 
       {/* Vertical Liquid Glass Story Card Stack */}
       <div className="qm-instants-card-stage">
+        <XpPop amount={xpPop.amount} combo={xpPop.combo} triggerKey={xpPop.key} />
         {nextCard && <div className="qm-instants-card-peek" aria-hidden="true" />}
 
         <div

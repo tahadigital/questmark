@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MotionLevel } from '../core/types';
-import { BrandMark } from '../ui';
+import { BrandMark, QuestMascot } from '../ui';
 
 function shouldSkipSplashInitially(motion: MotionLevel): boolean {
   if (motion === 'off') return true;
@@ -31,8 +31,8 @@ export function LaunchSplash({ motion }: { motion: MotionLevel }): JSX.Element |
     }
     if (phase === 'done') return;
 
-    const holdMs = motion === 'reduced' ? 320 : 540;
-    const totalMs = motion === 'reduced' ? 520 : 800;
+    const holdMs = motion === 'reduced' ? 320 : 560;
+    const totalMs = motion === 'reduced' ? 520 : 820;
 
     const leaveTimer = window.setTimeout(() => setPhase('leaving'), holdMs);
     const doneTimer = window.setTimeout(() => setPhase('done'), totalMs);
@@ -52,9 +52,12 @@ export function LaunchSplash({ motion }: { motion: MotionLevel }): JSX.Element |
       aria-hidden="true"
     >
       <div className="qm-splash-mark">
-        <BrandMark size={76} variant="tile" />
+        <QuestMascot mood="cheer" size={88} />
       </div>
-      <div className="qm-splash-word">Questmark</div>
+      <div className="qm-splash-brand-row">
+        <BrandMark size={24} variant="tile" />
+        <span className="qm-splash-word">Questmark</span>
+      </div>
     </div>
   );
 }

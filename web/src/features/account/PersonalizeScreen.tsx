@@ -1,5 +1,7 @@
 import { updateSettings, useSettings } from '../../core/settings';
+import { playSound, setSoundEnabledCache, triggerHaptic } from '../../core/sound';
 import {
+  Button,
   Card,
   Icon,
   InfoTip,
@@ -43,6 +45,7 @@ const DEFAULT_PERSONALIZATION = {
   motion: 'full' as MotionLevel,
   colorfulBackgrounds: true,
   textSize: 'm' as TextSize,
+  soundEffects: true,
 };
 
 function initialsFromName(name: string): string {
@@ -55,7 +58,10 @@ function initialsFromName(name: string): string {
 export function PersonalizeScreen(): JSX.Element {
   const settings = useSettings();
   const profile = settings.profile ?? DEFAULT_PROFILE;
-  const pers = settings.personalization ?? DEFAULT_PERSONALIZATION;
+  const pers = {
+    ...DEFAULT_PERSONALIZATION,
+    ...(settings.personalization ?? {}),
+  };
 
   const activeSwatch = ACCENT_SWATCHES.find((s) => s.id === pers.accent) ?? ACCENT_SWATCHES[0];
   const initials = initialsFromName(profile.name);
@@ -75,15 +81,32 @@ export function PersonalizeScreen(): JSX.Element {
       motion: MotionLevel;
       colorfulBackgrounds: boolean;
       textSize: TextSize;
+      soundEffects: boolean;
     }>,
   ) => {
     const next = { ...pers, ...patch };
     const reduceMotion =
       next.motion === 'off' ? true : next.motion === 'reduced' ? true : 'system';
+    if (patch.soundEffects !== undefined) {
+      setSoundEnabledCache(patch.soundEffects);
+    }
     void updateSettings({
       personalization: next,
       reduceMotion,
     });
+  };
+
+  const handleToggleSound = (enabled: boolean) => {
+    patchPersonalization({ soundEffects: enabled });
+    if (enabled) {
+      playSound('pop', { force: true });
+      triggerHaptic('light');
+    }
+  };
+
+  const handlePreviewSound = () => {
+    playSound('correct', { combo: 2, force: true });
+    triggerHaptic('success');
   };
 
   const previewBg = pers.colorfulBackgrounds
@@ -95,7 +118,7 @@ export function PersonalizeScreen(): JSX.Element {
       <PageHeader
         title="Kişiselleştir"
         back="#/account"
-        info="Tema, vurgu rengi, hareket düzeyi, renkli arka plan ve profil tercihlerin anında uygulanır."
+        info="Tema, vurgu rengi, ses efektleri, hareket düzeyi, renkli arka plan ve profil tercihlerin anında uygulanır."
       />
 
       {/* Live Preview */}
@@ -112,11 +135,20 @@ export function PersonalizeScreen(): JSX.Element {
         <div className="qm-pers-preview-top">
           <div className="qm-pers-preview-avatar">{profile.avatar || '🎯'}</div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 800, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              style={{
+                fontWeight: 800,
+                color: 'var(--text)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {profile.name.trim() || DEFAULT_PROFILE.name}
             </div>
             <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--text-2)' }}>
-              {activeSwatch.label} · {pers.motion === 'full' ? 'Tam' : pers.motion === 'reduced' ? 'Az' : 'Kapalı'}
+              {activeSwatch.label} ·{' '}
+              {pers.motion === 'full' ? 'Tam' : pers.motion === 'reduced' ? 'Az' : 'Kapalı'}
             </div>
           </div>
           <InfoTip text="Yaptığın seçimler uygulama genelinde anında görünür." size={15} />
@@ -125,6 +157,9 @@ export function PersonalizeScreen(): JSX.Element {
           <span className="qm-pers-preview-btn">Başla</span>
           <span className="qm-pers-preview-chip">
             {pers.colorfulBackgrounds ? 'Renkli' : 'Sade'}
+          </span>
+          <span className="qm-pers-preview-chip">
+            {pers.soundEffects ? 'Ses Açık' : 'Sessiz'}
           </span>
           <span className="qm-pers-preview-chip">
             {pers.textSize === 'l' ? 'Büyük' : 'Normal'}
@@ -153,7 +188,10 @@ export function PersonalizeScreen(): JSX.Element {
                 { value: 'light', label: 'Aydınlık' },
                 { value: 'dark', label: 'Karanlık' },
               ]}
-              onChange={(theme) => void updateSettings({ theme })}
+              onChange={(theme) => {
+                playSound('tap');
+                void updateSettings({ theme });
+              }}
             />
           </div>
 
@@ -175,7 +213,11 @@ export function PersonalizeScreen(): JSX.Element {
                     aria-checked={selected}
                     className={`qm-pers-swatch qm-press ${selected ? 'selected' : ''}`}
                     style={{ ['--swatch-hex' as string]: swatch.hex }}
-                    onClick={() => patchPersonalization({ accent: swatch.id })}
+                    onClick={() => {
+                      playSound('tap');
+                      triggerHaptic('light');
+                      patchPersonalization({ accent: swatch.id });
+                    }}
                     data-testid={`accent-swatch-${swatch.id}`}
                   >
                     <span className="qm-pers-swatch-dot">
@@ -196,7 +238,10 @@ export function PersonalizeScreen(): JSX.Element {
               <Switch
                 label="Renkli Arka Plan"
                 checked={pers.colorfulBackgrounds}
-                onChange={(colorfulBackgrounds) => patchPersonalization({ colorfulBackgrounds })}
+                onChange={(colorfulBackgrounds) => {
+                  playSound('tap');
+                  patchPersonalization({ colorfulBackgrounds });
+                }}
               />
             </div>
             <InfoTip
@@ -215,23 +260,45 @@ export function PersonalizeScreen(): JSX.Element {
                 { value: 'm', label: 'Normal' },
                 { value: 'l', label: 'Büyük' },
               ]}
-              onChange={(textSize) => patchPersonalization({ textSize })}
+              onChange={(textSize) => {
+                playSound('tap');
+                patchPersonalization({ textSize });
+              }}
             />
           </div>
         </div>
       </Card>
 
-      {/* Motion */}
+      {/* Motion & Sound */}
       <Card>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           <div className="qm-set-card-head">
             <div className="qm-set-card-title">
-              <h2>Hareket</h2>
+              <h2>Hareket &amp; Ses</h2>
               <InfoTip
-                text="Tam: tüm geçiş ve kart efektleri. Az: daha kısa geçişler. Kapalı: animasyonsuz."
+                text="Animasyon yoğunluğunu ve doğru cevap, kombo, görev tamamlama ses efektlerini ayarla."
                 size={15}
               />
             </div>
+          </div>
+
+          <div className="qm-pers-sound-row" data-testid="personalize-sound-switch">
+            <div style={{ flex: 1, minWidth: 160 }}>
+              <Switch
+                label="Ses Efektleri"
+                checked={pers.soundEffects}
+                onChange={handleToggleSound}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="volume"
+              onClick={handlePreviewSound}
+              data-testid="personalize-sound-preview"
+            >
+              Dene
+            </Button>
           </div>
 
           <div className="qm-field" data-testid="personalize-motion">
@@ -245,7 +312,10 @@ export function PersonalizeScreen(): JSX.Element {
                 { value: 'reduced', label: 'Az' },
                 { value: 'off', label: 'Kapalı' },
               ]}
-              onChange={(motion) => patchPersonalization({ motion })}
+              onChange={(motion) => {
+                playSound('tap');
+                patchPersonalization({ motion });
+              }}
             />
           </div>
         </div>
@@ -288,7 +358,11 @@ export function PersonalizeScreen(): JSX.Element {
                     role="radio"
                     aria-checked={selected}
                     className={`qm-pers-avatar-btn qm-press ${selected ? 'selected' : ''}`}
-                    onClick={() => patchProfile({ avatar: emoji })}
+                    onClick={() => {
+                      playSound('tap');
+                      triggerHaptic('light');
+                      patchProfile({ avatar: emoji });
+                    }}
                   >
                     {emoji}
                   </button>
@@ -300,7 +374,11 @@ export function PersonalizeScreen(): JSX.Element {
                 aria-checked={profile.avatar === initials}
                 className={`qm-pers-avatar-btn qm-press ${profile.avatar === initials ? 'selected' : ''}`}
                 style={{ fontSize: 15 }}
-                onClick={() => patchProfile({ avatar: initials })}
+                onClick={() => {
+                  playSound('tap');
+                  triggerHaptic('light');
+                  patchProfile({ avatar: initials });
+                }}
                 aria-label="Baş harfler"
               >
                 {initials}

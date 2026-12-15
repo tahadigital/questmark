@@ -1,26 +1,26 @@
 /* Shared UI Kit styles — Questmark */
 
-/* Buttons */
+/* Buttons — Tactile 3D Duolingo / Brilliant Depth */
 .qm-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   border-radius: var(--radius-m);
-  border: 1.5px solid transparent;
-  font-weight: 700;
+  border: 2px solid transparent;
+  font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
   transition:
     background calc(var(--dur-1) * var(--motion)) var(--ease),
     border-color calc(var(--dur-1) * var(--motion)) var(--ease),
-    transform calc(var(--dur-1) * var(--motion)) var(--ease-spring),
-    box-shadow calc(var(--dur-1) * var(--motion)) var(--ease),
+    transform calc(95ms * var(--motion)) var(--ease),
+    box-shadow calc(95ms * var(--motion)) var(--ease),
     opacity calc(var(--dur-1) * var(--motion)) var(--ease);
 }
 
 .qm-btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: translateY(3px);
 }
 
 .qm-btn:disabled {
@@ -58,30 +58,45 @@
     var(--section-accent, var(--primary))
   );
   color: var(--section-accent-ink, var(--primary-ink));
+  border-color: var(--section-accent-ledge, color-mix(in srgb, var(--primary) 72%, #000000 28%));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 5px 16px color-mix(in srgb, var(--section-accent, var(--primary)) 34%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 4px 0 var(--section-accent-ledge, color-mix(in srgb, var(--primary) 72%, #000000 28%));
 }
 
 .qm-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
   transform: translateY(-1px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    0 8px 20px color-mix(in srgb, var(--section-accent, var(--primary)) 40%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 5px 0 var(--section-accent-ledge, color-mix(in srgb, var(--primary) 72%, #000000 28%));
+}
+
+.qm-btn-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 var(--section-accent-ledge, color-mix(in srgb, var(--primary) 72%, #000000 28%));
 }
 
 .qm-btn-secondary {
   background: var(--section-surface, var(--surface));
   color: var(--section-ink, var(--text));
   border-color: var(--section-border, var(--border));
-  box-shadow: var(--shadow-1);
+  box-shadow: 0 4px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
 }
 
 .qm-btn-secondary:hover:not(:disabled) {
   background: var(--section-soft, var(--primary-soft));
   border-color: var(--section-accent, var(--primary));
   color: var(--section-accent, var(--primary));
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
+}
+
+.qm-btn-secondary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
 }
 
 .qm-btn-glass {
@@ -90,13 +105,20 @@
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   color: var(--section-ink, var(--text));
   border-color: var(--section-border, var(--glass-border));
-  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    var(--glass-highlight),
+    0 3px 0 var(--section-ledge, color-mix(in srgb, var(--border) 75%, #000000 25%));
 }
 
 .qm-btn-glass:hover:not(:disabled) {
   background: var(--glass-bg-strong);
   border-color: var(--section-accent, var(--primary));
   transform: translateY(-1px);
+}
+
+.qm-btn-glass:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--glass-highlight), 0 1px 0 var(--section-ledge, var(--border));
 }
 
 .qm-btn-ghost {
@@ -109,15 +131,26 @@
   color: var(--section-accent, var(--text));
 }
 
+.qm-btn-ghost:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
 .qm-btn-danger {
   background: var(--danger);
   color: #ffffff;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--danger) 30%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 72%, #000000 28%);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--danger) 68%, #000000 32%);
 }
 
 .qm-btn-danger:hover:not(:disabled) {
   filter: brightness(1.06);
   transform: translateY(-1px);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--danger) 68%, #000000 32%);
+}
+
+.qm-btn-danger:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--danger) 68%, #000000 32%);
 }
 
 .qm-icon-btn {
@@ -163,9 +196,9 @@
 /* Card — section-harmonized high-contrast surface */
 .qm-card {
   background: var(--section-surface, var(--surface));
-  border: 1.5px solid var(--section-border, var(--border));
+  border: 2px solid var(--section-border, var(--border));
   border-radius: var(--radius-m);
-  box-shadow: var(--shadow-1);
+  box-shadow: 0 3px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
   color: var(--section-ink, var(--text));
 }
 
@@ -175,7 +208,9 @@
   -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
   border-color: var(--section-border, var(--glass-border));
   border-radius: var(--radius-l);
-  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    var(--glass-highlight),
+    0 3px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
 }
 
 .qm-card-pad {
@@ -184,12 +219,22 @@
 
 .qm-card-interactive {
   cursor: pointer;
+  box-shadow: 0 4px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
+  transition:
+    transform calc(95ms * var(--motion)) var(--ease),
+    box-shadow calc(95ms * var(--motion)) var(--ease),
+    border-color calc(var(--dur-1) * var(--motion)) var(--ease);
 }
 
 .qm-card-interactive:hover {
   border-color: var(--section-accent, var(--primary));
-  box-shadow: var(--glass-highlight), var(--glass-shadow);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
+}
+
+.qm-card-interactive:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--section-ledge, color-mix(in srgb, var(--border) 78%, #000000 22%));
 }
 
 /* Badge */
@@ -1462,6 +1507,7 @@
   min-width: 0;
   --tile-bg: #D5EFE8;
   --tile-border: #8CCFC0;
+  --tile-ledge: #67B4A3;
   --tile-accent: #0D7A6F;
   --tile-icon-bg: #0D7A6F;
   --tile-icon-ink: #FFFFFF;
@@ -1479,15 +1525,19 @@
   min-height: 124px;
   padding: 16px;
   border-radius: 20px;
-  border: 1.5px solid var(--tile-border);
+  border: 2px solid var(--tile-border);
   background: linear-gradient(
     155deg,
-    color-mix(in srgb, var(--tile-bg) 82%, #ffffff 18%),
+    color-mix(in srgb, var(--tile-bg) 84%, #ffffff 16%),
     var(--tile-bg)
   );
   color: var(--tile-ink);
   text-align: left;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--tile-accent) 12%, transparent);
+  box-shadow: 0 4px 0 var(--tile-ledge);
+  transition:
+    transform calc(95ms * var(--motion)) var(--ease),
+    box-shadow calc(95ms * var(--motion)) var(--ease),
+    border-color calc(var(--dur-1) * var(--motion)) var(--ease);
 }
 
 [data-theme="dark"] .qm-nav-tile {
@@ -1496,17 +1546,18 @@
     color-mix(in srgb, var(--tile-bg) 92%, #ffffff 6%),
     var(--tile-bg)
   );
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 4px 0 var(--tile-ledge);
 }
 
 .qm-nav-tile:hover {
   border-color: var(--tile-accent);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--tile-accent) 22%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--tile-ledge);
 }
 
 .qm-nav-tile:active {
-  transform: scale(0.96);
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--tile-ledge);
 }
 
 .qm-nav-tile-top {
@@ -1588,6 +1639,7 @@
 .qm-tile-tone-teal {
   --tile-bg: #D0EFE7;
   --tile-border: #8ACFC0;
+  --tile-ledge: #5BAFA0;
   --tile-accent: #0D7A6F;
   --tile-icon-bg: #0D7A6F;
   --tile-icon-ink: #FFFFFF;
@@ -1596,6 +1648,7 @@
 .qm-tile-tone-indigo {
   --tile-bg: #D9DEFC;
   --tile-border: #9FA8F0;
+  --tile-ledge: #7481DF;
   --tile-accent: #4338CA;
   --tile-icon-bg: #4338CA;
   --tile-icon-ink: #FFFFFF;
@@ -1604,6 +1657,7 @@
 .qm-tile-tone-amber {
   --tile-bg: #FCE6BD;
   --tile-border: #EBB863;
+  --tile-ledge: #D19432;
   --tile-accent: #C25E00;
   --tile-icon-bg: #C25E00;
   --tile-icon-ink: #FFFFFF;
@@ -1612,6 +1666,7 @@
 .qm-tile-tone-violet {
   --tile-bg: #E4D7FC;
   --tile-border: #B89BF0;
+  --tile-ledge: #926EE2;
   --tile-accent: #6D28D9;
   --tile-icon-bg: #6D28D9;
   --tile-icon-ink: #FFFFFF;
@@ -1620,6 +1675,7 @@
 .qm-tile-tone-rose {
   --tile-bg: #FCD8E1;
   --tile-border: #EC98AF;
+  --tile-ledge: #D56B8A;
   --tile-accent: #C81E4B;
   --tile-icon-bg: #C81E4B;
   --tile-icon-ink: #FFFFFF;
@@ -1628,6 +1684,7 @@
 .qm-tile-tone-sky {
   --tile-bg: #CFEAFB;
   --tile-border: #83C4EC;
+  --tile-ledge: #4EA3D9;
   --tile-accent: #0369A1;
   --tile-icon-bg: #0369A1;
   --tile-icon-ink: #FFFFFF;
@@ -1636,6 +1693,7 @@
 .qm-tile-tone-lime {
   --tile-bg: #DCF2C4;
   --tile-border: #9CD16A;
+  --tile-ledge: #73B23B;
   --tile-accent: #3F7D12;
   --tile-icon-bg: #3F7D12;
   --tile-icon-ink: #FFFFFF;
@@ -1644,6 +1702,7 @@
 .qm-tile-tone-slate {
   --tile-bg: #D8E2EC;
   --tile-border: #9DB2C8;
+  --tile-ledge: #7690AB;
   --tile-accent: #335375;
   --tile-icon-bg: #335375;
   --tile-icon-ink: #FFFFFF;
@@ -1654,6 +1713,7 @@
 [data-theme="dark"] .qm-tile-tone-teal {
   --tile-bg: #112B29;
   --tile-border: #1F5751;
+  --tile-ledge: #081816;
   --tile-accent: #2DD4BF;
   --tile-icon-bg: #2DD4BF;
   --tile-icon-ink: #04211D;
@@ -1662,6 +1722,7 @@
 [data-theme="dark"] .qm-tile-tone-indigo {
   --tile-bg: #171D3B;
   --tile-border: #313D75;
+  --tile-ledge: #0A0E22;
   --tile-accent: #818CF8;
   --tile-icon-bg: #818CF8;
   --tile-icon-ink: #0E1030;
@@ -1670,6 +1731,7 @@
 [data-theme="dark"] .qm-tile-tone-amber {
   --tile-bg: #2D1F0D;
   --tile-border: #664518;
+  --tile-ledge: #170F05;
   --tile-accent: #F59E0B;
   --tile-icon-bg: #F59E0B;
   --tile-icon-ink: #241403;
@@ -1678,6 +1740,7 @@
 [data-theme="dark"] .qm-tile-tone-violet {
   --tile-bg: #22173B;
   --tile-border: #4B3380;
+  --tile-ledge: #110B21;
   --tile-accent: #A78BFA;
   --tile-icon-bg: #A78BFA;
   --tile-icon-ink: #170C30;
@@ -1686,6 +1749,7 @@
 [data-theme="dark"] .qm-tile-tone-rose {
   --tile-bg: #2F151F;
   --tile-border: #6D2E45;
+  --tile-ledge: #19090F;
   --tile-accent: #FB7185;
   --tile-icon-bg: #FB7185;
   --tile-icon-ink: #2B0711;
@@ -1694,6 +1758,7 @@
 [data-theme="dark"] .qm-tile-tone-sky {
   --tile-bg: #102436;
   --tile-border: #1E4E73;
+  --tile-ledge: #07131E;
   --tile-accent: #38BDF8;
   --tile-icon-bg: #38BDF8;
   --tile-icon-ink: #041C2B;
@@ -1702,6 +1767,7 @@
 [data-theme="dark"] .qm-tile-tone-lime {
   --tile-bg: #1A2B12;
   --tile-border: #3B6423;
+  --tile-ledge: #0C1608;
   --tile-accent: #84CC16;
   --tile-icon-bg: #84CC16;
   --tile-icon-ink: #132404;
@@ -1710,6 +1776,7 @@
 [data-theme="dark"] .qm-tile-tone-slate {
   --tile-bg: #1A2430;
   --tile-border: #374B63;
+  --tile-ledge: #0C1219;
   --tile-accent: #94B4D4;
   --tile-icon-bg: #94B4D4;
   --tile-icon-ink: #0B1520;
@@ -1752,4 +1819,166 @@
   background: var(--section-soft, var(--primary-soft));
   color: var(--section-accent, var(--primary));
 }
+
+/* ===== v5.5 Canlı & Dokunsal Primitives: QuestMascot, ConfettiBurst, XpPop ===== */
+
+.qm-splash-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qm-empty-mascot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* QuestMascot */
+.qm-mascot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.qm-mascot-svg {
+  display: block;
+  overflow: visible;
+}
+
+.qm-mascot-body {
+  transform-origin: 50px 58px;
+  animation: qm-kf-mascot-bob calc(2400ms * var(--motion)) ease-in-out infinite;
+}
+
+.qm-mascot-sleep .qm-mascot-body {
+  animation-duration: calc(3800ms * var(--motion));
+}
+
+.qm-mascot-cheer .qm-mascot-body {
+  animation-duration: calc(1300ms * var(--motion));
+}
+
+.qm-mascot-eyes {
+  transform-origin: 50px 50px;
+  animation: qm-kf-mascot-blink calc(4200ms * var(--motion)) ease-in-out infinite;
+}
+
+.qm-mascot-flame {
+  transform-origin: 50px 56px;
+  animation: qm-kf-mascot-flame calc(900ms * var(--motion)) ease-in-out infinite;
+}
+
+.qm-mascot-sparkles {
+  transform-origin: 50px 24px;
+  animation: qm-kf-mascot-twinkle calc(1200ms * var(--motion)) ease-in-out infinite;
+}
+
+.qm-mascot-wings {
+  transform-origin: 50px 44px;
+  animation: qm-kf-mascot-wings calc(850ms * var(--motion)) ease-in-out infinite;
+}
+
+.qm-mascot-zzz {
+  animation: qm-kf-mascot-zzz calc(2200ms * var(--motion)) ease-in-out infinite;
+}
+
+[data-motion="off"] .qm-mascot-body,
+[data-motion="off"] .qm-mascot-eyes,
+[data-motion="off"] .qm-mascot-flame,
+[data-motion="off"] .qm-mascot-sparkles,
+[data-motion="off"] .qm-mascot-wings,
+[data-motion="off"] .qm-mascot-zzz {
+  animation: none !important;
+}
+
+/* ConfettiBurst */
+.qm-confetti-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.qm-confetti-piece {
+  position: absolute;
+  top: 42%;
+  display: block;
+  background: var(--ccolor, #10b981);
+  animation: qm-kf-confetti calc(var(--cdur, 1000ms) * var(--motion))
+    cubic-bezier(0.16, 0.85, 0.32, 1) calc(var(--cdelay, 0ms) * var(--motion)) forwards;
+}
+
+.qm-confetti-rect {
+  width: 9px;
+  height: 15px;
+  border-radius: 3px;
+}
+
+.qm-confetti-circle {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.qm-confetti-star {
+  background: transparent;
+}
+
+[data-motion="off"] .qm-confetti-burst {
+  display: none;
+}
+
+/* XpPop */
+.qm-xp-pop {
+  position: fixed;
+  left: 50%;
+  top: 32%;
+  z-index: 125;
+  pointer-events: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: qm-kf-xp-pop calc(1000ms * var(--motion)) var(--ease-spring) forwards;
+}
+
+.qm-xp-pop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 16px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  color: #291502;
+  border: 2px solid #b45309;
+  box-shadow: 0 4px 0 #b45309, 0 10px 22px rgba(245, 158, 11, 0.36);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.qm-xp-pop-combo {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #fb7185, #e11d48);
+  color: #ffffff;
+  border: 2px solid #9f1239;
+  box-shadow: 0 3px 0 #9f1239;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+[data-motion="off"] .qm-xp-pop {
+  animation: none;
+  transform: translate(-50%, -18px);
+}
+
 

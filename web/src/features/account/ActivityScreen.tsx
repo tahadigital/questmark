@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { navigate } from '../../app/router';
+import { useDailyQuests } from '../../core/quests';
 import { formatTrDate } from '../../core/time';
 import {
   Button,
@@ -7,6 +8,7 @@ import {
   Icon,
   InfoTip,
   PageHeader,
+  QuestMascot,
   SegmentedControl,
   type IconName,
 } from '../../ui';
@@ -50,6 +52,7 @@ function MetricCard({ label, valueText, icon, tone, info, testId }: MetricCardPr
 export function ActivityScreen(): JSX.Element {
   const [period, setPeriod] = useState<ActivityPeriod>('week');
   const stats = useActivityStats(period);
+  const { xp } = useDailyQuests();
   const [selectedDay, setSelectedDay] = useState<ActivityDayPoint | null>(null);
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export function ActivityScreen(): JSX.Element {
   const animMinutes = useAnimatedNumber(stats.studyMinutes);
   const animStreak = useAnimatedNumber(stats.currentStreak);
   const animActiveDays = useAnimatedNumber(stats.activeDays);
+  const animTotalXp = useAnimatedNumber(xp.totalXp);
 
   const maxBarValue = Math.max(
     1,
@@ -70,6 +74,9 @@ export function ActivityScreen(): JSX.Element {
   const maxSubjectScore = Math.max(1, ...stats.subjects.map((s) => s.score));
 
   const inspectedDay = selectedDay ?? stats.chartDays[stats.chartDays.length - 1] ?? null;
+  const mascotMood =
+    stats.currentStreak >= 3 ? 'fire' : stats.reviewsDone > 0 ? 'cheer' : 'think';
+  const xpPct = Math.round(xp.levelProgress * 100);
 
   return (
     <div className="qm-page qm-acc-page" data-testid="activity-screen">
@@ -78,6 +85,36 @@ export function ActivityScreen(): JSX.Element {
         back="#/account"
         info="Yerel veritabanındaki gerçek soru, tekrar, kronometre ve odak kayıtlarından hesaplanır."
       />
+
+      {/* Level & XP Card with QuestMascot */}
+      <section className="qm-act-level-card qm-pop-in" aria-label="XP" data-testid="activity-xp-card">
+        <QuestMascot mood={mascotMood} size={56} />
+        <div className="qm-acc-xp-bar-wrap">
+          <div className="qm-acc-xp-bar-head tabular">
+            <span className="qm-acc-pill qm-acc-pill-xp">
+              <Icon name="zap" size={12} />
+              Seviye {xp.level}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span>+{xp.todayXp} XP bugün</span>
+              <InfoTip
+                text={`Tekrar, soru ekleme, oyun ve günlük görevlerden XP kazanırsın. Sonraki seviye için ${xp.nextLevelXp} XP kaldı.`}
+                size={14}
+              />
+            </span>
+          </div>
+          <div
+            className="qm-act-metric-value tabular"
+            style={{ fontSize: 'var(--fs-xl, 1.45rem)' }}
+            data-testid="activity-metric-xp"
+          >
+            {animTotalXp} XP
+          </div>
+          <div className="qm-acc-xp-track" aria-label={`Seviye ${xp.level} ilerleme %${xpPct}`}>
+            <div className="qm-acc-xp-fill" style={{ width: `${Math.max(4, xpPct)}%` }} />
+          </div>
+        </div>
+      </section>
 
       {/* Period Switch */}
       <div data-testid="activity-period-switch">

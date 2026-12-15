@@ -1,19 +1,32 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { db } from '../../core/db/db';
 import { Questions } from '../../core/db/repos';
 import { toast } from '../../core/events';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { ERROR_TYPE_LABELS, ERROR_TYPE_PRIMARY } from '../../core/taxonomy/labels';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { formatDuration } from '../../core/time';
 import type { ErrorType, Question, SessionStats } from '../../core/types';
-import { Badge, Button, Card, Chip, FocusExit, Icon, InfoTip, QuestionThumb } from '../../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  ConfettiBurst,
+  FocusExit,
+  Icon,
+  InfoTip,
+  QuestMascot,
+  QuestionThumb,
+} from '../../ui';
 import { computeActivitySummary } from './StreakHeatmap';
 
 export interface SessionSummaryProps {
   stats: SessionStats;
   totalDurationMs: number;
   reviewedCount: number;
+  xpEarned?: number;
   stuckCards: Question[];
   onRetryStuck(): void;
   onRepeatDeck(): void;
@@ -24,6 +37,7 @@ export function SessionSummary({
   stats,
   totalDurationMs,
   reviewedCount,
+  xpEarned,
   stuckCards,
   onRetryStuck,
   onRepeatDeck,
@@ -31,6 +45,12 @@ export function SessionSummary({
 }: SessionSummaryProps): JSX.Element {
   const reviewLogs = useLiveQuery(() => db.reviewLogs.toArray(), [], []) ?? [];
   const activity = computeActivitySummary(reviewLogs);
+  const displayXp = xpEarned ?? Math.max(reviewedCount * 5, 0);
+
+  useEffect(() => {
+    playSound('celebrate');
+    triggerHaptic('success');
+  }, []);
 
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(
     () => new Set(stuckCards.filter((q) => q.bookmarked === 1).map((q) => q.id)),
@@ -66,27 +86,29 @@ export function SessionSummary({
 
   return (
     <div className="qm-summary-page qm-fade-in" data-testid="session-summary">
+      <ConfettiBurst active count={32} />
+
       <div className="qm-summary-topbar">
         <FocusExit onExit={onDone} />
       </div>
 
-      {/* Celebratory Animated Hero */}
+      {/* Celebratory Animated Hero with QuestMascot */}
       <div className="qm-summary-hero qm-pop-in">
-        <div className="qm-summary-celebrate" aria-hidden="true">
-          <span className="qm-confetti c1" />
-          <span className="qm-confetti c2" />
-          <span className="qm-confetti c3" />
-          <span className="qm-confetti c4" />
-          <span className="qm-confetti c5" />
-          <span className="qm-confetti c6" />
-          <div className="qm-summary-check">
-            <Icon name="check" size={34} />
-          </div>
+        <div className="qm-summary-mascot-wrap">
+          <QuestMascot mood="cheer" size={84} />
         </div>
         <h1>Oturum Tamamlandı</h1>
-        <div className="qm-summary-hero-count tabular">
-          <strong>{reviewedCount}</strong>
-          <span>kart · {activity.currentStreak}g seri</span>
+        <div className="qm-summary-badges-row tabular">
+          <div className="qm-summary-hero-count">
+            <strong>{reviewedCount}</strong>
+            <span>kart · {activity.currentStreak}g seri</span>
+          </div>
+          {displayXp > 0 && (
+            <span className="qm-summary-xp-pill" data-testid="summary-xp-badge">
+              <Icon name="zap" size={14} />
+              <span>+{displayXp} XP</span>
+            </span>
+          )}
         </div>
       </div>
 

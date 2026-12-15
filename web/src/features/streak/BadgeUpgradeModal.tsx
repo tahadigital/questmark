@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { on } from '../../core/events';
 import { platform } from '../../core/platform';
 import { useSettings } from '../../core/settings';
+import { playSound, triggerHaptic } from '../../core/sound';
 import {
   getNextMilestone,
   getTierForStreak,
@@ -14,7 +15,7 @@ import type {
   StreakBadgeTier,
   StreakUpgradeEvent,
 } from '../../core/types';
-import { Button, Icon, IconButton, ProgressBar } from '../../ui';
+import { Button, ConfettiBurst, Icon, IconButton, ProgressBar } from '../../ui';
 import { StreakBadgeCrest } from './StreakBadgeCrest';
 import './streak.css';
 
@@ -272,6 +273,8 @@ export function BadgeUpgradeModal({
     if (reduceMotion) {
       setStage('evolved');
       setDisplayCount(target);
+      playSound('celebrate');
+      triggerHaptic('success');
       if (settings.haptics) {
         platform.haptic('success');
       }
@@ -284,6 +287,8 @@ export function BadgeUpgradeModal({
     if (activeEvent.crossedMilestone) {
       setStage('charging');
       setDisplayCount(start);
+      playSound('pop');
+      triggerHaptic('light');
       if (settings.haptics) {
         platform.haptic('light');
       }
@@ -291,12 +296,16 @@ export function BadgeUpgradeModal({
       stageTimer = window.setTimeout(() => {
         setStage('evolved');
         setDisplayCount(target);
+        playSound('celebrate');
+        triggerHaptic('success');
         if (settings.haptics) {
           platform.haptic('success');
         }
       }, 650);
     } else {
       setStage('evolved');
+      playSound('celebrate');
+      triggerHaptic('success');
       if (settings.haptics) {
         platform.haptic('success');
       }
@@ -394,6 +403,7 @@ export function BadgeUpgradeModal({
         }}
       >
         <div className="qm-streak-modal-aura" aria-hidden="true" />
+        <ConfettiBurst active={!reduceMotion && showingEvolved} count={isSpecial ? 32 : 18} />
 
         <div className="qm-streak-modal-close">
           <IconButton icon="x" label="Kapat" onClick={handleClose} />

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScores } from '../../core/db/repos';
 import { platform } from '../../core/platform';
+import { recordXpEvent, XP_EVENT_AMOUNTS } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { formatDuration } from '../../core/time';
-import { Badge, Button, Card, Chip, FocusExit, Icon, InfoTip } from '../../ui';
+import { Badge, Button, Card, Chip, ConfettiBurst, FocusExit, Icon, InfoTip, QuestMascot, XpPop } from '../../ui';
 import { MATCH_DECKS, type MatchDeck } from './knowledgeBank';
 import {
   computeMatchRoundScore,
@@ -38,6 +40,11 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
   const [bestStreak, setBestStreak] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [xpPop, setXpPop] = useState<{ amount: number; combo: number; key: number }>({
+    amount: 0,
+    combo: 0,
+    key: 0,
+  });
 
   const savedRef = useRef(false);
   const mismatchTimerRef = useRef<number | null>(null);
@@ -85,6 +92,18 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
         nextMatched.add(left.pairId);
         const nextStreak = streak + 1;
         const nextBest = Math.max(bestStreak, nextStreak);
+        const isRoundComplete = nextMatched.size >= round.pairs.length;
+        if (isRoundComplete) {
+          playSound('celebrate');
+        } else {
+          playSound(nextStreak >= 3 ? 'combo' : 'correct', { combo: nextStreak });
+        }
+        triggerHaptic('success');
+        setXpPop((prev) => ({
+          amount: 10 * Math.min(3, nextStreak),
+          combo: nextStreak,
+          key: prev.key + 1,
+        }));
         setMatchedIds(nextMatched);
         setStreak(nextStreak);
         setBestStreak(nextBest);
@@ -97,7 +116,7 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
             : `${left.text} ↔ ${right.text}`,
         );
 
-        if (nextMatched.size >= round.pairs.length) {
+        if (isRoundComplete) {
           setFinished(true);
           const nextSeen = new Set(seenPairIds);
           for (const p of round.pairs) nextSeen.add(p.id);
@@ -111,6 +130,7 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
               mistakes,
               duration,
             );
+            void recordXpEvent('play_round');
             void GameScores.record({
               mode: 'memory_match',
               score,
@@ -124,6 +144,8 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
         }
       } else {
         if (haptics) platform.haptic('warning');
+        playSound('wrong');
+        triggerHaptic('error');
         setMistakes((m) => m + 1);
         setStreak(0);
         setMismatchIds({ leftId: left.id, rightId: right.id });
@@ -159,6 +181,9 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
         setSelectedLeft(tile);
         if (selectedRight) {
           evaluatePair(tile, selectedRight);
+        } else {
+          playSound('tap');
+          triggerHaptic('light');
         }
       } else {
         if (selectedRight?.id === tile.id) {
@@ -168,6 +193,9 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
         setSelectedRight(tile);
         if (selectedLeft) {
           evaluatePair(selectedLeft, tile);
+        } else {
+          playSound('tap');
+          triggerHaptic('light');
         }
       }
     },
@@ -198,6 +226,12 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
           <span className="qm-play-hud-pill tabular" data-testid="match-progress">
             {matchedIds.size}/{round.pairs.length}
           </span>
+          {streak >= 2 && (
+            <span className="qm-play-hud-pill qm-play-hud-accent is-hot tabular">
+              <Icon name="flame" size={14} />
+              <span>{streak}x</span>
+            </span>
+          )}
           <span className="qm-play-hud-pill tabular">Hata: {mistakes}</span>
         </div>
 
@@ -233,12 +267,12 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
 
       {finished ? (
         <Card glass className="qm-play-summary-card qm-pop-in" data-testid="memory-match-summary">
+          <ConfettiBurst active />
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-emerald qm-play-trophy-pop">
-              <Icon name="trophy" size={26} />
-            </div>
+            <QuestMascot mood={mistakes === 0 ? 'fire' : 'cheer'} size={72} />
             <div>
               <h2 className="qm-play-summary-title">{activeDeck.title}</h2>
+              <Badge tone="warning">+{XP_EVENT_AMOUNTS.play_round} XP</Badge>
             </div>
           </div>
 
@@ -308,7 +342,9 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
           </div>
 
           {/* 5-Pair (10-Tile) Two-Column Board */}
-          <div className="qm-match-board" data-testid="memory-match-board">
+          <div className="qm-match-board-wrap">
+            <XpPop amount={xpPop.amount} combo={xpPop.combo} triggerKey={xpPop.key} />
+            <div className="qm-match-board" data-testid="memory-match-board">
             <div className="qm-match-col">
               <div className="qm-match-col-head">{activeDeck.leftLabel}</div>
               {round.leftTiles.map((tile) => {
@@ -368,6 +404,7 @@ export function MemoryMatchGame({ haptics, onBack }: MemoryMatchGameProps) {
                 );
               })}
             </div>
+          </div>
           </div>
         </>
       )}

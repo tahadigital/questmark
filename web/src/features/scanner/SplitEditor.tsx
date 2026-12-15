@@ -5,10 +5,12 @@ import { Questions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { cropRect, encode, loadBitmap } from '../../core/image/imageUtils';
 import { platform } from '../../core/platform';
+import { recordXpEvent } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { INTENT_LABELS, INTENT_LIST } from '../../core/taxonomy/labels';
 import type { Intent } from '../../core/types';
 import { suggestQuestionBoxes } from '../../cv';
-import { Badge, Button, Card, Icon, InfoTip } from '../../ui';
+import { Badge, Button, Card, ConfettiBurst, Icon, InfoTip, QuestMascot } from '../../ui';
 import { advanceStickyMeta, MetaForm, recordRecentSubject, useStickyMeta } from '../capture/MetaForm';
 
 export interface SplitBox {
@@ -344,6 +346,9 @@ export function SplitEditor({
       recordRecentSubject(meta.subjectId);
       setMeta(advanceStickyMeta(meta, createdCount));
       platform.haptic('success');
+      playSound('celebrate');
+      triggerHaptic('success');
+      void recordXpEvent('capture', createdCount * 10);
       setSavedCount(createdCount);
       setSubStep('saved');
       toast(`${createdCount} soru kartı kasaya eklendi`, 'success');
@@ -359,19 +364,13 @@ export function SplitEditor({
   if (subStep === 'saved') {
     return (
       <div className="qm-split-saved qm-step-enter" data-testid="split-editor">
-        <div className="qm-save-celebrate" aria-hidden="true">
-          <span className="qm-spark s1" />
-          <span className="qm-spark s2" />
-          <span className="qm-spark s3" />
-          <span className="qm-spark s4" />
-          <div className="qm-save-check-ring">
-            <Icon name="check" size={38} />
-          </div>
-        </div>
+        <ConfettiBurst active count={30} />
+        <QuestMascot mood="cheer" size={80} />
         <h2 className="qm-scanner-saved-title">Kaydedildi!</h2>
-        <Badge tone="success" className="tabular">
-          {savedCount} soru kartı
-        </Badge>
+        <div className="qm-capture-saved-badges tabular">
+          <Badge tone="success">{savedCount} soru</Badge>
+          <Badge tone="warning">+{savedCount * 10} XP</Badge>
+        </div>
         <div className="qm-scanner-saved-actions">
           <Button
             variant="primary"

@@ -8,6 +8,7 @@ import {
 import { StudyStopwatchLogs } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { detectCurriculumSystem, useSettings } from '../../core/settings';
+import { playSound, triggerHaptic } from '../../core/sound';
 import {
   localDateKey,
   MIN_TIMED_STREAK_SEC,
@@ -20,6 +21,7 @@ import {
   Button,
   Card,
   Chip,
+  ConfettiBurst,
   EmptyState,
   FocusExit,
   Icon,
@@ -187,6 +189,14 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [saving, setSaving] = useState(false);
   const [focusDismissed, setFocusDismissed] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
+  const celebrateTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current != null) window.clearTimeout(celebrateTimerRef.current);
+    };
+  }, []);
 
   // Analytics period & manual entry state
   const [period, setPeriod] = useState<AnalyticsPeriod>('today');
@@ -364,6 +374,8 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
     const now = Date.now();
     setNowMs(now);
     setFocusDismissed(false);
+    playSound('pop');
+    triggerHaptic('light');
     updateSw((prev) => ({
       ...prev,
       running: true,
@@ -375,6 +387,8 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
     const now = Date.now();
     setNowMs(now);
     setFocusDismissed(false);
+    playSound('pop');
+    triggerHaptic('light');
     updateSw((prev) => ({
       ...prev,
       running: false,
@@ -423,6 +437,11 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
 
       const subjLabel = selectedSubject?.name ?? 'Ders';
       const durText = formatStudyDurationTr(durationSec);
+      playSound('celebrate');
+      triggerHaptic('success');
+      setShowCelebration(true);
+      if (celebrateTimerRef.current != null) window.clearTimeout(celebrateTimerRef.current);
+      celebrateTimerRef.current = window.setTimeout(() => setShowCelebration(false), 1400);
       toast(`${durText} ${subjLabel} kaydedildi`, 'success');
 
       setNowMs(Date.now());
@@ -611,6 +630,7 @@ export function StudyStopwatch({ initialSubjectId, preloadRequest }: StudyStopwa
 
   return (
     <div className="qm-planner-stopwatch-grid">
+      <ConfettiBurst active={showCelebration} />
       {/* Left Column: Persistent Stopwatch + Manual Entry */}
       <div className="qm-planner-col">
         <Card glass className="qm-sw-hero-card">

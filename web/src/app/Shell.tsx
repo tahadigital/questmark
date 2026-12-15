@@ -3,6 +3,7 @@ import { toast } from '../core/events';
 import { classifyIncomingFiles, enqueueIncomingShare } from '../core/incomingShare';
 import { platform, subscribePlatformIncomingShare } from '../core/platform';
 import { useSettings } from '../core/settings';
+import { playSound, triggerHaptic } from '../core/sound';
 import { daysUntil } from '../core/time';
 import { startAppTour } from '../features/tour';
 import { BrandWordmark, Button, Icon, type IconName, Sheet, ToastHost } from '../ui';
@@ -285,7 +286,10 @@ export function Shell({ route, fullscreen = false, section, children }: ShellPro
                   aria-current={active ? 'page' : undefined}
                   data-tour={tab.dataTour}
                   data-testid={`nav-${tab.id}`}
-                  onClick={() => navigate(tab.href)}
+                  onClick={() => {
+                    playSound('tap');
+                    navigate(tab.href);
+                  }}
                 >
                   <span className="qm-rail-link-left">
                     <Icon name={tab.icon} size={20} />
@@ -364,9 +368,13 @@ export function Shell({ route, fullscreen = false, section, children }: ShellPro
                 aria-current={active ? 'page' : undefined}
                 data-tour={tab.dataTour}
                 data-testid={`mobile-nav-${tab.id}`}
-                onClick={() => navigate(tab.href)}
+                onClick={() => {
+                  playSound('tap');
+                  triggerHaptic('light');
+                  navigate(tab.href);
+                }}
               >
-                <Icon name={tab.icon} size={21} />
+                <Icon key={`${tab.id}-${active ? 'on' : 'off'}`} name={tab.icon} size={21} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -378,7 +386,11 @@ export function Shell({ route, fullscreen = false, section, children }: ShellPro
             aria-label="Ekle"
             data-tour="capture"
             data-testid="mobile-nav-add"
-            onClick={() => setAddOpen(true)}
+            onClick={() => {
+              playSound('pop');
+              triggerHaptic('light');
+              setAddOpen(true);
+            }}
           >
             <Icon name="plus" size={25} />
           </button>
@@ -393,9 +405,13 @@ export function Shell({ route, fullscreen = false, section, children }: ShellPro
                 aria-current={active ? 'page' : undefined}
                 data-tour={tab.dataTour}
                 data-testid={`mobile-nav-${tab.id}`}
-                onClick={() => navigate(tab.href)}
+                onClick={() => {
+                  playSound('tap');
+                  triggerHaptic('light');
+                  navigate(tab.href);
+                }}
               >
-                <Icon name={tab.icon} size={21} />
+                <Icon key={`${tab.id}-${active ? 'on' : 'off'}`} name={tab.icon} size={21} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -412,6 +428,8 @@ export function Shell({ route, fullscreen = false, section, children }: ShellPro
               className={`qm-add-choice qm-tile-tone-${choice.tone} qm-press`}
               data-testid={`add-choice-${choice.id}`}
               onClick={() => {
+                playSound('tap');
+                triggerHaptic('light');
                 setAddOpen(false);
                 navigate(choice.href);
               }}

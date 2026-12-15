@@ -22,6 +22,7 @@ export const DEFAULT_PERSONALIZATION: PersonalizationSettings = {
   motion: 'full',
   colorfulBackgrounds: true,
   textSize: 'm',
+  soundEffects: true,
 };
 
 export const DEFAULT_STREAK_REMINDERS: StreakReminderSettings = {
@@ -117,6 +118,7 @@ function mergeSettings(raw: Partial<Settings> | undefined): Settings {
       ...DEFAULT_PERSONALIZATION,
       ...(raw.personalization ?? {}),
       motion: fallbackMotion,
+      soundEffects: raw.personalization?.soundEffects ?? DEFAULT_PERSONALIZATION.soundEffects,
     },
     ai: {
       ...DEFAULT_SETTINGS.ai,
@@ -193,6 +195,8 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
       localStorage.setItem('qm_motion', next.personalization.motion);
       localStorage.setItem('qm_colorful', String(next.personalization.colorfulBackgrounds));
       localStorage.setItem('qm_text_size', next.personalization.textSize);
+      localStorage.setItem('qm_sound', String(next.personalization.soundEffects !== false));
+      localStorage.setItem('qm_haptics', String(next.haptics !== false));
     }
   } catch {
     // ignore storage errors

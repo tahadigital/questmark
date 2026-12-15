@@ -11,17 +11,22 @@ import { toast } from '../../core/events';
 import { downscale, getImageDimensions } from '../../core/image/imageUtils';
 import { consumeIncomingShare, subscribeIncomingShare } from '../../core/incomingShare';
 import { platform } from '../../core/platform';
+import { recordXpEvent } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import type { ErrorType } from '../../core/types';
 import {
   Badge,
   Button,
   Card,
+  ConfettiBurst,
   FocusExit,
   Icon,
   IconButton,
   InfoTip,
   Modal,
+  QuestMascot,
   VoiceNoteControl,
+  XpPop,
 } from '../../ui';
 import { setPendingPdfFile } from '../scanner/pendingPdf';
 import { CropEditor } from './CropEditor';
@@ -122,6 +127,8 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
 
   const triggerShutterFlash = useCallback(() => {
     if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    playSound('shutter');
+    triggerHaptic('light');
     setShutterFlash(true);
     flashTimerRef.current = window.setTimeout(() => setShutterFlash(false), 320);
   }, []);
@@ -342,6 +349,9 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
 
       recordRecentSubject(meta.subjectId);
       platform.haptic('success');
+      playSound('celebrate');
+      triggerHaptic('success');
+      void recordXpEvent('capture');
 
       unsavedAudioRef.current = null;
       setDraftAudioBlobId(null);
@@ -676,6 +686,7 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
                   setQuestionImages((prev) =>
                     prev.map((it, idx) => (idx === activeIdx ? updated : it)),
                   );
+                  playSound('pop');
                   toast('Görsel kırpıldı', 'success');
                   setStep('meta');
                 }}
@@ -748,24 +759,20 @@ export function CaptureScreen({ scanDocId, page }: CaptureScreenProps): JSX.Elem
         {/* STEP 4: KAYDEDİLDİ (CELEBRATION) */}
         {step === 'saved' && (
           <div key="step-saved" className="qm-capture-step qm-capture-saved qm-step-enter" data-testid="capture-step-4">
-            <div className="qm-save-celebrate" aria-hidden="true">
-              <span className="qm-spark s1" />
-              <span className="qm-spark s2" />
-              <span className="qm-spark s3" />
-              <span className="qm-spark s4" />
-              <span className="qm-spark s5" />
-              <span className="qm-spark s6" />
-              <div className="qm-save-check-ring">
-                <Icon name="check" size={38} />
-              </div>
-            </div>
+            <ConfettiBurst active count={30} />
+            <XpPop amount={15} triggerKey={batchCount} className="qm-capture-xp-pop" />
+
+            <QuestMascot mood="cheer" size={84} />
 
             <h1 className="qm-capture-saved-title">Kaydedildi!</h1>
-            {batchCount > 1 && (
-              <Badge tone="success" className="tabular">
-                {batchCount} soru eklendi
-              </Badge>
-            )}
+            <div className="qm-capture-saved-badges tabular">
+              <Badge tone="warning">+15 XP</Badge>
+              {batchCount > 1 && (
+                <Badge tone="success">
+                  {batchCount} soru
+                </Badge>
+              )}
+            </div>
 
             <div className="qm-capture-saved-actions">
               <Button

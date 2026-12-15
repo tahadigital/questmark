@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScores } from '../../core/db/repos';
+import { recordXpEvent, XP_EVENT_AMOUNTS } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { subjectById } from '../../core/taxonomy/subjects';
-import { Badge, Button, Card, FocusExit, Icon, InfoTip, ProgressBar, SegmentedControl } from '../../ui';
+import { Badge, Button, Card, ConfettiBurst, FocusExit, Icon, InfoTip, ProgressBar, QuestMascot, SegmentedControl, XpPop } from '../../ui';
 import { TRAP_STATEMENTS, type TrapStatement } from './knowledgeBank';
 import {
   buildTrapBlitzQueue,
@@ -48,6 +50,11 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
   const [missed, setMissed] = useState<TrapStatement[]>([]);
   const [finished, setFinished] = useState(false);
+  const [xpPop, setXpPop] = useState<{ amount: number; combo: number; key: number }>({
+    amount: 0,
+    combo: 0,
+    key: 0,
+  });
 
   const savedRef = useRef(false);
   const latestStatsRef = useRef({
@@ -89,6 +96,9 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
     const accuracy =
       s.answeredCount > 0 ? Math.round((s.correctCount / s.answeredCount) * 100) : 0;
     const durationSec = Math.max(1, SPRINT_DURATION_SEC - s.timeLeft);
+    playSound('celebrate');
+    triggerHaptic('success');
+    void recordXpEvent('play_round');
     void GameScores.record({
       mode: 'trap_blitz',
       score: s.score,
@@ -152,7 +162,16 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
       setAnsweredCount((prev) => prev + 1);
       if (isCorrect) {
         setCorrectCount((prev) => prev + 1);
+        playSound(scored.nextStreak >= 3 ? 'combo' : 'correct', { combo: scored.nextStreak });
+        triggerHaptic('success');
+        setXpPop((prev) => ({
+          amount: scored.delta,
+          combo: scored.nextStreak,
+          key: prev.key + 1,
+        }));
       } else {
+        playSound('wrong');
+        triggerHaptic('error');
         setMissed((prev) =>
           prev.some((m) => m.id === currentTrap.id) ? prev : [...prev, currentTrap],
         );
@@ -210,19 +229,21 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
     const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
     return (
       <div className="qm-play-stage qm-pop-in" data-testid="trap-blitz-summary">
+        <ConfettiBurst active />
         <div className="qm-play-topbar">
           <FocusExit onExit={onBack} label="Oyunlara dön" />
-          <Badge tone="warning">
-            <Icon name="zap" size={13} />
-            <span>Sprint Bitti</span>
-          </Badge>
+          <div className="qm-play-hud-pills">
+            <Badge tone="warning">+{XP_EVENT_AMOUNTS.play_round} XP</Badge>
+            <Badge tone="success">
+              <Icon name="zap" size={13} />
+              <span>Sprint Bitti</span>
+            </Badge>
+          </div>
         </div>
 
         <Card glass className="qm-play-summary-card">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-amber qm-play-trophy-pop">
-              <Icon name="flame" size={26} />
-            </div>
+            <QuestMascot mood={bestStreak >= 3 ? 'fire' : 'cheer'} size={72} />
             <div>
               <h2 className="qm-play-summary-title">
                 {answeredCount > 0 ? `${correctCount} / ${answeredCount}` : 'Tamamlandı'}
@@ -301,7 +322,10 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
             <Icon name="clock" size={14} />
             <strong>{timeLeft} sn</strong>
           </span>
-          <span className="qm-play-hud-pill qm-play-hud-accent tabular" data-testid="trap-streak">
+          <span
+            className={`qm-play-hud-pill qm-play-hud-accent tabular ${streak >= 2 ? 'is-hot' : ''}`}
+            data-testid="trap-streak"
+          >
             <Icon name="flame" size={14} />
             <span>{streak}</span>
             {multiplier > 1 && <strong>×{multiplier}</strong>}
@@ -358,6 +382,7 @@ export function TrapBlitzGame({ haptics, reduceMotion, onBack }: TrapBlitzGamePr
       {/* Swipeable Trap Statement Glass Card */}
       {currentTrap && (
         <div className="qm-instants-card-stage qm-trap-card-stage">
+          <XpPop amount={xpPop.amount} combo={xpPop.combo} triggerKey={xpPop.key} />
           {nextTrap && <div className="qm-instants-card-peek" aria-hidden="true" />}
 
           <div

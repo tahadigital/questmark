@@ -6,6 +6,7 @@ import { toast } from '../../core/events';
 import { getImageDimensions } from '../../core/image/imageUtils';
 import { consumeIncomingShare, subscribeIncomingShare } from '../../core/incomingShare';
 import { platform } from '../../core/platform';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { formatTrDate } from '../../core/time';
 import type { CleanMode, Quad, ScanDoc, ScanPage } from '../../core/types';
 import { detectDocument, fallbackQuad, processPage } from '../../cv';
@@ -113,6 +114,8 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
 
   const triggerShutterFlash = useCallback(() => {
     if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    playSound('shutter');
+    triggerHaptic('light');
     setShutterFlash(true);
     flashTimerRef.current = window.setTimeout(() => setShutterFlash(false), 300);
   }, []);
@@ -374,6 +377,7 @@ export function ScannerScreen({ docId, initialMode = 'scan' }: ScannerScreenProp
       const res = await runProcessForPage(doc, activeIdx);
       if (res.outBlob) setOutBlob(res.outBlob);
       setStage('preview');
+      playSound('pop');
       platform.haptic('success');
     } catch (err) {
       console.error('[ScannerScreen] applyCorners failed:', err);

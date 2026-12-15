@@ -7,6 +7,8 @@ import { encodeDeckOptions } from '../../core/db/query';
 import { MiniExams, Questions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
+import { recordXpEvent } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { recordStreakActivity } from '../../core/streak';
 import { CHOICE_LIST } from '../../core/taxonomy/labels';
 import { SUBJECTS, subjectById, subjectsByExam } from '../../core/taxonomy/subjects';
@@ -24,12 +26,14 @@ import {
   Button,
   Card,
   Chip,
+  ConfettiBurst,
   ConfirmDialog,
   EmptyState,
   FocusExit,
   Icon,
   IconButton,
   InfoTip,
+  QuestMascot,
   QuestionThumb,
   SegmentedControl,
   Sheet,
@@ -398,6 +402,9 @@ export function MiniExamScreen({
         setSavedRecord(created);
         setStage('results');
         platform.haptic('success');
+        playSound('celebrate');
+        triggerHaptic('success');
+        void recordXpEvent('review_done', Math.max(10, score.correctCount * 5));
         void recordStreakActivity('mini_exam');
 
         if (autoSubmitted) {
@@ -447,6 +454,8 @@ export function MiniExamScreen({
         ...prev,
         [activeQuestion.id]: prev[activeQuestion.id] === choice ? null : choice,
       }));
+      playSound('tap');
+      triggerHaptic('light');
       platform.haptic('light');
     },
     [activeQuestion],
@@ -799,15 +808,23 @@ export function MiniExamScreen({
         </header>
 
         {/* Celebratory Hero Net Scorecard */}
+        <ConfettiBurst active={scoreResult.net > 0} count={30} />
         <Card className="qm-miniexam-score-hero qm-pop-in">
+          <QuestMascot mood={scoreResult.accuracyPct >= 70 ? 'cheer' : 'happy'} size={72} />
           <div className="qm-miniexam-net-block">
             <span className="qm-miniexam-net-kicker">NET</span>
             <div className="qm-miniexam-net-value tabular" data-testid="mini-exam-net">
               {scoreResult.net.toFixed(2)}
             </div>
-            <Badge tone="primary" className="tabular">
-              %{scoreResult.accuracyPct} · {formatExamClock(elapsedSec)}
-            </Badge>
+            <div className="qm-summary-badges-row tabular">
+              <Badge tone="primary">
+                %{scoreResult.accuracyPct} · {formatExamClock(elapsedSec)}
+              </Badge>
+              <span className="qm-summary-xp-pill">
+                <Icon name="zap" size={13} />
+                <span>+{Math.max(10, scoreResult.correctCount * 5)} XP</span>
+              </span>
+            </div>
           </div>
 
           <div className="qm-miniexam-kpi-row">

@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { navigate } from '../../app/router';
+import type { XpSummary } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { getEffectiveStreakSummary, getTierForStreak } from '../../core/streak';
 import { daysUntil, formatTrDate } from '../../core/time';
 import type { Settings } from '../../core/types';
@@ -12,6 +14,7 @@ export interface HomeHeaderProps {
   settings: Settings;
   activity: ActivitySummary;
   totalQuestions: number;
+  xp: XpSummary;
 }
 
 function greetingForHour(hour: number): string {
@@ -20,7 +23,12 @@ function greetingForHour(hour: number): string {
   return 'İyi akşamlar';
 }
 
-export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderProps): JSX.Element {
+export function HomeHeader({
+  settings,
+  activity,
+  totalQuestions,
+  xp,
+}: HomeHeaderProps): JSX.Element {
   const [badgesOpen, setBadgesOpen] = useState(false);
   const [heatmapOpen, setHeatmapOpen] = useState(false);
   const streakSummary = useLiveQuery(() => getEffectiveStreakSummary(), []);
@@ -39,7 +47,6 @@ export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderPro
   const ratio = Math.min(1, activity.todayCount / dailyGoal);
   const goalDone = activity.todayCount >= dailyGoal;
 
-  // SVG progress ring geometry
   const radius = 25;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ratio);
@@ -47,7 +54,7 @@ export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderPro
   const greeting = greetingForHour(new Date().getHours());
   const infoText =
     totalQuestions > 0
-      ? `${totalQuestions} aktif soru · Günlük hedef ${dailyGoal} kart · En uzun seri ${longestStreak} gün.`
+      ? `${totalQuestions} aktif soru · Hedef ${dailyGoal} kart · Seviye ${xp.level} (${xp.totalXp} XP) · Rekor ${longestStreak} gün.`
       : 'Hatalı sorularını ekle, aralıklı aktif tekrarla kalıcı öğren.';
 
   return (
@@ -63,23 +70,26 @@ export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderPro
             <div className="qm-home-kicker">
               <button
                 type="button"
-                className="qm-streak-pill qm-streak-pill-btn qm-press tabular"
+                className={`qm-streak-pill qm-streak-pill-btn qm-press tabular ${displayStreak > 0 ? 'is-hot' : ''}`}
                 data-testid="home-streak-pill"
                 data-tour="streak"
-                onClick={() => setBadgesOpen(true)}
+                onClick={() => {
+                  playSound('tap');
+                  triggerHaptic('light');
+                  setBadgesOpen(true);
+                }}
                 aria-label={`${displayStreak} gün seri`}
               >
-                {displayStreak > 0 ? (
-                  <StreakBadgeCrest tier={displayTier} size={17} />
-                ) : (
-                  <Icon name="flame" size={13} />
-                )}
+                <span className={displayStreak > 0 ? 'qm-flame-live' : undefined}>
+                  {displayStreak > 0 ? (
+                    <StreakBadgeCrest tier={displayTier} size={17} />
+                  ) : (
+                    <Icon name="flame" size={13} />
+                  )}
+                </span>
                 <span>{displayStreak} gün</span>
                 {shieldAvailable && (
-                  <span
-                    className="qm-streak-pill-shield"
-                    aria-label="Seri kalkanı aktif"
-                  >
+                  <span className="qm-streak-pill-shield" aria-label="Seri kalkanı aktif">
                     <Icon name="shield" size={11} />
                   </span>
                 )}
@@ -87,8 +97,26 @@ export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderPro
 
               <button
                 type="button"
+                className="qm-xp-pill qm-press tabular"
+                data-testid="home-xp-pill"
+                onClick={() => {
+                  playSound('tap');
+                  navigate('#/account/activity');
+                }}
+                aria-label={`Seviye ${xp.level}, ${xp.todayXp} XP`}
+              >
+                <Icon name="zap" size={13} />
+                <span>{xp.todayXp} XP</span>
+                <span className="qm-xp-pill-lvl">Sv.{xp.level}</span>
+              </button>
+
+              <button
+                type="button"
                 className="qm-countdown-pill qm-press tabular"
-                onClick={() => navigate('#/account/settings/general')}
+                onClick={() => {
+                  playSound('tap');
+                  navigate('#/account/settings/general');
+                }}
                 title={formatTrDate(settings.examDate, 'long')}
               >
                 <Icon name="clock" size={13} />
@@ -103,11 +131,13 @@ export function HomeHeader({ settings, activity, totalQuestions }: HomeHeaderPro
             </div>
           </div>
 
-          {/* Interactive Daily Goal Ring — tap opens 17-week heatmap sheet */}
           <button
             type="button"
             className={`qm-goal-ring qm-press ${goalDone ? 'done' : ''}`}
-            onClick={() => setHeatmapOpen(true)}
+            onClick={() => {
+              playSound('tap');
+              setHeatmapOpen(true);
+            }}
             aria-label={`Günlük hedef: ${activity.todayCount} / ${dailyGoal}`}
             data-testid="home-goal-ring"
           >

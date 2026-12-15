@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { navigate } from '../app/router';
+import { playSound, triggerHaptic } from '../core/sound';
 import { Icon, type IconName } from './Icon';
 import { InfoTip } from './InfoTip';
 
@@ -39,6 +40,8 @@ export function NavTile({
   'data-tour': dataTour,
 }: NavTileProps): JSX.Element {
   const handleClick = () => {
+    playSound('tap');
+    triggerHaptic('light');
     onClick?.();
     if (href) {
       navigate(href);

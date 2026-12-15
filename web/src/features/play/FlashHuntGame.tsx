@@ -3,10 +3,12 @@ import { useBlobUrl } from '../../core/db/blobs';
 import { GameScores } from '../../core/db/repos';
 import type { GoldenRuleItem } from '../../core/goldenRules';
 import { platform } from '../../core/platform';
+import { recordXpEvent, XP_EVENT_AMOUNTS } from '../../core/quests';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { subjectById } from '../../core/taxonomy/subjects';
 import { formatDuration } from '../../core/time';
 import type { Question } from '../../core/types';
-import { Badge, Button, Card, FocusExit, Icon, InfoTip, ProgressBar } from '../../ui';
+import { Badge, Button, Card, ConfettiBurst, FocusExit, Icon, InfoTip, ProgressBar, QuestMascot, XpPop } from '../../ui';
 import { MATCH_DECKS } from './knowledgeBank';
 import {
   buildFlashHuntQuestions,
@@ -57,6 +59,11 @@ export function FlashHuntGame({
   const [lastDelta, setLastDelta] = useState<number>(0);
   const [finished, setFinished] = useState(false);
   const [durationSec, setDurationSec] = useState(0);
+  const [xpPop, setXpPop] = useState<{ amount: number; combo: number; key: number }>({
+    amount: 0,
+    combo: 0,
+    key: 0,
+  });
 
   const startedAtRef = useRef<number>(Date.now());
   const savedRef = useRef(false);
@@ -107,6 +114,8 @@ export function FlashHuntGame({
       setTimedOut(true);
       setStreak(0);
       setLastDelta(0);
+      playSound('wrong');
+      triggerHaptic('error');
       if (haptics) platform.haptic('warning');
     }
   }, [cardTimeLeft, finished, haptics, isAnswered]);
@@ -122,9 +131,18 @@ export function FlashHuntGame({
       setLastDelta(scored.delta);
       if (option.isCorrect) {
         setCorrectCount((prev) => prev + 1);
+        playSound(scored.nextStreak >= 3 ? 'combo' : 'correct', { combo: scored.nextStreak });
+        triggerHaptic('success');
+        setXpPop((prev) => ({
+          amount: scored.delta,
+          combo: scored.nextStreak,
+          key: prev.key + 1,
+        }));
         if (haptics) platform.haptic('success');
-      } else if (haptics) {
-        platform.haptic('warning');
+      } else {
+        playSound('wrong');
+        triggerHaptic('error');
+        if (haptics) platform.haptic('warning');
       }
     },
     [cardTimeLeft, currentQ, finished, haptics, isAnswered, streak],
@@ -150,6 +168,9 @@ export function FlashHuntGame({
       questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
     const detail =
       vaultCount > 0 ? `Kasan (${vaultCount}) + ÖSYM` : 'ÖSYM Bilgi Bankası';
+    playSound('celebrate');
+    triggerHaptic('success');
+    void recordXpEvent('play_round');
     void GameScores.record({
       mode: 'flash_hunt',
       score,
@@ -203,19 +224,24 @@ export function FlashHuntGame({
       questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
     return (
       <div className="qm-play-stage qm-pop-in" data-testid="flash-hunt-summary">
+        <ConfettiBurst active />
         <div className="qm-play-topbar">
           <FocusExit onExit={onBack} label="Oyunlara dön" />
-          <Badge tone="primary">
-            <Icon name="target" size={13} />
-            <span>Tamamlandı</span>
-          </Badge>
+          <div className="qm-play-hud-pills">
+            <Badge tone="warning">+{XP_EVENT_AMOUNTS.play_round} XP</Badge>
+            <Badge tone="primary">
+              <Icon name="target" size={13} />
+              <span>Tamamlandı</span>
+            </Badge>
+          </div>
         </div>
 
         <Card glass className="qm-play-summary-card">
           <div className="qm-play-summary-head">
-            <div className="qm-play-summary-icon qm-tone-emerald qm-play-trophy-pop">
-              <Icon name="target" size={26} />
-            </div>
+            <QuestMascot
+              mood={correctCount >= Math.ceil(questions.length * 0.75) ? 'fire' : 'cheer'}
+              size={72}
+            />
             <div>
               <h2 className="qm-play-summary-title">
                 {correctCount} / {questions.length}
@@ -272,7 +298,7 @@ export function FlashHuntGame({
             <Icon name="clock" size={14} />
             <strong>{cardTimeLeft} sn</strong>
           </span>
-          <span className="qm-play-hud-pill qm-play-hud-accent tabular">
+          <span className={`qm-play-hud-pill qm-play-hud-accent tabular ${streak >= 2 ? 'is-hot' : ''}`}>
             <Icon name="flame" size={14} />
             <span>{streak}</span>
           </span>
@@ -286,7 +312,9 @@ export function FlashHuntGame({
       <ProgressBar value={cardTimeLeft} max={SECONDS_PER_CARD} ariaLabel="Kart süresi" />
 
       {/* Question Glass Card */}
-      <Card glass className="qm-flash-card" data-testid="flash-hunt-card">
+      <div className="qm-flash-stage-wrap">
+        <XpPop amount={xpPop.amount} combo={xpPop.combo} triggerKey={xpPop.key} />
+        <Card glass className="qm-flash-card" data-testid="flash-hunt-card">
         <div className="qm-instants-card-meta">
           <Badge className="qm-play-subject-badge">
             {subject && (
@@ -374,6 +402,7 @@ export function FlashHuntGame({
           </div>
         )}
       </Card>
+      </div>
     </div>
   );
 }

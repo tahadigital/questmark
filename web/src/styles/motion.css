@@ -301,6 +301,128 @@
   animation: qm-kf-splash-out calc(260ms * var(--motion)) var(--ease) forwards;
 }
 
+/* ===== v5.5 Canlı & Dokunsal Keyframes (Mascot, Confetti, XP Pop, Nav Bounce) ===== */
+@keyframes qm-kf-nav-bounce {
+  0% {
+    transform: scale(0.84) translateY(2px);
+  }
+  55% {
+    transform: scale(1.18) translateY(-3px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes qm-kf-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+
+@keyframes qm-kf-mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes qm-kf-mascot-flame {
+  0%,
+  100% {
+    transform: scale(1) rotate(-1.5deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.06) rotate(1.5deg);
+    opacity: 1;
+  }
+}
+
+@keyframes qm-kf-mascot-twinkle {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+@keyframes qm-kf-mascot-wings {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+
+@keyframes qm-kf-mascot-zzz {
+  0% {
+    transform: translate(0, 2px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate(2px, -3px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(4px, -6px);
+    opacity: 0.25;
+  }
+}
+
+@keyframes qm-kf-confetti {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(calc(var(--cx, 0px) * 0.55), var(--cy, -120px), 0)
+      rotate(calc(var(--crot, 180deg) * 0.45)) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cx, 0px), 240px, 0) rotate(var(--crot, 240deg)) scale(0.8);
+  }
+}
+
+@keyframes qm-kf-xp-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.75);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1.08);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(-50%, -20px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -32px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -48px) scale(0.92);
+  }
+}
+
 /* Motion OFF: completely suppress animations & transitions */
 [data-motion="off"] *,
 [data-motion="off"] *::before,

@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import { playSound, triggerHaptic } from '../core/sound';
 import { Icon, type IconName } from './Icon';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -7,6 +8,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: IconName;
   loading?: boolean;
   fullWidth?: boolean;
+  sound?: boolean;
   children?: ReactNode;
 }
 
@@ -16,10 +18,12 @@ export function Button({
   icon,
   loading = false,
   fullWidth = false,
+  sound,
   disabled,
   className = '',
   children,
   type = 'button',
+  onClick,
   ...rest
 }: ButtonProps) {
   const classes = [
@@ -33,8 +37,24 @@ export function Button({
     .filter(Boolean)
     .join(' ');
 
+  const shouldSound = sound ?? (variant === 'primary' || variant === 'secondary');
+
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
+    if (shouldSound && !disabled && !loading) {
+      playSound('tap');
+      triggerHaptic('light');
+    }
+    onClick?.(e);
+  };
+
   return (
-    <button type={type} className={classes} disabled={disabled || loading} {...rest}>
+    <button
+      type={type}
+      className={classes}
+      disabled={disabled || loading}
+      onClick={handleClick}
+      {...rest}
+    >
       {loading ? (
         <span className="qm-spinner" aria-hidden="true" />
       ) : icon ? (

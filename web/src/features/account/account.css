@@ -1,4 +1,4 @@
-/* Account, Activity, Personalize & Settings Redesign Styles */
+/* Account, Activity, Personalize & Settings Styles (v5.5 Canlı & Dokunsal) */
 
 .qm-acc-page {
   display: flex;
@@ -10,8 +10,8 @@
 .qm-acc-hero {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
+  flex-direction: column;
+  gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-l, 20px);
   background: linear-gradient(
@@ -19,19 +19,25 @@
     color-mix(in srgb, var(--section-accent, var(--primary)) 18%, var(--section-surface, var(--surface))),
     var(--section-surface, var(--surface))
   );
-  border: 1.5px solid color-mix(in srgb, var(--section-accent, var(--primary)) 28%, var(--border));
-  box-shadow: var(--shadow-s);
+  border: 2px solid color-mix(in srgb, var(--section-accent, var(--primary)) 32%, var(--border));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--section-accent, var(--primary)) 22%, var(--border));
   overflow: hidden;
 }
 
+.qm-acc-hero-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .qm-acc-avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 20px;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 800;
   color: var(--section-accent-ink, #fff);
   background: linear-gradient(
@@ -39,7 +45,7 @@
     var(--section-accent, var(--primary)),
     color-mix(in srgb, var(--section-accent, var(--primary)) 70%, #0f172a)
   );
-  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--section-accent, var(--primary)) 55%, transparent);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--section-accent, var(--primary)) 65%, #000);
   flex-shrink: 0;
   user-select: none;
 }
@@ -73,7 +79,7 @@
 .qm-acc-hero-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -89,7 +95,61 @@
   color: var(--section-accent, var(--primary));
 }
 
-/* Stat Chips Strip */
+.qm-acc-pill-xp {
+  background: color-mix(in srgb, #f59e0b 18%, var(--section-surface, var(--surface)));
+  color: #b45309;
+  border: 1.5px solid color-mix(in srgb, #f59e0b 40%, transparent);
+}
+
+[data-theme='dark'] .qm-acc-pill-xp {
+  color: #fbbf24;
+  background: color-mix(in srgb, #f59e0b 20%, var(--section-surface, var(--surface)));
+}
+
+/* XP Progress Strip inside Hero / Activity */
+.qm-acc-xp-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m, 14px);
+  background: color-mix(in srgb, var(--section-soft, var(--surface-2)) 65%, var(--section-surface, var(--surface)));
+  border: 1.5px solid color-mix(in srgb, var(--section-accent, var(--primary)) 20%, var(--border));
+}
+
+.qm-acc-xp-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.qm-acc-xp-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--section-ink, var(--text));
+}
+
+.qm-acc-xp-track {
+  height: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 65%, var(--section-surface, var(--surface)));
+  overflow: hidden;
+}
+
+.qm-acc-xp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #f97316);
+  transition: width calc(380ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Stat Chips Strip — Tactile 3D */
 .qm-acc-stats-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -110,12 +170,14 @@
   padding: 12px 14px;
   border-radius: var(--radius-m, 16px);
   background: var(--section-surface, var(--surface));
-  border: 1.5px solid color-mix(in srgb, var(--section-accent, var(--primary)) 18%, var(--border));
+  border: 2px solid color-mix(in srgb, var(--section-accent, var(--primary)) 24%, var(--border));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--section-accent, var(--primary)) 18%, var(--border));
   color: var(--section-ink, var(--text));
   text-align: left;
   cursor: pointer;
   transition:
     transform calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease, ease),
+    box-shadow calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease, ease),
     border-color calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease, ease),
     background calc(var(--dur-1, 140ms) * var(--motion, 1)) var(--ease, ease);
 }
@@ -123,6 +185,11 @@
 .qm-acc-stat-chip:hover {
   border-color: var(--section-accent, var(--primary));
   background: color-mix(in srgb, var(--section-soft, var(--primary-soft)) 55%, var(--section-surface, var(--surface)));
+}
+
+.qm-acc-stat-chip:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--section-accent, var(--primary)) 22%, var(--border));
 }
 
 .qm-acc-stat-chip-label {
@@ -139,6 +206,22 @@
   font-weight: 800;
   color: var(--section-ink, var(--text));
   line-height: 1.15;
+}
+
+/* Activity Level Banner */
+.qm-act-level-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 14px 16px;
+  border-radius: var(--radius-l, 18px);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #f59e0b 14%, var(--section-surface, var(--surface))),
+    var(--section-surface, var(--surface))
+  );
+  border: 2px solid color-mix(in srgb, #f59e0b 34%, var(--border));
+  box-shadow: 0 4px 0 color-mix(in srgb, #f59e0b 24%, var(--border));
 }
 
 /* Activity Metrics Grid */
@@ -161,7 +244,8 @@
   padding: 14px 16px;
   border-radius: var(--radius-m, 16px);
   background: var(--section-surface, var(--surface));
-  border: 1.5px solid color-mix(in srgb, var(--metric-tone, var(--section-accent, var(--primary))) 24%, var(--border));
+  border: 2px solid color-mix(in srgb, var(--metric-tone, var(--section-accent, var(--primary))) 28%, var(--border));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--metric-tone, var(--section-accent, var(--primary))) 20%, var(--border));
   position: relative;
   overflow: hidden;
 }
@@ -279,7 +363,7 @@
     color-mix(in srgb, var(--section-accent, var(--primary)) 72%, #0f172a)
   );
   transform-origin: bottom center;
-  animation: qm-bar-grow calc(420ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qm-bar-grow calc(420ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .qm-act-bar-fill.is-empty {
@@ -425,7 +509,7 @@
   height: 100%;
   border-radius: 999px;
   transform-origin: left center;
-  animation: qm-bar-grow-x calc(420ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qm-bar-grow-x calc(420ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes qm-bar-grow-x {
@@ -444,7 +528,8 @@
   gap: 12px;
   padding: var(--space-4);
   border-radius: var(--radius-l, 20px);
-  border: 2px solid color-mix(in srgb, var(--preview-accent, var(--primary)) 40%, var(--border));
+  border: 2px solid color-mix(in srgb, var(--preview-accent, var(--primary)) 42%, var(--border));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--preview-accent, var(--primary)) 26%, var(--border));
   background: var(--preview-bg, var(--section-surface, var(--surface)));
   transition:
     background calc(var(--dur-2, 220ms) * var(--motion, 1)) ease,
@@ -468,7 +553,7 @@
   font-weight: 800;
   color: #fff;
   background: var(--preview-accent, var(--primary));
-  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--preview-accent, var(--primary)) 55%, transparent);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--preview-accent, var(--primary)) 65%, #000);
   flex-shrink: 0;
 }
 
@@ -496,7 +581,7 @@
   color: #fff;
 }
 
-/* Personalize: Avatar Picker */
+/* Personalize: Avatar Picker — Tactile 3D */
 .qm-pers-avatar-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
@@ -507,6 +592,7 @@
   aspect-ratio: 1 / 1;
   border-radius: 14px;
   border: 2px solid var(--border);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--border) 85%, #00000018);
   background: var(--section-surface, var(--surface));
   font-size: 22px;
   font-weight: 800;
@@ -517,21 +603,27 @@
   cursor: pointer;
   transition:
     transform calc(var(--dur-1, 140ms) * var(--motion, 1)) ease,
+    box-shadow calc(var(--dur-1, 140ms) * var(--motion, 1)) ease,
     border-color calc(var(--dur-1, 140ms) * var(--motion, 1)) ease,
     background calc(var(--dur-1, 140ms) * var(--motion, 1)) ease;
 }
 
 .qm-pers-avatar-btn:hover {
-  transform: scale(1.06);
+  transform: translateY(-1px);
+}
+
+.qm-pers-avatar-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 85%, #00000018);
 }
 
 .qm-pers-avatar-btn.selected {
   border-color: var(--section-accent, var(--primary));
   background: var(--section-soft, var(--primary-soft));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--section-accent, var(--primary)) 25%, transparent);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--section-accent, var(--primary)) 45%, transparent);
 }
 
-/* Personalize: Accent Color Swatches */
+/* Personalize: Accent Color Swatches — Tactile 3D */
 .qm-pers-swatches {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -546,6 +638,7 @@
   padding: 10px 6px;
   border-radius: 14px;
   border: 2px solid var(--border);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--border) 85%, #00000018);
   background: var(--section-surface, var(--surface));
   cursor: pointer;
   color: var(--section-ink, var(--text));
@@ -553,11 +646,18 @@
   font-weight: 700;
   transition:
     transform calc(var(--dur-1, 140ms) * var(--motion, 1)) ease,
+    box-shadow calc(var(--dur-1, 140ms) * var(--motion, 1)) ease,
     border-color calc(var(--dur-1, 140ms) * var(--motion, 1)) ease;
+}
+
+.qm-pers-swatch:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--swatch-hex) 45%, transparent);
 }
 
 .qm-pers-swatch.selected {
   border-color: var(--swatch-hex);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--swatch-hex) 55%, transparent);
   background: color-mix(in srgb, var(--swatch-hex) 14%, var(--section-surface, var(--surface)));
 }
 
@@ -571,6 +671,14 @@
   justify-content: center;
   color: #fff;
   box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--swatch-hex) 55%, transparent);
+}
+
+.qm-pers-sound-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 /* Settings section header row with InfoTip */
@@ -606,7 +714,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  animation: qm-onb-enter calc(280ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qm-onb-enter calc(280ms * var(--motion, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes qm-onb-enter {

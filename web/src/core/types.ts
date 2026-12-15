@@ -469,6 +469,7 @@ export interface PersonalizationSettings {
   motion: MotionLevel;
   colorfulBackgrounds: boolean;
   textSize: TextSize;
+  soundEffects?: boolean;
 }
 
 export interface Settings {

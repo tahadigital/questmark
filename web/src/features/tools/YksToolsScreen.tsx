@@ -4,6 +4,7 @@ import { navigate } from '../../app/router';
 import { Denemeler, FocusSessions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { useSettings } from '../../core/settings';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { MIN_TIMED_STREAK_SEC, recordStreakActivity } from '../../core/streak';
 import { SUBJECTS, subjectById } from '../../core/taxonomy/subjects';
 import { daysUntil, formatRelativeDays, formatTrDate } from '../../core/time';
@@ -13,6 +14,7 @@ import {
   Button,
   Card,
   Chip,
+  ConfettiBurst,
   FocusExit,
   Icon,
   InfoTip,
@@ -211,6 +213,14 @@ export function YksToolsScreen({ initialTab }: YksToolsScreenProps) {
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [completedNaturally, setCompletedNaturally] = useState<boolean>(false);
   const [savingSession, setSavingSession] = useState<boolean>(false);
+  const [showCelebration, setShowCelebration] = useState<boolean>(false);
+  const celebrateTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current != null) window.clearTimeout(celebrateTimerRef.current);
+    };
+  }, []);
 
   const accumulatedSecRef = useRef<number>(0);
   const startedAtMsRef = useRef<number | null>(null);
@@ -273,6 +283,11 @@ export function YksToolsScreen({ initialTab }: YksToolsScreenProps) {
         if (saved.actualSec >= MIN_TIMED_STREAK_SEC) {
           void recordStreakActivity('focus', { durationSec: saved.actualSec });
         }
+        playSound('celebrate');
+        triggerHaptic('success');
+        setShowCelebration(true);
+        if (celebrateTimerRef.current != null) window.clearTimeout(celebrateTimerRef.current);
+        celebrateTimerRef.current = window.setTimeout(() => setShowCelebration(false), 1400);
         toast(
           successMessage ??
             `${formatSessionDuration(saved.actualSec)} odak oturumu kaydedildi.`,
@@ -331,6 +346,8 @@ export function YksToolsScreen({ initialTab }: YksToolsScreenProps) {
   };
 
   const handleToggleTimer = () => {
+    playSound('pop');
+    triggerHaptic('light');
     if (running) {
       if (startedAtMsRef.current != null) {
         const delta = Math.floor((Date.now() - startedAtMsRef.current) / 1000);
@@ -495,6 +512,10 @@ export function YksToolsScreen({ initialTab }: YksToolsScreenProps) {
 
   const handleToggleChecklist = async (id: string) => {
     const next = toggleChecklistItem(checklistRef.current, id);
+    if (next[id]) {
+      playSound('tap');
+      triggerHaptic('light');
+    }
     checklistRef.current = next;
     setChecklist(next);
     checklistWritesInFlightRef.current += 1;
@@ -678,6 +699,7 @@ export function YksToolsScreen({ initialTab }: YksToolsScreenProps) {
 
   return (
     <div className="qm-page qm-tools-page" data-testid="yks-tools-screen">
+      <ConfettiBurst active={showCelebration} />
       {tab === 'timer' && (
         <PageHeader
           title="Odak Sayacı"

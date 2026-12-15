@@ -210,17 +210,29 @@
   background: linear-gradient(
     135deg,
     var(--section-accent, var(--accent)) 0%,
-    color-mix(in srgb, var(--section-accent, var(--accent)) 76%, #7c2d12) 100%
+    color-mix(in srgb, var(--section-accent, var(--accent)) 78%, #7c2d12) 100%
   );
   color: var(--section-accent-ink, #ffffff);
-  box-shadow: 0 14px 28px color-mix(in srgb, var(--section-accent, var(--accent)) 32%, transparent);
+  border-color: color-mix(in srgb, var(--section-accent, var(--accent)) 70%, #000000);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 62%, #000000),
+    0 12px 24px color-mix(in srgb, var(--section-accent, var(--accent)) 28%, transparent);
+}
+
+.qm-capture-big-tile.tone-primary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 62%, #000000);
 }
 
 .qm-capture-big-tile.tone-secondary {
   background: var(--section-surface, var(--surface));
   color: var(--section-ink, var(--text));
-  border-color: color-mix(in srgb, var(--section-accent, var(--accent)) 32%, var(--border));
-  box-shadow: var(--shadow-1);
+  border-color: color-mix(in srgb, var(--section-accent, var(--accent)) 36%, var(--border));
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 22%, var(--border));
+}
+
+.qm-capture-big-tile.tone-secondary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--section-accent, var(--accent)) 22%, var(--border));
 }
 
 .qm-capture-big-icon {
@@ -434,11 +446,28 @@
 
 /* Step 4: Save Celebration */
 .qm-capture-saved {
+  position: relative;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: var(--space-4);
   padding: var(--space-5) 0;
+}
+
+.qm-capture-xp-pop {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.qm-capture-saved-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .qm-save-celebrate {

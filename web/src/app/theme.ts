@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { platform } from '../core/platform';
+import { setHapticsEnabledCache, setSoundEnabledCache } from '../core/sound';
 import type { MotionLevel, Settings } from '../core/types';
 import type { SectionId } from './routes';
 
@@ -120,6 +121,9 @@ export function applyTheme(
     root.removeAttribute('data-reduce-motion');
   }
 
+  const soundEffects = personalization?.soundEffects !== false;
+  setSoundEnabledCache(soundEffects);
+
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('qm_theme', theme);
@@ -127,6 +131,7 @@ export function applyTheme(
       localStorage.setItem('qm_motion', personalization?.motion ?? motion);
       localStorage.setItem('qm_colorful', String(colorful));
       localStorage.setItem('qm_text_size', textSize);
+      localStorage.setItem('qm_sound', String(soundEffects));
     }
   } catch {
     // ignore storage errors
@@ -141,13 +146,27 @@ export function useThemeSync(settings: Settings, section: SectionId = 'review'):
   const motion = settings.personalization?.motion ?? 'full';
   const colorful = settings.personalization?.colorfulBackgrounds ?? true;
   const textSize = settings.personalization?.textSize ?? 'm';
+  const soundEffects = settings.personalization?.soundEffects !== false;
+  const haptics = settings.haptics !== false;
 
   useEffect(() => {
+    setSoundEnabledCache(soundEffects);
+    setHapticsEnabledCache(haptics);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('qm_sound', String(soundEffects));
+        localStorage.setItem('qm_haptics', String(haptics));
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     const personalization = {
       accent,
       motion,
       colorfulBackgrounds: colorful,
       textSize,
+      soundEffects,
     };
     applyTheme(settings.theme, settings.reduceMotion, personalization, section);
 
@@ -174,5 +193,15 @@ export function useThemeSync(settings: Settings, section: SectionId = 'review'):
     return () => {
       for (const fn of cleanups) fn();
     };
-  }, [settings.theme, settings.reduceMotion, accent, motion, colorful, textSize, section]);
+  }, [
+    settings.theme,
+    settings.reduceMotion,
+    accent,
+    motion,
+    colorful,
+    textSize,
+    soundEffects,
+    haptics,
+    section,
+  ]);
 }

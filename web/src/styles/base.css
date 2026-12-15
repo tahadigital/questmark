@@ -256,15 +256,19 @@ a:hover {
   background: var(--section-soft, var(--primary-soft));
 }
 
+.qm-nav-item.active svg {
+  animation: qm-kf-nav-bounce calc(340ms * var(--motion)) var(--ease-spring) backwards;
+}
+
 .qm-nav-fab {
   width: 54px;
   height: 54px;
   margin: 0 auto;
   border-radius: 20px;
-  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  border: 2px solid color-mix(in srgb, var(--section-accent-ledge, var(--primary)) 75%, #000 10%);
   background: linear-gradient(
-    155deg,
-    color-mix(in srgb, var(--section-accent, var(--primary)) 84%, #ffffff 16%),
+    160deg,
+    color-mix(in srgb, var(--section-accent, var(--primary)) 86%, #ffffff 14%),
     var(--section-accent, var(--primary))
   );
   color: var(--section-accent-ink, var(--primary-ink));
@@ -272,17 +276,26 @@ a:hover {
   align-items: center;
   justify-content: center;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    0 8px 22px color-mix(in srgb, var(--section-accent, var(--primary)) 40%, transparent);
-  transform: translateY(-9px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 0 var(--section-accent-ledge, #08544c),
+    0 8px 20px color-mix(in srgb, var(--section-accent, var(--primary)) 34%, transparent);
+  transform: translateY(-10px);
 }
 
 .qm-nav-fab:hover {
   filter: brightness(1.06);
+  transform: translateY(-11px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 5px 0 var(--section-accent-ledge, #08544c),
+    0 10px 24px color-mix(in srgb, var(--section-accent, var(--primary)) 38%, transparent);
 }
 
 .qm-nav-fab:active {
-  transform: translateY(-6px) scale(0.94);
+  transform: translateY(-7px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 1px 0 var(--section-accent-ledge, #08544c);
 }
 
 /* Mobile Compact Brand Topbar (< 900px) */
@@ -361,14 +374,14 @@ a:hover {
   min-height: 128px;
   padding: 18px 10px;
   border-radius: 22px;
-  border: 1.5px solid var(--tile-border);
+  border: 2px solid var(--tile-border);
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--tile-bg) 82%, #ffffff 18%),
     var(--tile-bg)
   );
   color: var(--tile-ink);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--tile-accent) 16%, transparent);
+  box-shadow: 0 4px 0 var(--tile-ledge, var(--tile-border));
 }
 
 [data-theme="dark"] .qm-add-choice {
@@ -377,12 +390,18 @@ a:hover {
     color-mix(in srgb, var(--tile-bg) 92%, #ffffff 6%),
     var(--tile-bg)
   );
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 4px 0 var(--tile-ledge, rgba(0, 0, 0, 0.55));
 }
 
 .qm-add-choice:hover {
   border-color: var(--tile-accent);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--tile-ledge, var(--tile-border));
+}
+
+.qm-add-choice:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--tile-ledge, var(--tile-border));
 }
 
 .qm-add-choice-icon {
@@ -485,9 +504,9 @@ a:hover {
 
   .qm-rail-link.active {
     background: var(--section-soft, var(--primary-soft));
-    border-color: color-mix(in srgb, var(--section-accent, var(--primary)) 45%, transparent);
+    border: 2px solid color-mix(in srgb, var(--section-accent, var(--primary)) 45%, transparent);
     color: var(--section-accent, var(--primary));
-    box-shadow: var(--glass-highlight);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--section-accent, var(--primary)) 26%, transparent);
   }
 
   .qm-rail-link-left {

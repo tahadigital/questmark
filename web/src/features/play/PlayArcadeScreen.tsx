@@ -9,7 +9,7 @@ import { useSettings } from '../../core/settings';
 import { recordStreakActivity } from '../../core/streak';
 import { formatDuration, formatTrDate } from '../../core/time';
 import type { GameMode } from '../../core/types';
-import { Badge, Card, FocusExit, Icon, NavTile, PageHeader, TileGrid, type IconName } from '../../ui';
+import { Badge, Card, FocusExit, Icon, NavTile, PageHeader, QuestMascot, TileGrid, type IconName } from '../../ui';
 import { FlashHuntGame } from './FlashHuntGame';
 import { InstantsGame } from './InstantsGame';
 import { MATCH_DECKS, TRAP_STATEMENTS } from './knowledgeBank';
@@ -221,7 +221,10 @@ export function PlayArcadeScreen({ initialMode }: PlayArcadeScreenProps) {
       {/* Compact Recent Scores */}
       <Card glass className="qm-play-recent-card" data-testid="play-recent-scores">
         <div className="qm-play-recent-head">
-          <h3 className="qm-play-section-heading">Son Skorlar</h3>
+          <div className="qm-play-recent-title-wrap">
+            <QuestMascot mood={recent.length > 0 ? 'fire' : 'happy'} size={36} />
+            <h3 className="qm-play-section-heading">Son Skorlar</h3>
+          </div>
           {recent.length > 0 && (
             <Badge tone="neutral">{recent.length}</Badge>
           )}

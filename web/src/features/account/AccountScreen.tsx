@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { navigate } from '../../app/router';
+import { useDailyQuests } from '../../core/quests';
 import { useSettings } from '../../core/settings';
-import { Icon, IconButton, NavTile, PageHeader, TileGrid } from '../../ui';
+import { playSound, triggerHaptic } from '../../core/sound';
+import { Icon, IconButton, NavTile, PageHeader, QuestMascot, TileGrid } from '../../ui';
 import { StreakBadgesSheet } from '../streak';
 import { formatStudyMinutes, useActivityStats } from './activityStats';
 import './account.css';
@@ -11,6 +13,7 @@ const DEFAULT_PROFILE = { name: 'Öğrenci', avatar: '🎯' };
 export function AccountScreen(): JSX.Element {
   const settings = useSettings();
   const stats = useActivityStats('all');
+  const { xp } = useDailyQuests();
   const [badgesOpen, setBadgesOpen] = useState(false);
 
   const profile = settings.profile ?? DEFAULT_PROFILE;
@@ -19,34 +22,57 @@ export function AccountScreen(): JSX.Element {
   const yksYear = settings.yksYear ?? 2027;
   const yksField = settings.yksField ?? 'SAY';
 
+  const mascotMood = stats.currentStreak >= 3 ? 'fire' : 'happy';
+  const xpPct = Math.round(xp.levelProgress * 100);
+
   return (
     <div className="qm-page qm-acc-page" data-testid="account-screen">
       <PageHeader
         title="Hesap"
-        info="Profilin, çalışma özetin, kişiselleştirme ve tüm uygulama ayarların burada."
+        info="Profilin, seviye ve XP özetin, çalışma istatistiklerin, kişiselleştirme ve ayarların burada."
       />
 
-      {/* Profile Hero */}
+      {/* Profile Hero with QuestMascot + Level/XP */}
       <section className="qm-acc-hero qm-pop-in" aria-label="Profil">
-        <div className="qm-acc-avatar" data-testid="account-avatar">
-          {displayAvatar}
+        <div className="qm-acc-hero-row">
+          <div className="qm-acc-avatar" data-testid="account-avatar">
+            {displayAvatar}
+          </div>
+          <div className="qm-acc-hero-info">
+            <h2 className="qm-acc-hero-name" data-testid="account-profile-name">
+              {displayName}
+            </h2>
+            <div className="qm-acc-hero-meta">
+              <span className="qm-acc-pill tabular">
+                YKS {yksYear} · {yksField}
+              </span>
+              <span className="qm-acc-pill qm-acc-pill-xp tabular" data-testid="account-level-pill">
+                <Icon name="zap" size={12} />
+                Seviye {xp.level} · {xp.totalXp} XP
+              </span>
+            </div>
+          </div>
+          <IconButton
+            icon="edit"
+            label="Kişiselleştir"
+            onClick={() => navigate('#/account/personalize')}
+            data-testid="account-edit-profile-btn"
+          />
         </div>
-        <div className="qm-acc-hero-info">
-          <h2 className="qm-acc-hero-name" data-testid="account-profile-name">
-            {displayName}
-          </h2>
-          <div className="qm-acc-hero-meta">
-            <span className="qm-acc-pill tabular">
-              YKS {yksYear} · {yksField}
-            </span>
+
+        {/* Mascot + Level Progress Bar */}
+        <div className="qm-acc-xp-strip" data-testid="account-xp-strip">
+          <QuestMascot mood={mascotMood} size={56} />
+          <div className="qm-acc-xp-bar-wrap">
+            <div className="qm-acc-xp-bar-head tabular">
+              <span>Seviye {xp.level}</span>
+              <span>+{xp.todayXp} XP bugün</span>
+            </div>
+            <div className="qm-acc-xp-track" aria-label={`Seviye ${xp.level} ilerleme %${xpPct}`}>
+              <div className="qm-acc-xp-fill" style={{ width: `${Math.max(4, xpPct)}%` }} />
+            </div>
           </div>
         </div>
-        <IconButton
-          icon="edit"
-          label="Kişiselleştir"
-          onClick={() => navigate('#/account/personalize')}
-          data-testid="account-edit-profile-btn"
-        />
       </section>
 
       {/* 4 Quick Stat Chips */}
@@ -54,7 +80,11 @@ export function AccountScreen(): JSX.Element {
         <button
           type="button"
           className="qm-acc-stat-chip qm-press"
-          onClick={() => setBadgesOpen(true)}
+          onClick={() => {
+            playSound('tap');
+            triggerHaptic('light');
+            setBadgesOpen(true);
+          }}
           data-testid="account-stat-streak"
         >
           <span className="qm-acc-stat-chip-label">
@@ -67,7 +97,10 @@ export function AccountScreen(): JSX.Element {
         <button
           type="button"
           className="qm-acc-stat-chip qm-press"
-          onClick={() => navigate('#/account/activity')}
+          onClick={() => {
+            playSound('tap');
+            navigate('#/account/activity');
+          }}
           data-testid="account-stat-questions"
         >
           <span className="qm-acc-stat-chip-label">
@@ -80,7 +113,10 @@ export function AccountScreen(): JSX.Element {
         <button
           type="button"
           className="qm-acc-stat-chip qm-press"
-          onClick={() => navigate('#/account/activity')}
+          onClick={() => {
+            playSound('tap');
+            navigate('#/account/activity');
+          }}
           data-testid="account-stat-reviews"
         >
           <span className="qm-acc-stat-chip-label">
@@ -93,7 +129,10 @@ export function AccountScreen(): JSX.Element {
         <button
           type="button"
           className="qm-acc-stat-chip qm-press"
-          onClick={() => navigate('#/account/activity')}
+          onClick={() => {
+            playSound('tap');
+            navigate('#/account/activity');
+          }}
           data-testid="account-stat-time"
         >
           <span className="qm-acc-stat-chip-label">
@@ -122,7 +161,7 @@ export function AccountScreen(): JSX.Element {
           label="Kişiselleştir"
           href="#/account/personalize"
           tone="sky"
-          info="Tema, vurgu rengi, hareket, arka plan rengi ve profilini seç."
+          info="Tema, vurgu rengi, ses efektleri, hareket, arka plan rengi ve profilini seç."
           data-testid="account-tile-personalize"
         />
         <NavTile

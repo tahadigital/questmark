@@ -6,7 +6,9 @@ import { decodeDeckOptions } from '../../core/db/query';
 import { Denemeler, Questions, Reviews, Sessions } from '../../core/db/repos';
 import { toast } from '../../core/events';
 import { platform } from '../../core/platform';
+import { recordXpEvent } from '../../core/quests';
 import { useSettings } from '../../core/settings';
+import { playSound, triggerHaptic } from '../../core/sound';
 import { recordStreakActivity } from '../../core/streak';
 import { CHOICE_LIST } from '../../core/taxonomy/labels';
 import type { Choice, DeckOptions, ErrorType, Question, SwipeDir, Understanding } from '../../core/types';
@@ -20,6 +22,7 @@ import {
   IconButton,
   ProgressBar,
   Sheet,
+  XpPop,
 } from '../../ui';
 import { consumePendingReviewQuestionIds, readReviewIdsFromHash } from './pendingReviewIds';
 import { PressureTimer } from './PressureTimer';
@@ -47,6 +50,14 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [timerOverride, setTimerOverride] = useState<DeckOptions['timer'] | null>(null);
+  const [combo, setCombo] = useState(0);
+  const [sessionXp, setSessionXp] = useState(0);
+  const [xpPop, setXpPop] = useState<{ amount: number; combo?: number; key: number }>({
+    amount: 0,
+    key: 0,
+  });
+  const comboRef = useRef(0);
+  const xpAwardedCardIdxRef = useRef(-1);
   const committingRef = useRef(false);
   const explicitIdsRef = useRef<string[] | null>(null);
   const streakRecordedSessionRef = useRef<string | null>(null);
@@ -61,6 +72,11 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
   const loadDeck = useCallback(
     async (opts: DeckOptions, explicitCards?: DeckCard[]) => {
       store.reset();
+      comboRef.current = 0;
+      xpAwardedCardIdxRef.current = -1;
+      setCombo(0);
+      setSessionXp(0);
+      setXpPop({ amount: 0, key: 0 });
       let resolvedCards = explicitCards;
       if (!resolvedCards && explicitIdsRef.current && explicitIdsRef.current.length > 0) {
         const fetched = await db.questions.bulkGet(explicitIdsRef.current);
@@ -170,6 +186,39 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
           bookmarked: applied.nextBookmarked,
           stuckCount: applied.nextStuckCount,
         });
+
+        const alreadyAwarded = xpAwardedCardIdxRef.current === state.index;
+        if (outcome === 'solved' && understanding === 'tam') {
+          if (!alreadyAwarded) {
+            const nextCombo = comboRef.current + 1;
+            comboRef.current = nextCombo;
+            setCombo(nextCombo);
+            playSound(nextCombo >= 2 ? 'combo' : 'correct', { combo: nextCombo });
+            triggerHaptic('success');
+            xpAwardedCardIdxRef.current = state.index;
+            setSessionXp((x) => x + 10);
+            setXpPop({ amount: 10, combo: nextCombo, key: Date.now() });
+            void recordXpEvent('review_correct');
+          }
+        } else if (outcome === 'solved') {
+          playSound('pop');
+          triggerHaptic('light');
+          if (!alreadyAwarded) {
+            xpAwardedCardIdxRef.current = state.index;
+            setSessionXp((x) => x + 5);
+            setXpPop({ amount: 5, key: Date.now() });
+            void recordXpEvent('review_done');
+          }
+        } else {
+          comboRef.current = 0;
+          setCombo(0);
+          playSound('wrong');
+          triggerHaptic('error');
+          if (!alreadyAwarded) {
+            xpAwardedCardIdxRef.current = state.index;
+            void recordXpEvent('review_done', 2);
+          }
+        }
 
         if (applied.blindSpotCaught) {
           toast('Kör nokta yakalandı 🎯', 'info', {
@@ -376,7 +425,26 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
   const handleAnswerPick = useCallback(
     (choice: Choice, correct: boolean) => {
+      const idx = useSessionStore.getState().index;
       useSessionStore.getState().setAnswerPick({ choice, correct });
+      if (correct) {
+        const nextCombo = comboRef.current + 1;
+        comboRef.current = nextCombo;
+        setCombo(nextCombo);
+        playSound(nextCombo >= 2 ? 'combo' : 'correct', { combo: nextCombo });
+        triggerHaptic('success');
+        if (xpAwardedCardIdxRef.current !== idx) {
+          xpAwardedCardIdxRef.current = idx;
+          setSessionXp((x) => x + 10);
+          setXpPop({ amount: 10, combo: nextCombo, key: Date.now() });
+          void recordXpEvent('review_correct');
+        }
+      } else {
+        comboRef.current = 0;
+        setCombo(0);
+        playSound('wrong');
+        triggerHaptic('error');
+      }
       if (settings.haptics) {
         platform.haptic(correct ? 'success' : 'warning');
       }
@@ -655,6 +723,7 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
           stats={store.stats}
           totalDurationMs={store.totalDurationMs}
           reviewedCount={store.reviewedCount}
+          xpEarned={sessionXp}
           stuckCards={stuckQuestionList}
           onRetryStuck={handleRetryStuck}
           onRepeatDeck={() => void loadDeck(deckOptions)}
@@ -688,6 +757,17 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
         </div>
 
         <div className="qm-session-tools">
+          {combo >= 2 && (
+            <span
+              className="qm-combo-badge tabular qm-pop-in"
+              data-testid="session-combo-badge"
+              aria-live="polite"
+            >
+              <Icon name="flame" size={13} />
+              <span>{combo}x</span>
+            </span>
+          )}
+
           {currentCard && activeTimer !== 'off' && (
             <PressureTimer
               mode={activeTimer}
@@ -710,6 +790,12 @@ export function ReviewSession({ encodedOptions }: ReviewSessionProps): JSX.Eleme
 
       {/* Main Centered Active Card Stage */}
       <div className="qm-session-stage">
+        <XpPop
+          amount={xpPop.amount}
+          combo={xpPop.combo}
+          triggerKey={xpPop.key}
+          className="qm-session-xp-pop"
+        />
         {currentCard && store.stage !== 'solution' && (
           <SwipeCard
             key={`${currentCard.question.id}-${store.index}`}
